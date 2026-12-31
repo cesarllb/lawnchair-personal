@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,21 +67,9 @@ fun HomeScreenGridPreferences(
 
         val originalColumns = remember { columnsAdapter.state.value }
         val originalRows = remember { rowsAdapter.state.value }
-        val originalHotseatColumns = remember { hotseatColumnsAdapter.state.value }
-        val originalHotseatColumnsUnfolded = remember { hotseatColumnsUnfoldedAdapter.state.value }
 
         val columns = rememberSaveable { mutableIntStateOf(originalColumns) }
         val rows = rememberSaveable { mutableIntStateOf(originalRows) }
-        val hotseatColumns = rememberSaveable { mutableIntStateOf(originalHotseatColumns) }
-        val hotseatColumnsUnfolded = rememberSaveable {
-            mutableIntStateOf(originalHotseatColumnsUnfolded.coerceAtLeast(originalHotseatColumns))
-        }
-
-        LaunchedEffect(hotseatColumns.intValue) {
-            if (hotseatColumnsUnfolded.intValue < hotseatColumns.intValue) {
-                hotseatColumnsUnfolded.intValue = hotseatColumns.intValue
-            }
-        }
 
         val maxGridSize = if (increaseMaxGridSize.state.value) 20 else 10
 
@@ -98,9 +85,6 @@ fun HomeScreenGridPreferences(
                 // which will be their indicator that they can scroll the settings entries.
                 isFoldable -> (maxHeight * 0.58f).coerceAtLeast(360.dp)
 
-                // This should be enough for 3 preferences, they can't scroll beyond this.
-                // Should you introduce another prefs, raise the value by a little so that they
-                // have an indication that you can scroll the entries.
                 isPortrait -> (maxHeight * 0.40f).coerceAtLeast(315.dp)
 
                 // Landscape mode
@@ -122,12 +106,12 @@ fun HomeScreenGridPreferences(
                         copy(
                             numColumns = columns.intValue,
                             numRows = rows.intValue,
-                            numHotseatColumns = hotseatColumns.intValue,
+                            numHotseatColumns = hotseatColumnsAdapter.state.value,
                         )
                     },
                     previewOverrides = if (isFoldable) {
                         DeviceProfileOverrides.PreviewOverrides(
-                            foldableDatabaseHotseatIcons = hotseatColumnsUnfolded.intValue,
+                            foldableDatabaseHotseatIcons = hotseatColumnsUnfoldedAdapter.state.value,
                         )
                     } else {
                         DeviceProfileOverrides.PreviewOverrides()
@@ -162,23 +146,11 @@ fun HomeScreenGridPreferences(
                                         step = 1,
                                         valueRange = 3..maxGridSize,
                                     )
-                                    SliderPreference(
-                                        label = stringResource(id = R.string.dock_icons),
-                                        adapter = hotseatColumns.asPreferenceAdapter(),
-                                        step = 1,
-                                        valueRange = 3..maxGridSize,
-                                    )
                                 }
 
                                 PreferenceGroup(
                                     heading = stringResource(id = R.string.when_unfolded_label),
                                 ) {
-                                    SliderPreference(
-                                        label = stringResource(id = R.string.dock_icons),
-                                        adapter = hotseatColumnsUnfolded.asPreferenceAdapter(),
-                                        step = 1,
-                                        valueRange = hotseatColumns.intValue..maxGridSize,
-                                    )
                                     FakeExpandedGridPreference(
                                         columns = columns.intValue * 2,
                                         rows = rows.intValue,
@@ -200,12 +172,6 @@ fun HomeScreenGridPreferences(
                                     step = 1,
                                     valueRange = 3..maxGridSize,
                                 )
-                                SliderPreference(
-                                    label = stringResource(id = R.string.dock_icons),
-                                    adapter = hotseatColumns.asPreferenceAdapter(),
-                                    step = 1,
-                                    valueRange = 3..maxGridSize,
-                                )
                             }
                         }
                     }
@@ -216,17 +182,13 @@ fun HomeScreenGridPreferences(
                         prefs.batchEdit {
                             columnsAdapter.onChange(columns.intValue)
                             rowsAdapter.onChange(rows.intValue)
-                            hotseatColumnsAdapter.onChange(hotseatColumns.intValue)
-                            hotseatColumnsUnfoldedAdapter.onChange(hotseatColumnsUnfolded.intValue)
                         }
                         InvariantDeviceProfile.INSTANCE.get(context).onPreferencesChanged(context)
                         navController.popBackStack()
                     }
 
                     val isChanged = columns.intValue != originalColumns ||
-                        rows.intValue != originalRows ||
-                        hotseatColumns.intValue != originalHotseatColumns ||
-                        hotseatColumnsUnfolded.intValue != originalHotseatColumnsUnfolded
+                        rows.intValue != originalRows
 
                     Box(
                         modifier = Modifier

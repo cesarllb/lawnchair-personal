@@ -12,11 +12,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.LocalNavController
+import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.TwoTabPreferenceLayout
-import app.lawnchair.ui.preferences.components.search.DockSearchPreference
 import app.lawnchair.ui.preferences.components.search.DrawerSearchPreference
+import app.lawnchair.ui.preferences.navigation.Dock
 import app.lawnchair.ui.preferences.navigation.Search
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
@@ -71,7 +72,10 @@ fun SearchPreferences(
         defaultPage = currentTab.ordinal,
         firstPageLabel = stringResource(id = R.string.dock_label),
         firstPageContent = {
-            DockSearchPreference()
+            NavigationActionPreference(
+                label = stringResource(R.string.dock_edit_title),
+                destination = Dock,
+            )
         },
         secondPageLabel = stringResource(id = R.string.app_drawer_label),
         secondPageContent = {

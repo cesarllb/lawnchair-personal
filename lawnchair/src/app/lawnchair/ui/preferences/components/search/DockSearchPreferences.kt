@@ -28,6 +28,7 @@ import app.lawnchair.hotseat.LawnchairHotseat
 import app.lawnchair.hotseat.WidgetHotseat
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
+import app.lawnchair.preferences.getDockAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.qsb.LawnQsbLayout
@@ -63,8 +64,8 @@ fun DockSearchPreference(
     val prefs = preferenceManager()
     val prefs2 = preferenceManager2()
 
-    val isHotseatEnabled = prefs2.isHotseatEnabled.getAdapter()
-    val hotseatModeAdapter = prefs2.hotseatMode.getAdapter()
+    val isHotseatEnabled = prefs2.isHotseatEnabled.getDockAdapter()
+    val hotseatModeAdapter = prefs2.hotseatMode.getDockAdapter()
     val themeQsbAdapter = prefs2.themedHotseatQsb.getAdapter()
     val qsbCornerAdapter = prefs.hotseatQsbCornerRadius.getAdapter()
     val qsbAlphaAdapter = prefs.hotseatQsbAlpha.getAdapter()
@@ -257,7 +258,7 @@ private fun HotseatModePreference(
     ListPreference(
         adapter = adapter,
         entries = entries,
-        label = stringResource(id = R.string.hotseat_mode_label),
+        label = stringResource(R.string.dock_search_or_widgets),
         modifier = modifier,
     )
 }

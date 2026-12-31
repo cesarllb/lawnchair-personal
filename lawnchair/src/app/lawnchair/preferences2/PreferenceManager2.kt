@@ -135,7 +135,17 @@ class PreferenceManager2 @Inject constructor(
         }
     }
 
+    internal val dockWriteScope: CoroutineScope get() = scope
+
     private val reloadHelper = ReloadHelper(context)
+
+    private fun refreshDock() {
+        // Hotseat reads both the cached mode and geometry during construction.
+        withFreshCache {
+            InvariantDeviceProfile.INSTANCE.get(context).onPreferencesChanged(context)
+            reloadHelper.recreate()
+        }
+    }
 
     val darkStatusBar = preference(
         key = booleanPreferencesKey(name = "dark_status_bar"),
@@ -927,16 +937,13 @@ class PreferenceManager2 @Inject constructor(
         hotseatMode.get()
             .drop(1)
             .distinctUntilChanged()
-            .onEach { reloadHelper.restart() }
+            .onEach { refreshDock() }
             .launchIn(scope)
 
         isHotseatEnabled.get()
             .drop(1)
             .distinctUntilChanged()
-            .onEach {
-                reloadHelper.recreate()
-                reloadHelper.reloadGrid()
-            }
+            .onEach { refreshDock() }
             .launchIn(scope)
 
         hotseatQsbProvider.get()

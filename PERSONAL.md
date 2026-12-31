@@ -2,7 +2,9 @@
 
 Esta rama reconstruye el dock sobre el commit `a3b81d8` de Lawnchair 16. El código de la rama cubre el editor del dock, los accesos de búsqueda y los widgets. Las demás personalizaciones de la versión Personal v6 aún no se han migrado a este proyecto de Android Studio.
 
-## Compilar
+Para generar la actualización de prueba 6.1 a partir de la APK original con sus fondos dinámicos, consulta [las instrucciones de Personal 6.1](tools/personal-v6/README.md).
+
+## Compilar el proyecto Gradle
 
 Se necesita JDK 21, el SDK de Android que indica el proyecto y el submódulo de SystemUI.
 
@@ -18,8 +20,8 @@ La APK se genera bajo `build/outputs/apk/`. La compilación de depuración de Gi
 
 1. En un teléfono en vertical, usa una página, una fila y cuatro columnas. Activa y desactiva la barra de tareas del teléfono. La fila debe conservar los márgenes y el buscador debe quedar debajo de los iconos.
 2. Con el escritorio desbloqueado, mantén pulsada una celda vacía. Debe abrirse **Editar dock** tanto con una página como con varias. Si está lleno, mantén pulsado el centro del buscador o abre **Editar dock** desde el menú del escritorio.
-3. Cambia el número de columnas, activa las etiquetas y pulsa **Cancelar**. Comprueba que se conserva el diseño anterior. Repite con **Aplicar** y vuelve a abrir el editor para verificar los valores guardados.
-4. Elige un widget ancho o dos espacios. Prueba una búsqueda de aplicaciones y un widget del sistema. Si cancelas el permiso para el nuevo widget, el anterior debe mantenerse.
+3. Cambia el número de columnas y activa las etiquetas. Vuelve directamente a Inicio. Abre **Ajustes → Dock** y comprueba que ambos cambios se guardaron. Cambia después la cuadrícula del escritorio y verifica que las columnas del dock siguen igual.
+4. En **Búsqueda o widgets** elige **Widgets del dock**. Prueba un widget ancho o dos espacios. Prueba una búsqueda de aplicaciones y un widget del sistema. Si cancelas el permiso para el nuevo widget, el anterior debe mantenerse.
 5. Comprueba que puedes arrastrar iconos y cambiar de página con un gesto horizontal. Bloquea el escritorio y verifica que no se pueda editar.
 6. En una tableta o un plegable abierto, verifica que sigue disponible la disposición de dos paneles o con buscador en línea según el perfil.
 

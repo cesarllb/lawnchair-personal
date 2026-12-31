@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences.getAdapter
+import app.lawnchair.preferences.getDockAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.preferenceManager2
@@ -51,6 +52,7 @@ import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.preferences.components.search.DockSearchPreference
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
 
@@ -60,14 +62,15 @@ fun DockPreferences(modifier: Modifier = Modifier) {
     val prefs2 = preferenceManager2()
 
     PreferenceLayout(
-        label = stringResource(id = R.string.dock_label),
+        label = stringResource(id = R.string.dock_edit_title),
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
         val hotseatBgAdapter = prefs.hotseatBG.getAdapter()
 
-        MainSwitchPreference(adapter = prefs2.isHotseatEnabled.getAdapter(), label = stringResource(id = R.string.show_hotseat_title)) {
+        MainSwitchPreference(adapter = prefs2.isHotseatEnabled.getDockAdapter(), label = stringResource(id = R.string.show_hotseat_title)) {
             DockPreferencesPreview()
+            DockSearchPreference()
             PreferenceGroup(heading = stringResource(id = R.string.style)) {
                 SwitchPreference(
                     adapter = hotseatBgAdapter,
@@ -79,11 +82,10 @@ fun DockPreferences(modifier: Modifier = Modifier) {
                     HotseatBackgroundSettings(prefs, prefs2)
                 }
             }
-            SearchBarPreference(SearchRoute.DOCK_SEARCH)
             GridSettings(prefs, prefs2)
             PreferenceGroup(heading = stringResource(id = R.string.icons)) {
                 SwitchPreference(
-                    adapter = prefs2.enableLabelInDock.getAdapter(),
+                    adapter = prefs2.enableLabelInDock.getDockAdapter(),
                     label = stringResource(id = R.string.show_labels),
                 )
             }
@@ -143,6 +145,7 @@ fun HotseatBackgroundSettings(prefs: PreferenceManager, prefs2: PreferenceManage
 @Composable
 fun GridSettings(prefs: PreferenceManager, prefs2: PreferenceManager2) {
     val isFoldable = InvariantDeviceProfile.deviceType == InvariantDeviceProfile.TYPE_MULTI_DISPLAY
+    val maxColumns = if (prefs.workspaceIncreaseMaxGridSize.get()) 20 else 10
     val hotseatColumnsAdapter = prefs.hotseatColumns.getAdapter()
     val hotseatColumnsUnfoldedAdapter = prefs.hotseatColumnsUnfolded.getAdapter()
     val hotseatRowsAdapter = prefs.hotseatRows.getAdapter()
@@ -154,13 +157,13 @@ fun GridSettings(prefs: PreferenceManager, prefs2: PreferenceManager2) {
                 label = stringResource(id = R.string.state_folded, stringResource(id = R.string.dock_icons)),
                 adapter = hotseatColumnsAdapter,
                 step = 1,
-                valueRange = 3..10,
+                valueRange = 3..maxColumns,
             )
             SliderPreference(
                 label = stringResource(id = R.string.state_unfolded, stringResource(id = R.string.dock_icons)),
                 adapter = hotseatColumnsUnfoldedAdapter,
                 step = 1,
-                valueRange = 3..10,
+                valueRange = 3..maxColumns,
             )
             ExpandAndShrink(
                 visible = hotseatColumnsAdapter.state.value > hotseatColumnsUnfoldedAdapter.state.value,
@@ -174,7 +177,7 @@ fun GridSettings(prefs: PreferenceManager, prefs2: PreferenceManager2) {
                 label = stringResource(id = R.string.dock_icons),
                 adapter = hotseatColumnsAdapter,
                 step = 1,
-                valueRange = 3..10,
+                valueRange = 3..maxColumns,
             )
         }
         SliderPreference(

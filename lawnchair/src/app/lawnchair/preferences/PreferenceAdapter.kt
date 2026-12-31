@@ -123,6 +123,18 @@ fun <T> Preference<T, *, *>.getAdapter(): PreferenceAdapter<T> {
     return createStateAdapter(state = asState(), set = this::set)
 }
 
+// Only the write outlives this screen. The state collector still follows the UI lifecycle.
+@Composable
+internal fun <T> Preference<T, *, *>.getDockAdapter(): PreferenceAdapter<T> {
+    val state = asState()
+    val scope = preferenceManager2().dockWriteScope
+    return remember(this, state, scope) {
+        StatePreferenceAdapter(state) { value ->
+            scope.launch { set(value) }
+        }
+    }
+}
+
 @Composable
 fun IdpPreference.getAdapter(): PreferenceAdapter<Int> {
     val context = LocalContext.current
