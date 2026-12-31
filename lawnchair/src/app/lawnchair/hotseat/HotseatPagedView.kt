@@ -76,7 +76,8 @@ class HotseatPagedView @JvmOverloads constructor(
                 page.setCellLayoutContainer(workspace)
             }
             page.resetCellSize(dp)
-            if (isPagingEnabled && workspace != null) {
+            // Empty cells can edit the dock even on its only page. Previews have no workspace.
+            if (workspace != null) {
                 page.setOnLongClickListener {
                     DockEditor.show(Launcher.getLauncher(context))
                     true
