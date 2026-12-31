@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import com.android.launcher3.CellLayout
 import com.android.launcher3.DeviceProfile
+import com.android.launcher3.Launcher
 import com.android.launcher3.PagedView
 import com.android.launcher3.R
 import com.android.launcher3.Workspace
@@ -75,8 +76,15 @@ class HotseatPagedView @JvmOverloads constructor(
                 page.setCellLayoutContainer(workspace)
             }
             page.resetCellSize(dp)
-            page.isLongClickable = false
-            page.isHapticFeedbackEnabled = false
+            if (isPagingEnabled && workspace != null) {
+                page.setOnLongClickListener {
+                    DockEditor.show(Launcher.getLauncher(context))
+                    true
+                }
+            } else {
+                page.isLongClickable = false
+                page.isHapticFeedbackEnabled = false
+            }
             if (hasVerticalHotseat) {
                 page.setGridSize(1, dp.numShownHotseatIcons)
             } else {

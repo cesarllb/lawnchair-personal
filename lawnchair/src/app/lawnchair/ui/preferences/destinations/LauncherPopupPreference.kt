@@ -97,7 +97,7 @@ fun LauncherPopupPreference(
             val metadata = LauncherOptionsPopup.getMetadataForOption(item.identifier)
 
             val enabled = when (item.identifier) {
-                "edit_mode", "widgets" -> (!isHomeScreenLocked)
+                "edit_mode", "widgets", "edit_dock" -> (!isHomeScreenLocked)
                 "home_settings" -> false
                 else -> true
             }

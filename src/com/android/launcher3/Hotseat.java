@@ -61,6 +61,8 @@ import java.lang.annotation.RetentionPolicy;
 import com.android.launcher3.folder.FolderIcon;
 
 import app.lawnchair.hotseat.DisabledHotseat;
+import app.lawnchair.hotseat.DockBarHold;
+import app.lawnchair.hotseat.DockWidgetRow;
 import app.lawnchair.hotseat.HotseatMode;
 import app.lawnchair.hotseat.HotseatPagedView;
 import app.lawnchair.hotseat.LawnchairHotseat;
@@ -112,6 +114,7 @@ public class Hotseat extends FrameLayout implements Insettable {
     private final MultiPropertyFactory mIconsTranslationXFactory;
 
     private final View mQsb;
+    private final @Nullable DockBarHold mBarHold;
     private final FrameLayout mIconsContainer;
     private final HotseatPagedView mPagedView;
     private final PageIndicatorDots mPageIndicator;
@@ -183,6 +186,10 @@ public class Hotseat extends FrameLayout implements Insettable {
         }
 
         addView(mQsb);
+        mBarHold = mActivity instanceof Launcher launcher
+                && (mQsb instanceof DockWidgetRow
+                    || mQsb instanceof com.android.launcher3.qsb.QsbContainerView)
+                ? new DockBarHold(launcher, mQsb) : null;
 
         // Create an initial page so alpha/translation channels have a target during construction.
         mPagedView.resetPages(false, null, mActivity.getDeviceProfile());
@@ -466,6 +473,12 @@ public class Hotseat extends FrameLayout implements Insettable {
         for (CellLayout page : getPageLayouts()) {
             page.setCellLayoutContainer(w);
         }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (mBarHold != null && mBarHold.observe(ev, isTouchOnQsb(ev))) return true;
+        return super.dispatchTouchEvent(ev);
     }
 
     private boolean isTouchOnQsb(MotionEvent ev) {

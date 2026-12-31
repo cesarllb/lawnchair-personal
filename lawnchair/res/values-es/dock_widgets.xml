@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_widget_add">Añadir widget</string>
+    <string name="dock_widget_apps">Buscar apps</string>
+    <string name="dock_widget_apps_hint">Busca en las aplicaciones instaladas</string>
+    <string name="dock_widget_clear">Borrar búsqueda</string>
+    <string name="dock_widget_current">En el dock</string>
+    <string name="dock_widget_empty">No se encontraron widgets</string>
+    <string name="dock_widget_failed">No se pudo añadir este widget. Prueba con otro.</string>
+    <string name="dock_widget_first">Primer widget · 2 × 1</string>
+    <string name="dock_widget_google_hint">Busca en Google o en el navegador</string>
+    <string name="dock_widget_installed">Widgets instalados</string>
+    <string name="dock_widget_mode">Widgets del dock</string>
+    <string name="dock_widget_no_browser">Instala Google o un navegador para buscar en la web.</string>
+    <string name="dock_widget_remove">Quitar widget</string>
+    <string name="dock_widget_remove_prompt">¿Quieres quitar este elemento del dock? Puedes volver a añadirlo más adelante.</string>
+    <string name="dock_widget_retry">No se cargaron los widgets. Toca para reintentar.</string>
+    <string name="dock_widget_search">Buscar widgets o accesos</string>
+    <string name="dock_widget_second">Segundo widget · 2 × 1</string>
+    <string name="dock_widget_shortcuts">Accesos de búsqueda</string>
+    <string name="dock_widget_sizes">Usa un widget de 4 × 1 o dos de 2 × 1. Elige widgets diseñados para una sola fila.</string>
+    <string name="dock_widget_split">Dividir la fila</string>
+    <string name="dock_widget_tall">Puede recortarse en una sola fila</string>
+    <string name="dock_widget_wide">Ancho completo · 4 × 1</string>
+</resources>

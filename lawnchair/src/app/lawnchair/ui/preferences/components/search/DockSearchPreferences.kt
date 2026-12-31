@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.lawnchair.hotseat.DisabledHotseat
 import app.lawnchair.hotseat.HotseatMode
 import app.lawnchair.hotseat.LawnchairHotseat
+import app.lawnchair.hotseat.WidgetHotseat
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -80,7 +81,13 @@ fun DockSearchPreference(
                         adapter = hotseatModeAdapter,
                     )
                 }
-                ExpandAndShrink(visible = hotseatModeAdapter.state.value != DisabledHotseat) {
+                if (hotseatModeAdapter.state.value == WidgetHotseat) {
+                    DockWidgetPreferences()
+                }
+                ExpandAndShrink(
+                    visible = hotseatModeAdapter.state.value != DisabledHotseat &&
+                        hotseatModeAdapter.state.value != WidgetHotseat,
+                ) {
                     Column {
                         DockSearchBarPreview(
                             provider = hotseatQsbProviderAdapter,

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_widget_add">Add widget</string>
+    <string name="dock_widget_apps">Search apps</string>
+    <string name="dock_widget_apps_hint">Search installed apps</string>
+    <string name="dock_widget_clear">Clear search</string>
+    <string name="dock_widget_current">Currently in the dock</string>
+    <string name="dock_widget_empty">No matching widgets</string>
+    <string name="dock_widget_failed">Could not add this widget. Try another widget.</string>
+    <string name="dock_widget_first">First widget · 2 × 1</string>
+    <string name="dock_widget_google_hint">Search the web in Google or your browser</string>
+    <string name="dock_widget_installed">Installed widgets</string>
+    <string name="dock_widget_mode">Dock widgets</string>
+    <string name="dock_widget_no_browser">Install Google or a browser to search the web.</string>
+    <string name="dock_widget_remove">Remove widget</string>
+    <string name="dock_widget_remove_prompt">Remove this item from the dock? You can add it again later.</string>
+    <string name="dock_widget_retry">Could not load widgets. Tap to retry.</string>
+    <string name="dock_widget_search">Find widgets or shortcuts</string>
+    <string name="dock_widget_second">Second widget · 2 × 1</string>
+    <string name="dock_widget_shortcuts">Search shortcuts</string>
+    <string name="dock_widget_sizes">Use one 4 × 1 widget or two 2 × 1 widgets. Pick widgets designed for a single row.</string>
+    <string name="dock_widget_split">Split the row</string>
+    <string name="dock_widget_tall">May be cropped in a single row</string>
+    <string name="dock_widget_wide">Full width · 4 × 1</string>
+</resources>

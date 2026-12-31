@@ -61,6 +61,13 @@
         tools:node="remove" />
 
     <application>
+        <activity
+            android:name="app.lawnchair.hotseat.DockWidgetPickerActivity"
+            android:exported="false"
+            android:label="@string/dock_widget_mode"
+            android:theme="@style/Theme.Lawnchair"
+            android:windowSoftInputMode="adjustResize" />
+
         <meta-data
             android:name="preloaded_fonts"
             android:resource="@array/preloaded_fonts" />

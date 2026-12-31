@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_edit_apply">Aplicar</string>
+    <string name="dock_edit_apply_pick">Toca un espacio para aplicar el diseño y elegir su widget.</string>
+    <string name="dock_edit_apply_search">Aplicar y editar búsqueda</string>
+    <string name="dock_edit_bar">Debajo de los iconos</string>
+    <string name="dock_edit_columns">Iconos por fila</string>
+    <string name="dock_edit_customize_search">Editar barra de búsqueda</string>
+    <string name="dock_edit_decrease">Reducir %1$s</string>
+    <string name="dock_edit_done">Listo</string>
+    <string name="dock_edit_hidden">El dock y su barra se ocultarán. Para recuperarlos, mantén pulsado un espacio vacío del escritorio y elige Editar dock.</string>
+    <string name="dock_edit_increase">Aumentar %1$s</string>
+    <string name="dock_edit_more">Más ajustes</string>
+    <string name="dock_edit_no_bar">Nada</string>
+    <string name="dock_edit_only_icons">Solo aparecerán los iconos fijos del dock.</string>
+    <string name="dock_edit_overflow">Algunos iconos no caben. Aumenta el espacio para que sigan visibles.</string>
+    <string name="dock_edit_pair">Dos widgets de 2 × 1</string>
+    <string name="dock_edit_pick">Toca un espacio para cambiar el widget o el acceso de búsqueda.</string>
+    <string name="dock_edit_search">Buscar</string>
+    <string name="dock_edit_title">Editar dock</string>
+    <string name="style_edit_dock">Editar dock</string>
+</resources>

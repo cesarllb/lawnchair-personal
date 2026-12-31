@@ -14,6 +14,7 @@ sealed class HotseatMode(
         fun fromString(value: String): HotseatMode = when (value) {
             "disabled" -> DisabledHotseat
             "google_search" -> GoogleSearchHotseat
+            "widgets" -> WidgetHotseat
             else -> LawnchairHotseat
         }
 
@@ -24,6 +25,7 @@ sealed class HotseatMode(
             DisabledHotseat,
             LawnchairHotseat,
             GoogleSearchHotseat,
+            WidgetHotseat,
         )
     }
 
@@ -54,4 +56,12 @@ object DisabledHotseat : HotseatMode(
     override fun toString(): String = "disabled"
 
     override fun isAvailable(context: Context): Boolean = true
+}
+
+object WidgetHotseat : HotseatMode(
+    nameResourceId = R.string.dock_widget_mode,
+    layoutResourceId = R.layout.dock_widget_row,
+) {
+    override fun toString() = "widgets"
+    override fun isAvailable(context: Context) = true
 }

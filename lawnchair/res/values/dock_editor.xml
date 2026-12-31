@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dock_edit_apply">Apply</string>
+    <string name="dock_edit_apply_pick">Tap a slot to apply the layout and choose its widget.</string>
+    <string name="dock_edit_apply_search">Apply and edit search</string>
+    <string name="dock_edit_bar">Below the icons</string>
+    <string name="dock_edit_columns">Icons per row</string>
+    <string name="dock_edit_customize_search">Edit search bar</string>
+    <string name="dock_edit_decrease">Fewer %1$s</string>
+    <string name="dock_edit_done">Done</string>
+    <string name="dock_edit_hidden">The dock and its bar will be hidden. To bring them back, hold an empty area on the home screen and choose Edit dock.</string>
+    <string name="dock_edit_increase">More %1$s</string>
+    <string name="dock_edit_more">More settings</string>
+    <string name="dock_edit_no_bar">None</string>
+    <string name="dock_edit_only_icons">Only pinned icons will appear in the dock.</string>
+    <string name="dock_edit_overflow">Some icons will no longer fit. Add more space to keep them visible.</string>
+    <string name="dock_edit_pair">Two widgets, each 2 × 1</string>
+    <string name="dock_edit_pick">Tap a slot to replace its widget or search shortcut.</string>
+    <string name="dock_edit_search">Search</string>
+    <string name="dock_edit_title">Edit dock</string>
+    <string name="style_edit_dock">Edit dock</string>
+</resources>

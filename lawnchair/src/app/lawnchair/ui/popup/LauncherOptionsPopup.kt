@@ -22,6 +22,7 @@ object LauncherOptionsPopup {
         LauncherOptionPopupItem("edit_mode", false),
         LauncherOptionPopupItem("wallpaper", true),
         LauncherOptionPopupItem("widgets", true),
+        LauncherOptionPopupItem("edit_dock", true),
         LauncherOptionPopupItem("all_apps", true),
         LauncherOptionPopupItem("home_settings", true),
         LauncherOptionPopupItem("sys_settings", false),
@@ -87,6 +88,15 @@ object LauncherOptionsPopup {
                 LauncherEvent.IGNORE,
                 onStartSystemSettings,
             ),
+            "edit_dock" to OptionItem(
+                launcher,
+                R.string.dock_edit_title,
+                R.drawable.ic_dock,
+                LauncherEvent.IGNORE,
+            ) {
+                app.lawnchair.hotseat.DockEditor.show(launcher)
+                true
+            },
             "edit_mode" to OptionItem(
                 launcher,
                 R.string.edit_home_screen,
@@ -145,7 +155,7 @@ object LauncherOptionsPopup {
             }
             .filter {
                 if (lockHomeScreen) {
-                    it.identifier != "edit_mode" && it.identifier != "widgets"
+                    it.identifier !in setOf("edit_mode", "widgets", "edit_dock")
                 } else {
                     true
                 }
@@ -181,6 +191,11 @@ object LauncherOptionsPopup {
             "sys_settings" -> LauncherOptionMetadata(
                 label = R.string.system_settings,
                 icon = R.drawable.ic_setting,
+            )
+
+            "edit_dock" -> LauncherOptionMetadata(
+                label = R.string.dock_edit_title,
+                icon = R.drawable.ic_dock,
             )
 
             "edit_mode" -> LauncherOptionMetadata(
