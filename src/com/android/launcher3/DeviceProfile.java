@@ -2031,9 +2031,9 @@ public class DeviceProfile {
                 + additionalQsbSpace;
     }
 
-    /** LC-Note: For ID'ing tablet/foldable mode */
+    /** The optional phone taskbar must not switch the home dock to tablet spacing. */
     private boolean isQsbOnTop() {
-        return isTaskbarPresent || mDeviceProperties.isTwoPanels();
+        return mDeviceProperties.isTwoPanels() || (isTaskbarPresent && !mDeviceProperties.isPhone());
     }
 
     /**

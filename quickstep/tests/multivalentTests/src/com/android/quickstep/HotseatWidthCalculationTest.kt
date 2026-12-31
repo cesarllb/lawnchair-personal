@@ -28,6 +28,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class HotseatWidthCalculationTest : FakeInvariantDeviceProfileTest() {
 
+    @Test
+    fun phoneTaskbarKeepsDockMarginsAndSearchBelowIcons() {
+        initializeVarsForPhone()
+        val dp = newDP()
+        assertThat(dp.deviceProperties.isPhone).isTrue()
+        assertThat(dp.isQsbInline).isFalse()
+        dp.isTaskbarPresent = false
+        val phonePadding = dp.getHotseatLayoutPadding(context)
+        val phoneOffset = dp.qsbOffsetY
+
+        dp.isTaskbarPresent = true
+        assertThat(dp.getHotseatLayoutPadding(context)).isEqualTo(phonePadding)
+        assertThat(dp.qsbOffsetY).isEqualTo(phoneOffset)
+    }
+
     /**
      * This is a case when after setting the hotseat, the space needs to be recalculated but it
      * doesn't need to change QSB width or remove icons
