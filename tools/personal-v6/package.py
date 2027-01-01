@@ -17,7 +17,7 @@ def strings(dex):
 def rename(data):
     for old, new in [('app.lawnchair.debug', 'app.lawnchair.debu6'),
                      ('Lawnchair Personal v6', 'Lawnchair Dock Test 6'),
-                     ('16.Dev.(a3b81d8)-Personal-v6', '16.Dev.a3b81d8-Personal-v6.5')]:
+                     ('16.Dev.(a3b81d8)-Personal-v6', '16.Dev.a3b81d8-Personal-v6.6')]:
         for enc in ['utf8', 'utf-16le']:
             assert len(old.encode(enc)) == len(new.encode(enc))
             data = data.replace(old.encode(enc), new.encode(enc))
@@ -53,6 +53,8 @@ with ZipFile(sys.argv[1]) as src, ZipFile('unsigned.apk', 'w', compresslevel=3) 
                 expected = classes(data)
                 if name == "classes10.dex":
                     expected.add(b"Lapp/lawnchair/preferences2/RefreshDock;")
+                if name == "classes13.dex":
+                    expected.add(b"Lapp/lawnchair/hotseat/PillHotseat;")
                 if name == "classes16.dex":
                     expected.add(b"Lapp/lawnchair/ui/preferences/visual/DrawerToggle;")
                 assert classes(changed) == expected, name
@@ -63,7 +65,7 @@ with ZipFile(sys.argv[1]) as src, ZipFile('unsigned.apk', 'w', compresslevel=3) 
         if name == 'AndroidManifest.xml':
             old = struct.pack('<I', 1600020100)
             assert data.count(old) == 1
-            data = data.replace(old, struct.pack('<I', 1600020105))
+            data = data.replace(old, struct.pack('<I', 1600020106))
         out.writestr(name, data, compress_type=info.compress_type)
     helper = Path('code/classes.dex').read_bytes()
     assert all(c.startswith(b'Lapp/lawnchair/personal/') for c in classes(helper))

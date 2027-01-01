@@ -21,7 +21,7 @@ java -Xmx2g -jar "$apktool" d -r -j 4 -o smali selected.apk
 mv smali/smali placeholder
 python3 "$kit/geometry.py"
 for area in dock wall ui splat search drawer home folders personalize; do python3 -B "$kit/$area/apply.py" smali; done
-for patch in dock/render dock/redirect home/conflicts; do python3 -B "$kit/$patch.py" smali; done
+for patch in dock/render dock/redirect home/conflicts dock/picker dock/pill dock/pill_layout; do python3 -B "$kit/$patch.py" smali; done
 bash "$kit/compile.sh" "$work"
 java -Xmx2g -jar "$apktool" b --api-level 26 -j 4 -o selected-rebuilt.apk smali
 python3 "$kit/package.py" "$source_apk"

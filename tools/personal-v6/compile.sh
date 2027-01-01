@@ -7,5 +7,5 @@ mkdir -p "$work"/{stub,java,code}
 python3 ui/stubs.py "$work/stub"
 python3 dock/stubs.py "$work/stub"
 javac --release 8 -Xlint:-options -cp "$jar" -d "$work/stub" $(find "$work/stub" -name '*.java')
-javac --release 8 -Xlint:-options -cp "$jar:$work/stub" -d "$work/java" $(find ui wall dock splat drawer folders personalize -path '*/java/*.java')
+javac --release 8 -Xlint:-options -cp "$jar:$work/stub" -d "$work/java" ../../lawnchair/src/app/lawnchair/personal/{PillSlot,SearchPill}.java $(find ui wall dock splat drawer folders personalize -path '*/java/*.java')
 d8 --release --min-api 26 --lib "$jar" --classpath "$work/stub" --output "$work/code" $(find "$work/java" -name '*.class')

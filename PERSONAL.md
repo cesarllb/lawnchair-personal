@@ -1,8 +1,8 @@
 # Lawnchair Personal
 
-Esta rama reconstruye el dock sobre el commit `a3b81d8` de Lawnchair 16. El proyecto Gradle incluye el editor del dock, los widgets y la apertura de aplicaciones con Enter desde la búsqueda. El menú de Inicio ya omite el acceso «App list» y conserva la acción de accesibilidad. La migración de las demás personalizaciones de Personal v6 a Android Studio sigue pendiente.
+Esta rama reconstruye el dock sobre el commit `a3b81d8` de Lawnchair 16. El proyecto Gradle incluye el editor del dock, la píldora de búsqueda, los widgets y la apertura de aplicaciones con Enter desde la búsqueda. El menú de Inicio ya omite el acceso «App list» y conserva la acción de accesibilidad. La migración de las demás personalizaciones de Personal v6 a Android Studio sigue pendiente.
 
-Para generar la actualización de prueba **6.5** con los estilos de dock Flotante y Desde abajo, desenfoque y controles de apariencia unificados, sigue [las instrucciones de Personal 6.5](tools/personal-v6/README.md). Esa compilación requiere una copia local de la APK Personal v6 original. Los cambios de esta versión en el proyecto Gradle se limitan al guardado de los ajustes del dock y la barra de búsqueda oculta. El editor de efectos y el dibujo de ambos estilos están en el kit de Personal.
+Para generar la actualización de prueba **6.6** con la píldora, ambos estilos del dock y desenfoque, sigue [las instrucciones de Personal 6.6](tools/personal-v6/README.md). Esa compilación requiere una copia local de la APK Personal v6 original. El proyecto Gradle y el kit comparten la vista de la píldora y el cálculo de su posición. El editor de efectos y el dibujo de ambos estilos están en el kit de Personal.
 
 ## Compilar el proyecto Gradle
 
@@ -21,8 +21,10 @@ La APK se genera bajo `build/outputs/apk/`. La compilación de depuración de Gi
 1. En un teléfono en vertical, usa una página, una fila y cuatro columnas. Activa y desactiva la barra de tareas del teléfono. La fila debe conservar los márgenes y el buscador debe quedar debajo de los iconos.
 2. Con el escritorio desbloqueado, mantén pulsada una celda vacía. Debe abrirse **Editar dock** tanto con una página como con varias. Si está lleno, mantén pulsado el centro del buscador o abre **Editar dock** desde el menú del escritorio.
 3. Cambia el número de columnas y activa las etiquetas. Vuelve directamente a Inicio. Abre **Ajustes → Dock** y comprueba que ambos cambios se guardaron. Cambia después la cuadrícula del escritorio y verifica que las columnas del dock siguen igual.
-4. En **Búsqueda o widgets** elige **Widgets del dock**. Prueba un widget ancho o dos espacios. Prueba una búsqueda de aplicaciones y un widget del sistema. Si cancelas el permiso para el nuevo widget, el anterior debe mantenerse.
+4. En **Buscar · Widgets del dock** elige **Widgets del dock**. Prueba un widget ancho o dos espacios. Prueba una búsqueda de aplicaciones y un widget del sistema. Si cancelas el permiso para el nuevo widget, el anterior debe mantenerse.
 5. Comprueba que puedes arrastrar iconos y cambiar de página con un gesto horizontal. Bloquea el escritorio y verifica que no se pueda editar.
 6. En una tableta o un plegable abierto, verifica que sigue disponible la disposición de dos paneles o con buscador en línea según el perfil.
 
 La prueba de regresión de geometría está en `quickstep/tests/multivalentTests/src/com/android/quickstep/HotseatWidthCalculationTest.kt`. Requiere el entorno de pruebas Android de Launcher3. La tarea de ensamblado de Gradle no la ejecuta.
+
+En **Editar dock → Buscar · Widgets del dock** selecciona **Píldora de búsqueda** y comprueba el tamaño de la vista previa. Toca la píldora para buscar y mantenla pulsada para editar el dock. Al volver a **Barra grande · Lawnchair** se conservan las opciones de la barra.

@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.5
+# Actualización de prueba de Personal 6.6
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -17,13 +17,23 @@ out=$(mktemp -d)
 javac -d "$out" folders/java/app/lawnchair/personal/ShelfSize.java tests/folders/ShelfSizeTest.java
 java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
 python3 tests/appearance/check.py
+python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.5.apk
-python3 tests/redirect/check.py /ruta/Personal-6.5.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.6.apk
+python3 tests/redirect/check.py /ruta/Personal-6.6.apk
+python3 tests/dock/check-picker.py /ruta/Personal-6.6.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Píldora de búsqueda en 6.6
+
+En **Editar dock → Buscar · Widgets del dock**, elige **Píldora de búsqueda**. El botón muestra una lupa y el texto Buscar, abre el proveedor configurado y admite pulsación larga para editar el dock. Si prefieres los accesos directos al micrófono y a Lens, vuelve a **Barra grande · Lawnchair**. El cambio conserva los ajustes de la barra y la selección de widgets.
+
+La píldora es un modo adicional del selector existente, identificado como `pill`. Se mantiene el modo guardado al actualizar. En teléfonos en vertical, el botón queda sobre las apps si hay sitio para una zona táctil de 48 dp y una separación de 4 dp. En un espacio más reducido se aprovecha la posición original del buscador. En pantallas estrechas el botón puede mostrar solo la lupa, conservando la etiqueta de accesibilidad. El color y el desenfoque de la zona del buscador usan el contorno de la píldora.
+
+El kit compila `SearchPill.java` y `PillSlot.java` desde `lawnchair/src/app/lawnchair/personal/`. Mantén la estructura del repositorio al ejecutar los scripts.
 
 ## Fondo del dock en 6.5
 
@@ -92,3 +102,5 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 13. Actualiza desde la 6.4 con una opacidad del dock distinta de la nativa. Abre Editar dock y verifica el porcentaje. Desde Opacidad y desenfoque, cambia el tinte de otra zona sin aplicarlo, abre Dock ↗ y cambia el radio. Vuelve, copia el efecto al resto de zonas y aplica. Verifica que el dock conserva su radio y opacidad.
 14. Prueba ambas formas con márgenes en cero. Ajusta cada margen, el radio y el desenfoque con el tinte al 40 %. Prueba la navegación por gestos y por botones, una y dos filas, orientación horizontal, el buscador oculto y los widgets. Desactiva el fondo, vuelve a Inicio y comprueba que desaparece. Al reactivarlo se deben conservar los controles.
 15. Activa el teclado automático para el cajón, oculta la barra de búsqueda y abre el cajón con y sin pestañas de perfiles. Toca el buscador del dock y comprueba el proveedor. Vuelve a mostrar la barra, abre el cajón, escribe y pulsa Enter. Verifica el enlace desde ajustes experimentales con y sin un efecto de Inicio activo.
+16. Desde la barra grande cambia a la píldora y vuelve al escritorio. Prueba los dos fondos del dock. Comprueba que los toques fuera del botón no abren la búsqueda y que al mantenerlo pulsado se respeta el bloqueo de Inicio. Cambia de proveedor y comprueba su apertura. Con búsqueda de apps, escribe el nombre de una app y pulsa Enter.
+17. Alterna entre píldora, widgets y barra grande. Verifica que se conservan el proveedor, las opciones de la barra, los widgets y el modo al reiniciar. Prueba un teléfono con etiquetas, dos filas, páginas y navegación por gestos o botones. En pantalla grande comprueba la disposición lateral en ambos sentidos de lectura.

@@ -55,3 +55,5 @@ for name, signature in {
     'SwitchPreference': 'app.lawnchair.preferences.PreferenceAdapter a, String label, androidx.compose.ui.Modifier m, String desc, boolean enabled, kotlin.jvm.functions.Function0 longPress',
 }.items():
     define(controls, name + 'Kt', f'public static native void {name}({signature},androidx.compose.runtime.Composer composer,int changed,int defaults);')
+define('app.lawnchair.qsb', 'LawnQsbLayout',
+       'public static native void activatePill(android.content.Context context,boolean edit);')

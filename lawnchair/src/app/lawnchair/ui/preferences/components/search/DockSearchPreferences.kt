@@ -22,9 +22,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import app.lawnchair.hotseat.DisabledHotseat
+import app.lawnchair.hotseat.GoogleSearchHotseat
 import app.lawnchair.hotseat.HotseatMode
 import app.lawnchair.hotseat.LawnchairHotseat
+import app.lawnchair.hotseat.PillHotseat
 import app.lawnchair.hotseat.WidgetHotseat
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
@@ -74,7 +75,7 @@ fun DockSearchPreference(
     val hotseatQsbProviderAdapter by prefs2.hotseatQsbProvider.getAdapter()
 
     Crossfade(isHotseatEnabled.state.value, label = "transition", modifier = modifier) { hotseatEnabled ->
-        val isLawnchairHotseat = hotseatModeAdapter.state.value == LawnchairHotseat
+        val mode = hotseatModeAdapter.state.value
         if (hotseatEnabled) {
             Column {
                 PreferenceGroup {
@@ -82,70 +83,65 @@ fun DockSearchPreference(
                         adapter = hotseatModeAdapter,
                     )
                 }
-                if (hotseatModeAdapter.state.value == WidgetHotseat) {
+                if (mode == WidgetHotseat) {
                     DockWidgetPreferences()
                 }
-                ExpandAndShrink(
-                    visible = hotseatModeAdapter.state.value != DisabledHotseat &&
-                        hotseatModeAdapter.state.value != WidgetHotseat,
-                ) {
-                    Column {
-                        DockSearchBarPreview(
-                            provider = hotseatQsbProviderAdapter,
-                            themed = themeQsbAdapter.state.value,
-                            cornerRadiusFactor = qsbCornerAdapter.state.value,
-                            transparency = qsbAlphaAdapter.state.value,
-                            strokeWidth = qsbHotseatStrokeWidth.state.value,
-                            strokeColor = strokeColorStyleAdapter.state.value,
+                ExpandAndShrink(visible = mode == LawnchairHotseat || mode == GoogleSearchHotseat) {
+                    DockSearchBarPreview(
+                        provider = hotseatQsbProviderAdapter,
+                        themed = themeQsbAdapter.state.value,
+                        cornerRadiusFactor = qsbCornerAdapter.state.value,
+                        transparency = qsbAlphaAdapter.state.value,
+                        strokeWidth = qsbHotseatStrokeWidth.state.value,
+                        strokeColor = strokeColorStyleAdapter.state.value,
+                    )
+                }
+                ExpandAndShrink(visible = mode == LawnchairHotseat || mode == PillHotseat) {
+                    PreferenceGroup(
+                        heading = stringResource(R.string.search_bar_settings),
+                    ) {
+                        NavigationActionPreference(
+                            label = stringResource(R.string.search_provider),
+                            destination = DockSearchProvider,
+                            subtitle = stringResource(
+                                id = QsbSearchProvider.values()
+                                    .first { it == hotseatQsbProviderAdapter }
+                                    .name,
+                            ),
                         )
                     }
                 }
-                ExpandAndShrink(visible = isLawnchairHotseat) {
-                    Column {
-                        PreferenceGroup(
-                            heading = stringResource(R.string.search_bar_settings),
-                        ) {
-                            NavigationActionPreference(
-                                label = stringResource(R.string.search_provider),
-                                destination = DockSearchProvider,
-                                subtitle = stringResource(
-                                    id = QsbSearchProvider.values()
-                                        .first { it == hotseatQsbProviderAdapter }
-                                        .name,
-                                ),
-                            )
-                        }
-                        PreferenceGroup(
-                            heading = stringResource(R.string.style),
-                        ) {
-                            SwitchPreference(
-                                adapter = themeQsbAdapter,
-                                label = stringResource(id = R.string.apply_accent_color_label),
-                            )
-                            SliderPreference(
-                                label = stringResource(id = R.string.corner_radius_label),
-                                adapter = qsbCornerAdapter,
-                                step = 0.05F,
-                                valueRange = 0F..1F,
-                                showAsPercentage = true,
-                            )
-                            SliderPreference(
-                                label = stringResource(id = R.string.qsb_hotseat_background_transparency),
-                                adapter = qsbAlphaAdapter,
-                                step = 5,
-                                valueRange = 0..100,
-                                showUnit = "%",
-                            )
-                            SliderPreference(
-                                label = stringResource(id = R.string.qsb_hotseat_stroke_width),
-                                adapter = qsbHotseatStrokeWidth,
-                                step = 1f,
-                                valueRange = 0f..10f,
-                                showUnit = "vw",
-                            )
-                            if (qsbHotseatStrokeWidth.state.value > 0f) {
-                                ColorPreference(preference = prefs2.strokeColorStyle)
-                            }
+                ExpandAndShrink(visible = mode == LawnchairHotseat) {
+                    PreferenceGroup(
+                        heading = stringResource(R.string.style),
+                    ) {
+                        SwitchPreference(
+                            adapter = themeQsbAdapter,
+                            label = stringResource(id = R.string.apply_accent_color_label),
+                        )
+                        SliderPreference(
+                            label = stringResource(id = R.string.corner_radius_label),
+                            adapter = qsbCornerAdapter,
+                            step = 0.05F,
+                            valueRange = 0F..1F,
+                            showAsPercentage = true,
+                        )
+                        SliderPreference(
+                            label = stringResource(id = R.string.qsb_hotseat_background_transparency),
+                            adapter = qsbAlphaAdapter,
+                            step = 5,
+                            valueRange = 0..100,
+                            showUnit = "%",
+                        )
+                        SliderPreference(
+                            label = stringResource(id = R.string.qsb_hotseat_stroke_width),
+                            adapter = qsbHotseatStrokeWidth,
+                            step = 1f,
+                            valueRange = 0f..10f,
+                            showUnit = "vw",
+                        )
+                        if (qsbHotseatStrokeWidth.state.value > 0f) {
+                            ColorPreference(preference = prefs2.strokeColorStyle)
                         }
                     }
                 }

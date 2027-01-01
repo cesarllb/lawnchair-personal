@@ -66,9 +66,13 @@ import app.lawnchair.hotseat.DockWidgetRow;
 import app.lawnchair.hotseat.HotseatMode;
 import app.lawnchair.hotseat.HotseatPagedView;
 import app.lawnchair.hotseat.LawnchairHotseat;
+import app.lawnchair.hotseat.PillHotseat;
+import app.lawnchair.personal.PillSlot;
+import app.lawnchair.personal.SearchPill;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.qsb.LawnQsbLayout;
 
 /**
  * View class that represents the bottom dock of the home screen.
@@ -177,7 +181,9 @@ public class Hotseat extends FrameLayout implements Insettable {
         mIconsContainer.addView(mPageIndicator);
         mPagedView.setPageIndicator(mPageIndicator);
 
-        if (Flags.enableQsbOnHotseat()) {
+        if (hotseatMode == PillHotseat.INSTANCE) {
+            mQsb = LawnQsbLayout.createPill(context, mActivity instanceof Launcher);
+        } else if (Flags.enableQsbOnHotseat()) {
             mQsb = LayoutInflater.from(context).inflate(R.layout.qsb_container_hotseat, this,
                     false);
         } else {
@@ -463,6 +469,13 @@ public class Hotseat extends FrameLayout implements Insettable {
         }
 
         Rect padding = grid.getHotseatLayoutPadding(getContext());
+        if (mQsb instanceof SearchPill pill) {
+            boolean stackedPhone = !grid.isQsbInline && !grid.isVerticalBarLayout()
+                    && grid.getDeviceProperties().isPhone()
+                    && !grid.getDeviceProperties().isLandscape();
+            PillSlot.insets(pill, insets, padding, stackedPhone ? grid.getQsbOffsetY() : -1,
+                    grid.getHotseatProfile().getQsbHeight());
+        }
         setPadding(padding.left, padding.top, padding.right, padding.bottom);
         setLayoutParams(lp);
         InsettableFrameLayout.dispatchInsets(this, insets);
@@ -587,8 +600,9 @@ public class Hotseat extends FrameLayout implements Insettable {
             width = mPagedView.getMeasuredWidth();
         }
 
-        mQsb.measure(makeMeasureSpec(Math.max(0, width), MeasureSpec.EXACTLY),
-                makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY));
+        PillSlot.measure(mQsb, makeMeasureSpec(Math.max(0, width), MeasureSpec.EXACTLY),
+                makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY),
+                dp.isQsbInline);
     }
 
     @Override
@@ -620,7 +634,8 @@ public class Hotseat extends FrameLayout implements Insettable {
             mPageIndicator.setVisibility(GONE);
         }
 
-        int qsbMeasuredWidth = mQsb.getMeasuredWidth();
+        // Position the original search slot before centering the compact button inside it.
+        int qsbMeasuredWidth = PillSlot.width(mQsb);
         int left;
         if (dp.isQsbInline) {
             int qsbSpace = dp.hotseatBorderSpace;
@@ -633,7 +648,7 @@ public class Hotseat extends FrameLayout implements Insettable {
 
         int bottom = height - dp.getQsbOffsetY();
         int top = bottom - dp.getHotseatProfile().getQsbHeight();
-        mQsb.layout(left, top, right, bottom);
+        PillSlot.layout(mQsb, left, top, right, bottom);
     }
 
     /**

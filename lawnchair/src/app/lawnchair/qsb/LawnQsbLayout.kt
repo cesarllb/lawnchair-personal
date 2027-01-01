@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import app.lawnchair.animateToAllApps
 import app.lawnchair.hotseat.DockEditor
 import app.lawnchair.launcher
+import app.lawnchair.personal.SearchPill
 import app.lawnchair.preferences.observeAsState
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
@@ -30,6 +31,7 @@ import app.lawnchair.util.ProvideLifecycleState
 import app.lawnchair.util.repeatOnAttached
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.DeviceProfile
+import com.android.launcher3.R
 import com.android.launcher3.views.ActivityContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
@@ -96,19 +98,7 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
 
                         val actions = QsbActions(
                             onQsbClick = {
-                                val launcher = context.launcher
-                                launcher.lifecycleScope.launch {
-                                    if (prefs2.matchHotseatQsbStyle.firstCached() &&
-                                        !prefs2.hideAppDrawerSearchBar.firstCached()
-                                    ) {
-                                        val searchUiManager = launcher.appsView.searchUiManager
-                                        searchUiManager.setDirectFocus(true)
-                                        searchUiManager.editText?.showKeyboard()
-                                        launcher.animateToAllApps()
-                                    } else {
-                                        searchProvider.launch(launcher)
-                                    }
-                                }
+                                openSearch(context, prefs2, searchProvider)
                             },
                             onQsbLongClick = ::openOptions,
                             onStartIconClick = null,
@@ -205,6 +195,45 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
     companion object {
         private const val LENS_PACKAGE = "com.google.ar.lens"
         private const val LENS_ACTIVITY = "com.google.vr.apps.ornament.app.lens.LensLauncherActivity"
+
+        @JvmStatic
+        fun createPill(context: Context, interactive: Boolean): SearchPill {
+            val pill = SearchPill(
+                context,
+                context.getString(R.string.label_search),
+                context.getString(R.string.dock_edit_title),
+            )
+            if (interactive) {
+                pill.setOnClickListener {
+                    val prefs2 = PreferenceManager2.getInstance(context)
+                    openSearch(context, prefs2, getSearchProvider(context, prefs2))
+                }
+                pill.setOnLongClickListener {
+                    DockEditor.show(context.launcher)
+                    true
+                }
+            } else {
+                pill.isFocusable = false
+                pill.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            return pill
+        }
+
+        private fun openSearch(context: Context, prefs2: PreferenceManager2, searchProvider: QsbSearchProvider) {
+            val launcher = context.launcher
+            launcher.lifecycleScope.launch {
+                if (prefs2.matchHotseatQsbStyle.firstCached() &&
+                    !prefs2.hideAppDrawerSearchBar.firstCached()
+                ) {
+                    val searchUiManager = launcher.appsView.searchUiManager
+                    searchUiManager.setDirectFocus(true)
+                    searchUiManager.editText?.showKeyboard()
+                    launcher.animateToAllApps()
+                } else {
+                    searchProvider.launch(launcher)
+                }
+            }
+        }
 
         fun getVoiceIntent(
             provider: QsbSearchProvider,

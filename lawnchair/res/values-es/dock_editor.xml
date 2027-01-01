@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dock_edit_title">Editar dock</string>
-    <string name="dock_search_or_widgets">Búsqueda o widgets</string>
+    <string name="dock_search_or_widgets">Buscar · Widgets del dock</string>
+    <string name="dock_mode_lawnchair_full">Barra grande · Lawnchair</string>
+    <string name="dock_mode_search_pill">Píldora de búsqueda</string>
 </resources>

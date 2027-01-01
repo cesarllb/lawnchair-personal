@@ -118,20 +118,29 @@ public final class DockBackdrop extends Drawable implements
     private void rebuild(Rect bounds, boolean includeSearch) {
         int w = bounds.width(), h = bounds.height();
         int l = icons.getLeft(), t = icons.getTop(), r = icons.getRight(), b = icons.getBottom();
-        if (includeSearch) {
+        float density = host.getResources().getDisplayMetrics().density;
+        // A pill above the icons has its own silhouette and wallpaper effect.
+        // End the search row before starting either kind of dock background.
+        int origin = 0;
+        if (includeSearch && search instanceof SearchPill && search.getBottom() <= t
+                && t < h && b > t) {
+            origin = Math.max(search.getBottom(), t - Math.round(10 * density));
+            t -= origin;
+            b -= origin;
+            h -= origin;
+        } else if (includeSearch) {
             l = Math.min(l, search.getLeft());
             t = Math.min(t, search.getTop());
             r = Math.max(r, search.getRight());
             b = Math.max(b, search.getBottom());
         }
-        float density = host.getResources().getDisplayMetrics().density;
         box.update(w, h, density, floating, cornerDp, l, t, r, b,
                 safe.left, safe.top, safe.right, safe.bottom, left, top, right, bottom);
         corners[0] = corners[1] = corners[2] = corners[3] = box.topRadius;
         corners[4] = corners[5] = corners[6] = corners[7] = box.bottomRadius;
         shape.rewind();
-        shape.addRoundRect(bounds.left + box.left, bounds.top + box.top,
-                bounds.left + box.right, bounds.top + box.bottom, corners, Path.Direction.CW);
+        shape.addRoundRect(bounds.left + box.left, bounds.top + origin + box.top,
+                bounds.left + box.right, bounds.top + origin + box.bottom, corners, Path.Direction.CW);
         showSearch = includeSearch;
         dirty = false;
     }

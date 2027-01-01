@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dock_edit_title">Edit dock</string>
-    <string name="dock_search_or_widgets">Search or widgets</string>
+    <string name="dock_search_or_widgets">Search · Dock widgets</string>
+    <string name="dock_mode_lawnchair_full">Full bar · Lawnchair</string>
+    <string name="dock_mode_search_pill">Search pill</string>
 </resources>

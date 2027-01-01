@@ -13,6 +13,7 @@ sealed class HotseatMode(
     companion object {
         fun fromString(value: String): HotseatMode = when (value) {
             "disabled" -> DisabledHotseat
+            "pill" -> PillHotseat
             "google_search" -> GoogleSearchHotseat
             "widgets" -> WidgetHotseat
             else -> LawnchairHotseat
@@ -24,6 +25,7 @@ sealed class HotseatMode(
         fun values() = listOf(
             DisabledHotseat,
             LawnchairHotseat,
+            PillHotseat,
             GoogleSearchHotseat,
             WidgetHotseat,
         )
@@ -33,10 +35,18 @@ sealed class HotseatMode(
 }
 
 object LawnchairHotseat : HotseatMode(
-    nameResourceId = R.string.hotseat_mode_lawnchair,
+    nameResourceId = R.string.dock_mode_lawnchair_full,
     layoutResourceId = R.layout.search_container_hotseat,
 ) {
     override fun toString() = "lawnchair"
+    override fun isAvailable(context: Context): Boolean = true
+}
+
+object PillHotseat : HotseatMode(
+    nameResourceId = R.string.dock_mode_search_pill,
+    layoutResourceId = R.layout.search_container_hotseat,
+) {
+    override fun toString() = "pill"
     override fun isAvailable(context: Context): Boolean = true
 }
 
