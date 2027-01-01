@@ -40,7 +40,7 @@ changes[f] = replace(s, show, show[:show.index('    .line 126\n    :cond_0')] + 
 ''')
 
 # Embed the real mode/slot picker with its native preference listeners.
-# Keep the existing effects link and grid, labels, style and page controls.
+# Retain the grid, labels and page controls after the unified appearance group.
 f, s = source(14, dest + 'DockPreferencesKt')
 s = replace(s, 'sget v6, Lcom/android/launcher3/R$string;->dock_label:I', 'sget v6, Lcom/android/launcher3/R$string;->dock_edit_title:I')
 # Respect Lawnchair's opt-in extended grid size for every dock slider,
@@ -58,20 +58,44 @@ s = replace(s, '    const/16 v14, 0xa\n\n    const/4 v15, 0x3', '''    invoke-st
     const/16 v14, 0x14
     :max_dock_columns
     const/4 v15, 0x3''')
-marker = '    .line 71\n    const-string v2, "dock"'
-s = replace(s, marker, f'    invoke-static {{v2, v8, v12, v13}}, {search}\n\n' + marker)
-style = section(s, '    .line 72\n    sget v2, Lcom/android/launcher3/R$string;->style:I', '    .line 83\n')
-# Group modifier and default visibility/spacing, explicit description.
-newstyle = replace(style, 'const/16 v10, 0x1d', 'const/16 v10, 0x19')
-newstyle = replace(newstyle, 'const/4 v4, 0x0', f'''sget v4, Lcom/android/launcher3/R$string;->v5_original_note:I
-    invoke-static {{v4, v8, v12}}, {string}
-    move-result-object v4''')
-s = replace(s, style, newstyle)
+controls = 'Lapp/lawnchair/personal/DockControls;'
+composer = 'Landroidx/compose/runtime/Composer;'
+def label(text, resource, local):
+    start = f'    sget v0, Lcom/android/launcher3/R$string;->{resource}:I'
+    lookup = section(text, start, '    move-result-object')
+    assert string in lookup and len(lookup) < 320
+    return replace(text, lookup, start + f'\n    invoke-static {{v0, {local}}}, {controls}->label(I{composer})Ljava/lang/String;\n')
+
+s = label(s, 'hotseat_background', 'p3')
+for resource in ('corner_radius', 'horizontal_inset_left', 'horizontal_inset_right',
+                 'vertical_inset_top', 'vertical_inset_bottom'):
+    s = label(s, 'hotseat_bg_' + resource, 'p2')
+
+# Bind the master switch to the very same mode that the drawable reads.
+switch = section(s, '    invoke-virtual {p0}, Lapp/lawnchair/preferences/PreferenceManager;->getHotseatBG()',
+                 '    move-result-object v11')
+s = replace(s, switch, f'    invoke-static {{p3}}, {controls}->enabled({composer})Lapp/lawnchair/preferences/PreferenceAdapter;\n')
+# The shape chooser comes before the native color and radius pickers. Reuse
+# their adapters so the Color preferences route and previews stay in sync.
+color = '    invoke-virtual {p0}, Lapp/lawnchair/preferences2/PreferenceManager2;->getHotseatBackgroundColor()'
+s = replace(s, color, f'    invoke-static {{p2}}, {controls}->shape({composer})V\n' + color)
+alpha = section(s, '    .line 106\n    sget-object v0, Lapp/lawnchair/ui/preferences/visual/SurfaceEffects;',
+                '    sget v0, Lcom/android/launcher3/R$string;->hotseat_bg_horizontal_inset_left:I')
+assert 'getHotseatBGAlpha()' in alpha and '.end method' not in alpha
+s = replace(s, alpha, f'    invoke-static {{p2}}, {controls}->effects({composer})V\n    const/16 v10, 0x64\n')
+# Drop the self-link and put the search/widget group after Dock background.
+title = section(s, '    .line 71\n    const-string v2, "dock"', '    move-result-object v3')
+assert '->EffectLink(' in title
+s = replace(s, title, f'    invoke-static {{v8}}, {controls}->title({composer})Ljava/lang/String;\n')
+preview = '    invoke-direct {v12, v13}, Ljava/util/ArrayList;-><init>(I)V'
+s = replace(s, preview, preview + f'\n    invoke-static {{v1, v12}}, {controls}->preview({composer}Ljava/util/Collection;)V')
 link = section(s, '    .line 83\n    sget-object v2, Lapp/lawnchair/ui/preferences/destinations/SearchRoute;->DOCK_SEARCH:', '    sget v2, Lapp/lawnchair/preferences/PreferenceManager;->$stable:I')
-changes[f] = replace(s, link, '    const/16 v10, 0x1d\n\n')
+changes[f] = replace(s, link, f'    const/4 v2, 0x0\n    invoke-static {{v2, v8, v12, v13}}, {search}\n\n')
 
 # Name both options in the picker instead of hiding widgets under a QSB label.
 f, s = source(12, 'ui/preferences/components/search/DockSearchPreferencesKt')
+s = label(s, 'corner_radius_label', 'v8')
+s = label(s, 'qsb_hotseat_background_transparency', 'v8')
 old = section(s, '    sget v0, Lcom/android/launcher3/R$string;->hotseat_mode_label:I', '    .line 259\n')
 changes[f] = replace(s, old, f'''    sget v0, Lcom/android/launcher3/R$string;->dock_edit_search:I
     const/4 v2, 0x0
@@ -140,7 +164,7 @@ assert updates.count('->onChange(') == 2
 changes[f] = replace(s, updates, '')
 
 # A write queued in rememberCoroutineScope can be cancelled if the screen
-# goes away. Keep UI state lifecycle-bound and run just these three dock
+# goes away. Keep UI state lifecycle-bound and run these dock
 # settings' writes on PreferenceManager2's Main.immediate scope. The
 # existing opto Preference.set forwards directly into DataStore.edit.
 f, s = source(10, 'preferences2/PreferenceManager2')
@@ -205,8 +229,13 @@ for file in list(changes):
         continue
     s = changes[file]
     adapters = ('isHotseatEnabled', 'getEnableLabelInDock') if file.name == 'DockPreferencesKt.smali' else ('isHotseatEnabled', 'getHotseatMode')
+    # The earlier occurrences in DockPreferencesPreview only observe state.
+    sliders = ('getHotseatBackgroundCornerRadius', 'getHotseatBottomFactor', 'getPageIndicatorHeightFactor')
+    if file.name == 'DockPreferencesKt.smali':
+        adapters += sliders
     for getter in adapters:
-        start = s.index('PreferenceManager2;->' + getter + '()')
+        find = s.rindex if getter in sliders else s.index
+        start = find('PreferenceManager2;->' + getter + '()')
         call = s.index('PreferenceAdapterKt;->getAdapter(Lcom/patrykmichalik/opto/domain/Preference;', start)
         assert call - start < 280
         s = s[:call] + s[call:].replace('PreferenceAdapterKt;->getAdapter(', 'PreferenceAdapterKt;->getDockAdapter(', 1)

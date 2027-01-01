@@ -11,5 +11,5 @@ for file, expected in [(apk, 'ccbecc2a6a64d20efc94e78594752132eecdab762f75b42b14
         raise SystemExit('Unexpected SHA-256 for ' + str(file))
 with ZipFile(apk) as src, ZipFile('selected.apk', 'w') as out:
     out.writestr('classes.dex', src.read('classes24.dex'))
-    for name in ['AndroidManifest.xml', 'resources.arsc'] + [f'classes{i}.dex' for i in [5, 7, 10, 11, 12, 13, 14, 15, 16, 17]]:
+    for name in ['AndroidManifest.xml', 'resources.arsc'] + [f'classes{i}.dex' for i in [5, 7, 10, 11, 12, 13, 14, 15, 16, 17, 18]]:
         out.writestr(name, src.read(name))

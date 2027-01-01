@@ -99,7 +99,7 @@ fun HotseatBackgroundSettings(prefs: PreferenceManager, prefs2: PreferenceManage
         ColorPreference(preference = prefs2.hotseatBackgroundColor)
         SliderPreference(
             label = stringResource(id = R.string.hotseat_bg_corner_radius),
-            adapter = prefs2.hotseatBackgroundCornerRadius.getAdapter(),
+            adapter = prefs2.hotseatBackgroundCornerRadius.getDockAdapter(),
             step = 1f,
             valueRange = 0f..100f,
             showUnit = "dp",
@@ -193,14 +193,14 @@ fun GridSettings(prefs: PreferenceManager, prefs2: PreferenceManager2) {
             valueRange = 1..5,
         )
         SliderPreference(
-            adapter = prefs2.hotseatBottomFactor.getAdapter(),
+            adapter = prefs2.hotseatBottomFactor.getDockAdapter(),
             label = stringResource(id = R.string.hotseat_bottom_space_label),
             valueRange = 0.0F..1.7F,
             step = 0.1F,
             showAsPercentage = true,
         )
         SliderPreference(
-            adapter = prefs2.pageIndicatorHeightFactor.getAdapter(),
+            adapter = prefs2.pageIndicatorHeightFactor.getDockAdapter(),
             label = stringResource(id = R.string.page_indicator_height),
             valueRange = 0.0F..1.0F,
             step = 0.1F,

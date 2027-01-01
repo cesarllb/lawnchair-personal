@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.4
+# Actualización de prueba de Personal 6.5
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -16,10 +16,29 @@ bash tests/personalize/check.sh
 out=$(mktemp -d)
 javac -d "$out" folders/java/app/lawnchair/personal/ShelfSize.java tests/folders/ShelfSizeTest.java
 java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.4.apk
+python3 tests/appearance/check.py
+javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
+java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.5.apk
+python3 tests/redirect/check.py /ruta/Personal-6.5.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Fondo del dock en 6.5
+
+Abre **Ajustes → Dock → Fondo del dock** o **Opacidad y desenfoque → Dock ↗**. Activa **Mostrar fondo** y elige **Forma del dock**. Todas las entradas abren el mismo editor con guardado automático.
+
+- **Flotante** rodea la fila de apps y el buscador o los widgets. Deja espacio para la barra del sistema y redondea las cuatro esquinas.
+- **Desde abajo** llega al borde inferior con el margen inferior en cero. El radio se aplica a las esquinas superiores. Si das margen a la base, sus esquinas también se redondean.
+
+Ambos estilos comparten color, radio de esquina de 0 a 100 dp, opacidad del color de 0 a 100 %, desenfoque gaussiano opcional con intensidad de 1 a 50 y cuatro márgenes adicionales de 0 a 100 px. El radio efectivo se limita al espacio disponible. El tinte y el desenfoque usan el mismo contorno. Con un tinte al 100 % el desenfoque queda cubierto. Si Android restringe el fondo, prueba a aplicarlo desde la galería de Lawnchair.
+
+En la primera apertura, `DockStyle` toma la opacidad y el desenfoque que prevalecían en la versión anterior. Si el fondo activo tenía margen inferior o dos márgenes laterales, se inicia en Flotante. Si llegaba al borde, se inicia en Desde abajo. Un fondo desactivado permanece apagado y ofrece Flotante al encenderlo por primera vez. Los márgenes, el color y el radio conservan sus preferencias nativas. Al ocultar y volver a mostrar el fondo se recupera su estado de desenfoque.
+
+El editor general de efectos excluye el dock de la copia y del guardado. Así, aplicar un borrador de otra zona no revierte un cambio reciente en el dock. La barra de búsqueda conserva su propio fondo. El nombre de sus controles indica qué elemento modifican.
+
+En Inicio, el ajuste experimental de desenfoque enlaza al editor de efectos cuando existe un efecto personalizado. Con el fondo predeterminado se conservan los controles nativos. Cuando ocultas la barra de búsqueda del cajón se suspenden las peticiones automáticas de teclado y el acceso desde el buscador del dock usa su proveedor habitual. Las preferencias anteriores vuelven a tener efecto al mostrar la barra.
 
 ## Inicio, carpetas y Personalize en 6.4
 
@@ -70,3 +89,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 10. Mantén pulsado Inicio. Revisa el menú, edita el orden y restablécelo. Comprueba que «App list» queda fuera en los tres casos y abre el cajón mediante el gesto y con TalkBack.
 11. Prueba un widget alto y otro ancho en una carpeta con pocas apps y en otra llena. Revisa las esquinas y la última fila de apps. Pliega el panel, abre el widget ampliado y comprueba la selección al volver a abrir la carpeta. Repite en horizontal y con el tamaño de pantalla aumentado.
 12. Abre y cierra Personalize varias veces seguidas desde el inicio del proceso. Comprueba que se completan las cinco miniaturas, que se conservan al volver al menú y que se pueden seleccionar.
+13. Actualiza desde la 6.4 con una opacidad del dock distinta de la nativa. Abre Editar dock y verifica el porcentaje. Desde Opacidad y desenfoque, cambia el tinte de otra zona sin aplicarlo, abre Dock ↗ y cambia el radio. Vuelve, copia el efecto al resto de zonas y aplica. Verifica que el dock conserva su radio y opacidad.
+14. Prueba ambas formas con márgenes en cero. Ajusta cada margen, el radio y el desenfoque con el tinte al 40 %. Prueba la navegación por gestos y por botones, una y dos filas, orientación horizontal, el buscador oculto y los widgets. Desactiva el fondo, vuelve a Inicio y comprueba que desaparece. Al reactivarlo se deben conservar los controles.
+15. Activa el teclado automático para el cajón, oculta la barra de búsqueda y abre el cajón con y sin pestañas de perfiles. Toca el buscador del dock y comprueba el proveedor. Vuelve a mostrar la barra, abre el cajón, escribe y pulsa Enter. Verifica el enlace desde ajustes experimentales con y sin un efecto de Inicio activo.
