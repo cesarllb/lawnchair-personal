@@ -76,7 +76,8 @@ def check(apk, tmp):
     method(code, 'StudioCanvasKt.StudioScreen$lambda$15$0', 'StudioPreview;.draw:')
     method(code, 'StudioCanvasKt$Study$thumbnail$2$1$1.invokeSuspend', 'StudioPreview;.draw$default:')
     method(code, 'StudioPreview.draw', '.getTargets:', 'StudioStore;.decor:', 'DecorRenderer;.draw:', '.marker:')
-    method(code, 'StudioPreview.marker', '.folderShape:I', 'FolderArt;.rounding:', '.drawRoundRect:')
+    method(code, 'StudioPreview.marker', '.folderShape:I', 'FolderGlyph;.marker:', 'if-eqz', 'return-void',
+           'FolderArt;.rounding:', '.drawRoundRect:')
     method(code, 'DecorEditor.show', 'StudioRuntime;.target:', '.resolveFolderShape:', '.folderShape:I')
     method(code, 'DecorEditor.Preview$lambda$7$0$0', 'Target;.copy$default:', 'DecorRenderer;.draw:')
     method(code, 'ArtRenderer.draw', 'Target;.copy$default:')
@@ -101,6 +102,7 @@ def check(apk, tmp):
     method(code, 'FolderIcon.getPreviewBounds', '.getBounds:', '.scaleRectAboutCenter:')
 
     code = dump(25)
+    public_static(code, 'FolderGlyph.marker', '(Landroid/graphics/Canvas;Landroid/graphics/RectF;I)Z')
     public_static(code, 'FolderArt.draw', DRAW)
     public_static(code, 'FolderArt.shape', SHAPE)
     public_static(code, 'FolderArt.rounding', '(I)F')

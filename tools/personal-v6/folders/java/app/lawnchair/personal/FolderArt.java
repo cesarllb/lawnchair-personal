@@ -13,6 +13,19 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 public final class FolderArt {
     static final int CLASSIC = 0, COVER = 1, EXPANDED = 2, ONE_UI = 3;
     static final int DOCK = 4, WHEEL = 5, DOCK_COVER = 6;
+    static final int HERO = 7, CIRCLE = 8, TRIANGLE = 9, CAPSULE = 10;
+
+    static int expandedShape(int kind) {
+        switch (kind) {
+            case FolderPattern.ONE_UI: return ONE_UI;
+            case FolderPattern.HERO: return HERO;
+            case FolderPattern.CIRCLE: return CIRCLE;
+            case FolderPattern.TRIANGLE: return TRIANGLE;
+            case FolderPattern.CAPSULE: return CAPSULE;
+            default: return EXPANDED;
+        }
+    }
+
     private static final float TAU = (float) (Math.PI * 2);
     private static final ThreadLocal<FolderArt> BRUSH = new ThreadLocal<FolderArt>() {
         @Override protected FolderArt initialValue() { return new FolderArt(); }
@@ -22,8 +35,7 @@ public final class FolderArt {
         if (info == null) return CLASSIC;
         boolean dock = info.container == -101;
         boolean expanded = !dock && (info.spanX > 1 || info.spanY > 1);
-        if (expanded) return info.spanX == 2 && info.spanY == 2 && info.hasOption(FolderLook.ONE_UI)
-                ? ONE_UI : EXPANDED;
+        if (expanded) return expandedShape(FolderLook.format(info));
         boolean cover = info.hasOption(0x10) && !info.getContents().isEmpty()
                 && info.getContents().get(0) instanceof WorkspaceItemInfo;
         return dock ? (cover ? DOCK_COVER : DOCK) : (cover ? COVER : CLASSIC);
@@ -32,8 +44,12 @@ public final class FolderArt {
     public static float rounding(int shape) {
         if ((shape & 16) != 0) return .5f;
         switch (shape) {
+            case CIRCLE:
+            case CAPSULE:
             case WHEEL: return .5f;
             case EXPANDED: return .17f;
+            case HERO:
+            case TRIANGLE:
             case ONE_UI: return .215f;
             case COVER:
             case DOCK_COVER: return .29f;
@@ -58,6 +74,8 @@ public final class FolderArt {
 
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path sparkle = new Path();
+    private final FolderTriangle triangle = new FolderTriangle();
+    private final Path outline = new Path();
     private final Path diamond = new Path();
     private final RectF frame = new RectF();
     private final FolderContour edge = new FolderContour();
@@ -94,7 +112,7 @@ public final class FolderArt {
         shape = kind;
         dock = kind == DOCK || kind == DOCK_COVER;
         wheel = kind == WHEEL;
-        expanded = kind == EXPANDED || kind == ONE_UI;
+        expanded = kind == EXPANDED || kind == ONE_UI || kind >= HERO;
         float side = Math.min(b.width(), b.height());
         float density = c.getDensity() > 0 ? c.getDensity() / 160f : 1;
         // The expanded plate has a 4% margin. Reserve the lower edge for the
@@ -135,6 +153,11 @@ public final class FolderArt {
 
     private void line(Canvas c, float offset, int color, float alpha, float thickness) {
         float x = edge.halfWidth + offset * unit, y = edge.halfHeight + offset * unit;
+        if (shape == TRIANGLE) {
+            triangle.path(outline, 0, 0, 2 * Math.min(x, y));
+            c.drawPath(outline, ink(color, alpha, thickness));
+            return;
+        }
         float r = Math.max(0, edge.radius + offset * unit);
         c.drawRoundRect(-x, -y, x, y, r, r, ink(color, alpha, thickness));
     }
@@ -149,10 +172,20 @@ public final class FolderArt {
         comet(c, time * .071f + .84f, dock ? 3 : 6);
     }
 
+    private void point(float t) {
+        if (shape != TRIANGLE) {
+            edge.at(t);
+            return;
+        }
+        triangle.at(t, 2 * Math.min(edge.halfWidth, edge.halfHeight));
+        edge.x = triangle.x;
+        edge.y = triangle.y;
+    }
+
     private void comet(Canvas c, float head, int length) {
         float stride = unit * 2.1f / (4 * edge.quarter);
         for (int i = 0; i < length; i++) {
-            edge.at(head - i * stride);
+            point(head - i * stride);
             float power = 1 - i / (float) length;
             c.drawCircle(edge.x, edge.y, unit * (1.35f * power + .36f), ink(0xffffffff, power, 0));
         }
@@ -163,6 +196,10 @@ public final class FolderArt {
         line(c, 0, tint, 1, 2.55f);
         line(c, -.42f, light, .9f, .77f);
         if (!dock) line(c, wheel ? -1.85f : 1.76f, light, .39f + .12f * pulse, .62f);
+        if (shape == TRIANGLE) {
+            comet(c, .08f + time * .05f, 5);
+            return;
+        }
         // Rounded corner highlights on plates, orbital segments on the wheel.
         float r = edge.radius;
         for (int i = 0; i < 4; i++) {
@@ -191,11 +228,12 @@ public final class FolderArt {
     private void garland(Canvas c, Ornament type) {
         line(c, 0, tint, .61f, 1.36f);
         line(c, -.22f, light, .66f, .61f);
-        int count = dock ? 2 : wheel ? 8 : expanded ? 4 : shape == COVER ? 2 : 4;
+        int count = shape == TRIANGLE ? 3 : dock || shape == COVER || shape == CAPSULE ? 2 : wheel ? 8 : 4;
         float size = (wheel ? 3.6f : dock ? 3.85f : expanded ? 4.25f : 4.55f) * unit;
         for (int i = 0; i < count; ++i) {
             float progress;
-            if (wheel) progress = (i + .5f) / count + time * .012f;
+            if (shape == TRIANGLE) progress = i == 0 ? 0 : i == 1 ? FolderTriangle.CORNER : 1 - FolderTriangle.CORNER;
+            else if (wheel) progress = (i + .5f) / count + time * .012f;
             else if (count == 2) progress = .88f - i * .5f;
             else if (shape == EXPANDED) progress = i * .25f;
             else {
@@ -204,7 +242,7 @@ public final class FolderArt {
             }
             float twinkle = (float) Math.sin(time * 2.48f + i * 2.4f);
             float s = size * (i % 2 == 0 && count > 2 ? .69f : 1) * (1 + .14f * twinkle);
-            edge.at(progress);
+            point(progress);
             float x = edge.x, y = edge.y;
             int saved = c.save();
             c.translate(x, y);
@@ -220,9 +258,9 @@ public final class FolderArt {
             }
             c.restoreToCount(saved);
             float delta = (s + 2.15f * unit) / (4 * edge.quarter);
-            edge.at(progress - delta);
+            point(progress - delta);
             c.drawCircle(edge.x, edge.y, unit * .98f, ink(light, .91f, 0));
-            edge.at(progress + delta);
+            point(progress + delta);
             c.drawCircle(edge.x, edge.y, unit * .82f, ink(tint, .93f, 0));
         }
         if (expanded && shape == EXPANDED) {
@@ -230,7 +268,7 @@ public final class FolderArt {
             boolean wide = edge.halfWidth > edge.halfHeight;
             float offset = Math.abs(edge.halfWidth - edge.halfHeight) * .46f / (4 * edge.quarter);
             if (offset > .035f) for (int i = 0; i < 4; ++i) {
-                edge.at((wide ? 0 : .25f) + (i / 2) * .5f + (i % 2 == 0 ? offset : -offset));
+                point((wide ? 0 : .25f) + (i / 2) * .5f + (i % 2 == 0 ? offset : -offset));
                 c.drawCircle(edge.x, edge.y, unit * 1.31f, ink(light, .95f, 0));
             }
         }

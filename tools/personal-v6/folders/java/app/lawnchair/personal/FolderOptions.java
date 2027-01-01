@@ -190,7 +190,7 @@ public final class FolderOptions implements View.OnLongClickListener {
             tab = selected;
             // Keep the sample on screen while tuning sliders. In landscape
             // all content shares one scroll area to leave room for controls.
-            boolean pin = tab == DECOR && bodyHeight >= dp(318);
+            boolean pin = (tab == DECOR || tab == STYLE && d.desktop) && bodyHeight >= dp(318);
             LinearLayout owner = pin ? root : panel;
             if (sample.getParent() != owner) {
                 ((ViewGroup) sample.getParent()).removeView(sample);
@@ -246,24 +246,78 @@ public final class FolderOptions implements View.OnLongClickListener {
                     cell(row, size);
                 }
             }
+            page.addView(choice(str("Elegir forma · ", "Choose layout · ") + formatName(d.format()),
+                    false, () -> select(STYLE)), MATCH, WRAP);
             label(str("Los tamaños atenuados no caben. Para arrastrar los bordes, mantén pulsada la carpeta y elige Cambiar tamaño.",
                     "Dimmed sizes won't fit. To drag the edges, hold the folder and choose Resize."), false);
         }
 
-        private void style() {
-            if (d.desktop) {
-                label(str("Vista de esta carpeta", "This folder"), true);
-                LinearLayout row = row();
-                cell(row, choice(str("Clásica", "Classic"), !d.large(), () -> { d.oneUI = false; render(); }));
-                cell(row, choice("One UI · 2 × 2", d.large(), () -> {
-                    if (!d.fits(2, 2)) { noSpace(); return; }
-                    d.width = d.height = 2;
-                    d.oneUI = true;
-                    render();
-                }));
-                label(str("One UI ocupa 2 × 2 celdas. Toca un icono para abrir la app o las miniaturas para ver la carpeta.",
-                        "One UI uses 2 × 2 cells. Tap an icon to launch an app or the thumbnails to open the folder."), false);
+        private String formatName(int kind) {
+            switch (kind) {
+                case FolderPattern.ONE_UI: return "One UI";
+                case FolderPattern.HERO: return str("Destacada", "Featured");
+                case FolderPattern.CIRCLE: return str("Círculo", "Circle");
+                case FolderPattern.TRIANGLE: return str("Triángulo", "Triangle");
+                case FolderPattern.CAPSULE: return str("Cápsula", "Capsule");
+                default: return str("Clásica", "Classic");
             }
+        }
+
+        private void patterns() {
+            int active = d.format();
+            int count = FolderLook.apps(d.info);
+            String size = d.width + " × " + d.height;
+            label(str("Forma de esta carpeta · ", "Folder layout · ") + size, true);
+            LinearLayout row = null;
+            int options = 0;
+            for (int kind : FolderPattern.CHOICES) {
+                if (!d.supports(kind)) continue;
+                if (options++ % 2 == 0) row = row();
+                Button card = choice(formatName(kind), active == kind, () -> {
+                    d.pattern = kind;
+                    render();
+                });
+                int shape = kind == FolderPattern.CLASSIC && d.width == 1 && d.height == 1
+                        ? sample.shape() : FolderArt.expandedShape(kind);
+                card.setCompoundDrawables(null, new OrnamentSwatch(shape, accent, Ornament.NONE,
+                        d.width, d.height, dp(54)), null, null);
+                cell(row, card);
+            }
+            if (!d.supports(d.pattern)) {
+                label(str("Se usará Clásica hasta que puedas volver a usar ",
+                        "Classic is used until you can switch back to ") + formatName(d.pattern), false);
+            }
+            if (count < 0) {
+                label(str("Las formas nuevas requieren una carpeta que solo contenga apps.",
+                        "The new layouts require a folder containing only apps."), false);
+            } else if (active == FolderPattern.CLASSIC) {
+                if (d.width == 1 && d.height == 1) {
+                    label(str("Elige 2 × 2 para ver más formas o amplía una sola fila o columna para usar Cápsula.",
+                            "Choose 2 × 2 for more layouts or expand one row or column to use Capsule."), false);
+                } else if (!d.supports(FolderPattern.TRIANGLE)) {
+                    label(str("Círculo y Triángulo necesitan 2 × 2 o 3 × 3 y al menos tres apps.",
+                            "Circle and Triangle require 2 × 2 or 3 × 3 and at least three apps."), false);
+                }
+            } else if (active == FolderPattern.ONE_UI) {
+                label(str("Toca un icono para abrir la app o las miniaturas para abrir la carpeta.",
+                        "Tap an icon to launch its app or the thumbnails for the whole folder."), false);
+            } else {
+                if (FolderPattern.trio(active)) {
+                    label(str("Toca una app para abrirla o el punto central para abrir la carpeta.",
+                            "Tap an app to launch it or the center dot to open the folder."), false);
+                } else if (active == FolderPattern.HERO) {
+                    label(str("La primera app de cada página ocupa más espacio. Reordena las apps en la carpeta para elegirla.",
+                            "The first app on each page is larger. Reorder apps inside the folder to choose it."), false);
+                }
+                LargeFolderGrid grid = new LargeFolderGrid(active, d.width, d.height, count, 0);
+                if (grid.pageCount() > 1) label(str("Desliza sobre la carpeta para cambiar de página.",
+                        "Swipe on the folder to turn the page.") + "  ·  " + grid.pageCount(), false);
+            }
+            page.addView(choice(str("Cambiar tamaño", "Resize"), false, () -> select(SIZE)), MATCH, WRAP);
+        }
+
+        private void style() {
+            if (d.desktop) patterns();
             label(str("Fondo de todas las carpetas", "Background for all folders"), true);
             String[] modes = es ? new String[]{"Original", "Tinte", "Desenfoque"}
                     : new String[]{"Default", "Tint", "Blur"};
@@ -360,6 +414,10 @@ public final class FolderOptions implements View.OnLongClickListener {
         private static int recommended(int shape) {
             switch (shape) {
                 case FolderArt.COVER: return 0;       // halo
+                case FolderArt.TRIANGLE: return 3;
+                case FolderArt.CIRCLE: return 2;
+                case FolderArt.CAPSULE: return 0;
+                case FolderArt.HERO:
                 case FolderArt.EXPANDED: return 1;    // frame
                 case FolderArt.WHEEL: return 2;       // waves
                 case FolderArt.ONE_UI: return 3;      // stars

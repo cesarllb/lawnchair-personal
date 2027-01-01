@@ -268,6 +268,11 @@ def patch_renderer(src):
 def patch_preview(src):
     return replace(src, '    const/high16 v1, 0x3e800000    # 0.25f',
                    f'''    iget v1, p2, {shape}
+    invoke-static {{p1, v8, v1}}, Lapp/lawnchair/personal/FolderGlyph;->marker({canvas}{rect_f}I)Z
+    move-result v2
+    if-eqz v2, :standard_marker
+    return-void
+    :standard_marker
     invoke-static {{v1}}, {art}->rounding(I)F
     move-result v1''', 'private final marker(')
 

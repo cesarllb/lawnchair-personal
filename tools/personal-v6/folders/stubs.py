@@ -31,8 +31,31 @@ define(base + '.model.data', 'FolderInfo extends ItemInfo', '''
     public native void setOption(int flag, boolean enabled, com.android.launcher3.model.ModelWriter writer);
     public native java.util.ArrayList<ItemInfo> getContents();
 ''')
-define(base + '.model.data', 'WorkspaceItemInfo extends ItemInfo', '''
+define(base + '.model.data', 'WorkspaceItemInfo extends ItemInfoWithIcon', '')
+define(base + '.model.data', 'ItemInfoWithIcon extends ItemInfo', '''
     public native com.android.launcher3.icons.FastBitmapDrawable newIcon(android.content.Context c);
+    public native com.android.launcher3.icons.cache.CacheLookupFlag getMatchingLookupFlag();
+''')
+define(base + '.icons.cache', 'CacheLookupFlag', '''
+    public native boolean isVisuallyLessThan(CacheLookupFlag other);
+''')
+define(base, 'LauncherSettings', '''
+    public static class Favorites {
+        public static com.android.launcher3.icons.cache.CacheLookupFlag DESKTOP_ICON_FLAG;
+    }
+''')
+define(base, 'LauncherAppState', '''
+    public static native LauncherAppState getInstance(android.content.Context c);
+    public native com.android.launcher3.icons.IconCache getIconCache();
+''')
+define(base + '.util', 'CancellableTask<T>', 'public native void cancel();')
+define(base + '.icons', 'IconCache', '''
+    public interface ItemInfoUpdateReceiver {
+        void reapplyItemInfo(com.android.launcher3.model.data.ItemInfoWithIcon info);
+    }
+    public native com.android.launcher3.util.CancellableTask<?> updateIconInBackground(
+        ItemInfoUpdateReceiver receiver, com.android.launcher3.model.data.ItemInfoWithIcon info,
+        com.android.launcher3.icons.cache.CacheLookupFlag flag);
 ''')
 define(base + '.icons', 'FastBitmapDrawable extends android.graphics.drawable.Drawable', '''
     public native void draw(android.graphics.Canvas canvas);

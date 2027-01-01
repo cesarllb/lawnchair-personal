@@ -16,14 +16,17 @@ final class OrnamentSwatch extends Drawable {
     private final int shape;
     private int color;
     private final Decor decor;
+    private final FolderGlyph glyph;
 
     OrnamentSwatch(int shape, int color, Ornament type, int width, int height, int size) {
         this.shape = shape;
         this.color = color;
         decor = new Decor(type, 0, 100, 40, false);
         setBounds(0, 0, size, size);
-        float side = size * (shape == FolderArt.WHEEL ? .98f : .69f);
-        float ratio = shape == FolderArt.EXPANDED ? Math.max(.55f, Math.min(1.82f, width / (float) height)) : 1;
+        glyph = FolderGlyph.supports(shape) ? new FolderGlyph(shape, width, height) : null;
+        float side = size * (shape == FolderArt.WHEEL ? .98f : type == Ornament.NONE ? .88f : .69f);
+        float ratio = shape == FolderArt.EXPANDED || shape == FolderArt.CAPSULE || shape == FolderArt.HERO
+                ? Math.max(.42f, Math.min(2.38f, width / (float) height)) : 1;
         float dx = side * .5f * Math.min(1, ratio), dy = side * .5f / Math.max(1, ratio);
         float mid = size * .5f;
         plate.set(mid - dx, mid - dy, mid + dx, mid + dy);
@@ -38,8 +41,10 @@ final class OrnamentSwatch extends Drawable {
         float side = Math.min(plate.width(), plate.height());
         float radius = side * FolderArt.rounding(shape);
         paint.setColor(0xff282539);
-        canvas.drawRoundRect(plate, radius, radius, paint);
+        if (glyph != null) glyph.draw(canvas, plate, getLayoutDirection() == 1);
+        else canvas.drawRoundRect(plate, radius, radius, paint);
         FolderArt.draw(canvas, plate, shape, color, decor, 0, 0);
+        if (glyph != null) return;
         int kind = shape & 15;
         int n = kind == FolderArt.ONE_UI ? 3 : kind == FolderArt.COVER || kind == FolderArt.DOCK_COVER ? 1 : 2;
         int count = kind == FolderArt.WHEEL ? 8 : n * n;

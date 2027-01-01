@@ -51,6 +51,11 @@ public class RectF {
     stub('android.graphics.Path', '''
 public class Path {
     String verbs = "";
+    public void rewind() { verbs = ""; }
+    public void arcTo(RectF r,float start,float sweep,boolean move) {
+        assert r.width() > 0 && sweep > 0 && sweep < 180;
+        verbs += "A" + r.width();
+    }
     public void moveTo(float x,float y) { verbs += "M"; }
     public void lineTo(float x,float y) { verbs += "L"; }
     public void cubicTo(float a,float b,float c,float d,float x,float y) { verbs += "C"; }
@@ -238,11 +243,21 @@ public class CheckArt {
 
     public static void main(String[] args) {
         shapes();
+        FolderTriangle path = new FolderTriangle();
+        path.at(0, 1);
+        close(path.x, 0); close(path.y, -.5);
+        for (int i=1; i<=2048; ++i) {
+            float x = path.x, y = path.y;
+            path.at(i / 2048f, 1);
+            double delta = Math.hypot(path.x - x, path.y - y);
+            assert delta > .0015 && delta < .0019 : delta;
+            assert Math.abs(path.x) <= .50001 && Math.abs(path.y) <= .50001;
+        }
         contour(96,288,16);
         contour(288,96,16);
         contour(192,192,96);
         guards();
-        for (int s : new int[]{CLASSIC,COVER,EXPANDED,ONE_UI,DOCK,WHEEL,DOCK_COVER,
+        for (int s : new int[]{CLASSIC,COVER,EXPANDED,ONE_UI,DOCK,WHEEL,DOCK_COVER,HERO,TRIANGLE,CIRCLE,CAPSULE,
                 CLASSIC|16,COVER|16,DOCK|16,DOCK_COVER|16}) {
             Set<List<String>> styles = new HashSet<>();
             for (Ornament style : Ornament.values()) {
@@ -261,5 +276,5 @@ public class CheckArt {
 }''')
     run(['javac', '--release', '8', '-Xlint:-options', '-encoding', 'UTF-8', '-d', out,
          *Path(out).rglob('*.java'), source / 'FolderLook.java', source / 'FolderArt.java',
-         source / 'FolderContour.java'], check=True)
+         source / 'FolderContour.java', source / 'FolderTriangle.java', source / 'FolderPattern.java'], check=True)
     run(['java', '-ea', '-cp', out, 'app.lawnchair.personal.CheckArt'], check=True)

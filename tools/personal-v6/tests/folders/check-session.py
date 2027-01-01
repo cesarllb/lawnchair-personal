@@ -192,7 +192,7 @@ public class CheckSession {
         assert s.canCover();
         s.width = w;
         s.height = h;
-        s.oneUI = s.circular = true;
+        s.pattern = FolderPattern.ONE_UI; s.circular = true;
         boolean large = w == 2 && h == 2;
         assert s.large() == large && s.canCover() == (w == 1 && h == 1);
         pristine();
@@ -203,7 +203,7 @@ public class CheckSession {
         assert (info.options & ~0x60) == 0x193 && l.writer.names == 0 && "Mapas".equals(info.title);
         assert l.ornaments == 0 && l.effects == 0;
         s = open();
-        s.oneUI = s.circular = false;
+        s.pattern = FolderPattern.CLASSIC; s.circular = false;
         assert s.apply(s.initialName) == SAVED;
         assert info.options == 0x193 && !FolderLook.large(icon) && !FolderLook.circular(info);
     }
@@ -283,7 +283,7 @@ public class CheckSession {
         l.loading = false;
         s.cover = false;
         s.width = s.height = 2;
-        s.oneUI = s.circular = true;
+        s.pattern = FolderPattern.ONE_UI; s.circular = true;
         assert !s.large() && s.apply("Dock") == SAVED;
         assert info.options == 0x183 && l.resizes == 0 && info.spanX == 1 && info.spanY == 1;
         assert "Dock".equals(info.title) && !FolderLook.large(icon) && !FolderLook.circular(info);
@@ -294,7 +294,51 @@ public class CheckSession {
         assert !s.available(DECOR) && !s.available(WIDGETS);
     }
 
+    void patterns() {
+        for (int i = 0; i < 2; ++i) info.getContents().add(new WorkspaceItemInfo());
+        FolderSession s = open();
+        assert s.format() == FolderPattern.CLASSIC;
+        s.width = s.height = 2;
+        assert !s.supports(FolderPattern.TRIANGLE) && !s.supports(FolderPattern.CIRCLE);
+        assert s.supports(FolderPattern.HERO) && s.supports(FolderPattern.ONE_UI);
+        info.getContents().add(new WorkspaceItemInfo());
+        for (int kind : FolderPattern.CHOICES) {
+            for (int w=1; w<=3; ++w) for (int h=1; h<=3; ++h) {
+                s = open();
+                s.pattern = kind;
+                s.width = w;
+                s.height = h;
+                boolean fits = kind == 0 || (kind == FolderPattern.ONE_UI && w == 2 && h == 2)
+                        || (kind == FolderPattern.HERO && w >= 2 && h >= 2)
+                        || (kind == FolderPattern.CAPSULE && Math.min(w,h)==1 && w!=h)
+                        || ((kind == FolderPattern.TRIANGLE || kind == FolderPattern.CIRCLE) && w==h && w>1);
+                assert s.supports(kind) == fits;
+                assert s.apply(s.initialName) == SAVED;
+                assert open().pattern == kind;
+                assert FolderLook.format(info) == (fits ? kind : 0);
+                assert (info.options & 0x193) == 0x193;
+            }
+        }
+        s = open();
+        s.pattern = FolderPattern.TRIANGLE;
+        assert s.apply(s.initialName) == SAVED;
+        assert FolderLook.format(info) == FolderPattern.TRIANGLE;
+        info.getContents().remove(0);
+        assert FolderLook.format(info) == 0 && open().pattern == FolderPattern.TRIANGLE;
+        info.getContents().add(new Object());
+        assert FolderLook.format(info) == 0;
+        info.getContents().set(2, new WorkspaceItemInfo());
+        assert FolderLook.format(info) == FolderPattern.TRIANGLE;
+        info.spanX = 1;
+        assert FolderLook.format(info) == 0;
+        info.spanX = 3;
+        assert FolderLook.format(info) == FolderPattern.TRIANGLE;
+        info.container = -101;
+        assert FolderLook.format(info) == 0;
+    }
+
     public static void main(String[] args) {
+        new CheckSession().patterns();
         for (int w=1; w<=3; w++) for (int h=1; h<=3; h++) new CheckSession().dimensions(w,h);
         for (int reason=0; reason<10; reason++) new CheckSession().reject(reason);
         new CheckSession().preferences();
@@ -303,5 +347,5 @@ public class CheckSession {
     }
 }''')
     run(['javac', '--release', '8', '-Xlint:-options', '-encoding', 'UTF-8', '-d', out,
-         *Path(out).rglob('*.java'), source / 'FolderLook.java', source / 'FolderSession.java'], check=True)
+         *Path(out).rglob('*.java'), source / 'FolderLook.java', source / 'FolderPattern.java', source / 'FolderSession.java'], check=True)
     run(['java', '-ea', '-cp', out, 'app.lawnchair.personal.CheckSession'], check=True)

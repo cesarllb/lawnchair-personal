@@ -28,7 +28,8 @@ final class FolderSession {
     private final Decor initialDecor;
 
     int width, height, mode, opacity, blur;
-    boolean oneUI, cover, circular, all;
+    int pattern;
+    boolean cover, circular, all;
     Ornament ornament;
     int color, intensity, spacing;
     boolean animate;
@@ -42,7 +43,7 @@ final class FolderSession {
         initialName = info.title == null ? "" : info.title.toString();
         width = info.spanX;
         height = info.spanY;
-        oneUI = info.hasOption(FolderLook.ONE_UI);
+        pattern = FolderLook.selected(info);
         circular = info.hasOption(FolderLook.CIRCULAR);
         cover = info.hasOption(COVER);
 
@@ -82,7 +83,13 @@ final class FolderSession {
                 ((info.spanX == w && info.spanY == h) || FolderResize.INSTANCE.fits(launcher, icon, w, h));
     }
 
-    boolean large() { return desktop && width == 2 && height == 2 && oneUI; }
+    boolean supports(int kind) {
+        return desktop && FolderPattern.compatible(kind, width, height, FolderLook.apps(info));
+    }
+
+    int format() { return supports(pattern) ? pattern : FolderPattern.CLASSIC; }
+
+    boolean large() { return format() == FolderPattern.ONE_UI; }
 
     boolean canCover() {
         return width == 1 && height == 1 && !info.getContents().isEmpty()
@@ -117,7 +124,10 @@ final class FolderSession {
             if (icon.getFolder() != null) icon.getFolder().reapplyItemInfo();
         }
         if (desktop) {
-            option(FolderLook.ONE_UI, oneUI);
+            // A smaller size or a temporarily missing app falls back to Classic.
+            // Retain the choice so resizing back restores the user's layout.
+            for (int kind : FolderPattern.CHOICES)
+                if (kind != FolderPattern.CLASSIC) option(kind, kind == pattern);
             option(FolderLook.CIRCULAR, circular);
         }
         option(COVER, cover);

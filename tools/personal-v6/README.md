@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.0
+# Actualización de prueba de Personal 7.1
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -19,6 +19,7 @@ java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
 python3 tests/large/check.py
 python3 tests/folders/check-session.py
 python3 tests/folders/check-art.py
+python3 tests/folders/check-icons.py
 javac -d "$out" folders/java/app/lawnchair/personal/Orbit{Layout,Wheel}.java tests/folders/Orbit{Layout,Wheel}Test.java
 java -ea -cp "$out" app.lawnchair.personal.OrbitWheelTest
 java -ea -cp "$out" app.lawnchair.personal.OrbitLayoutTest
@@ -26,15 +27,33 @@ python3 tests/appearance/check.py
 python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.0.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.0.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.0.apk
-python3 tests/redirect/check.py /ruta/Personal-7.0.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.0.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.0.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.1.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.1.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.1.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.1.apk
+python3 tests/redirect/check.py /ruta/Personal-7.1.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.1.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.1.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Formas y rueda en 7.1
+
+Mantén pulsada una carpeta del escritorio y selecciona **Editar carpeta → Tamaño**. Elige el espacio que ocupará y toca **Elegir forma**, o entra directamente en **Estilo**. Solo aparecen los formatos compatibles con las celdas elegidas y el contenido de la carpeta. Las cuatro formas nuevas requieren que todos los elementos sean accesos a apps. Pulsa **Aplicar** para guardar.
+
+| Forma | Tamaños | Distribución |
+| --- | --- | --- |
+| Clásica | Todos | Distribución original de Lawnchair. |
+| One UI | 2 × 2 | Nueve posiciones y miniaturas agrupadas si quedan más apps. |
+| Destacada | 2 × 2, 2 × 3, 3 × 2 y 3 × 3 | Una app grande y hasta cuatro pequeñas por página. La primera se coloca arriba en 2 × 3 y a la izquierda en horizontal con escritura de izquierda a derecha. |
+| Círculo | 2 × 2 y 3 × 3 | Tres apps alrededor de un punto central. Requiere al menos tres apps. |
+| Triángulo | 2 × 2 y 3 × 3 | Tres apps en los vértices redondeados y un punto central. Requiere al menos tres apps. |
+| Cápsula | 1 × 2, 1 × 3, 2 × 1 y 3 × 1 | Una fila o columna de hasta tres o cuatro apps según el largo. |
+
+Toca un icono para lanzar la app o el punto central para abrir la carpeta. Desliza en horizontal para cambiar de página. La primera app de cada página de Destacada se elige reordenando los iconos de la carpeta. Si reduces el tamaño o quitas una app y la forma deja de ser compatible, se usa Clásica temporalmente. Vuelve a ser visible al recuperar la compatibilidad, salvo que elijas otra forma.
+
+La **apertura circular** se activa aparte en **Apertura**. La rueda obtiene los iconos completos mediante la caché de Lawnchair. El editor usa el mismo mecanismo. Cada hueco cancela la solicitud anterior al cambiar de app y descarta respuestas antiguas. Una franja anular separa el botón central de los accesos incluso con los adornos desactivados.
 
 ## Adornos de carpeta en 7.0
 
@@ -173,3 +192,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 24. Abre una carpeta con un color propio de la versión anterior. Prueba las seis muestras, cambia el tono y pulsa Sugerido. Cancela y comprueba que se conserva la configuración inicial. Repite y aplica a una sola carpeta.
 25. Prueba 1 × 3, 3 × 1, One UI, portada y dock con separación mínima y máxima. Comprueba que se ven los iconos, las insignias y el nombre. Cambia entre un tema circular y uno redondeado y arrastra la carpeta.
 26. Activa la apertura circular, compara ambas vistas y gira en los dos sentidos. Comprueba la pausa en modo interactivo y repite con ahorro de batería, animación desactivada y Sin adorno. Verifica que se pueden abrir las apps y el botón central.
+27. Abre una rueda de siete apps después de reiniciar el launcher. Gira, invierte el sentido y ciérrala antes de que terminen las cargas. Comprueba que cada icono actualizado abre la app correcta, incluidos los de perfil de trabajo. Prueba el anillo con y sin adornos.
+28. En Estilo, comprueba las opciones de los nueve tamaños con dos, tres y más de nueve apps. Prueba Destacada en vertical y horizontal, la última página de Cápsula y el punto central de Círculo y Triángulo. Verifica los gestos y los avisos en ambas direcciones de escritura.
+29. Elige Triángulo, vuelve a 1 × 1 con los tiradores y después recupera el tamaño anterior. Quita la tercera app y vuelve a añadirla. Comprueba la restauración del formato, los adornos y la apertura circular tras reiniciar el launcher.

@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.os.PowerManager;
@@ -21,7 +22,14 @@ import java.util.ArrayList;
 /** The preview shares Studio's outer contour and the actual folder's automatic color. */
 final class FolderSample extends View {
     private final FolderSession session;
-    private final ArrayList<Drawable> icons = new ArrayList<>(9);
+    private final ArrayList<Drawable> icons = new ArrayList<>(16);
+    private final ArrayList<FolderIcons> loaders = new ArrayList<>(16);
+    private final WheelBand band = new WheelBand();
+    private final FolderTriangle triangle = new FolderTriangle();
+    private final Path path = new Path();
+    private final RectF cells = new RectF();
+    private LargeFolderGrid grid;
+    private int pattern;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bounds = new RectF();
     private final int accent;
@@ -44,18 +52,39 @@ final class FolderSample extends View {
         motion = ValueAnimator.areAnimatorsEnabled() && (power == null || !power.isPowerSaveMode())
                 && StudioStore.INSTANCE.design(context).getMotion() != Motion.STATIC;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
         for (ItemInfo item : session.info.getContents()) {
-            if (item instanceof WorkspaceItemInfo) {
-                icons.add(((WorkspaceItemInfo) item).newIcon(session.launcher));
-                if (icons.size() == 9) break;
-            }
+            if (!(item instanceof WorkspaceItemInfo)) continue;
+            int index = icons.size();
+            FolderIcons loader = new FolderIcons();
+            loaders.add(loader);
+            icons.add(null);
+            loader.bind(session.launcher, (WorkspaceItemInfo) item, drawable -> {
+                icons.set(index, drawable);
+                invalidate();
+            });
+            if (icons.size() == 16) break;
         }
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        for (FolderIcons loader : loaders) loader.clear();
+        loaders.clear();
+        icons.clear();
+        super.onDetachedFromWindow();
     }
 
     int color() { return autoColor == 0 ? 0xff9684ff : autoColor; }
 
     void showTab(int tab) {
         opening = tab == FolderSession.OPEN || (tab == FolderSession.DECOR && showWheel);
+        pattern = session.format();
+        int count = session.info.getContents().size();
+        grid = pattern == FolderPattern.CLASSIC ? null
+                : new LargeFolderGrid(pattern, session.width, session.height, count, 0);
         decor = session.decoration();
         animate = decor != null && motion && decor.getAnimate() && decor.getIntensity() > 0;
         started = SystemClock.uptimeMillis();
@@ -64,8 +93,8 @@ final class FolderSample extends View {
 
     int shape() {
         if (opening && session.circular && session.desktop) return FolderArt.WHEEL;
-        if (session.large()) return FolderArt.ONE_UI;
-        if (session.desktop && (session.width > 1 || session.height > 1)) return FolderArt.EXPANDED;
+        if (session.desktop && (session.width > 1 || session.height > 1))
+            return FolderArt.expandedShape(pattern);
         if (session.cover && session.canCover()) {
             return (session.desktop ? FolderArt.COVER : FolderArt.DOCK_COVER) | (roundCover ? 16 : 0);
         }
@@ -86,18 +115,26 @@ final class FolderSample extends View {
         float radius = Math.min(w, h) * FolderArt.rounding(shape);
         if (!cover) {
             paint.setColor(circle ? 0xb52b233d : accent);
-            if (!circle) paint.setAlpha(session.mode == 0 ? (session.large() ? 88 : 120) : session.opacity * 255 / 100);
-            canvas.drawRoundRect(bounds, radius, radius, paint);
+            if (!circle) paint.setAlpha(session.mode == 0 ? (grid != null ? 114 : 120) : session.opacity * 255 / 100);
+            if (shape == FolderArt.TRIANGLE) {
+                triangle.path(path, cx, cy, w);
+                canvas.drawPath(path, paint);
+            } else canvas.drawRoundRect(bounds, radius, radius, paint);
         }
         long elapsed = animate ? Math.min(2800, SystemClock.uptimeMillis() - started) : 0;
         if (decor != null) {
             FolderArt.draw(canvas, bounds, shape, autoColor, decor, elapsed / 1000f, 0);
             if (animate && elapsed < 2800 && isShown()) postInvalidateDelayed(34);
         }
-        int columns = session.large() ? 3 : Math.min(session.width + 1, 3);
-        int rows = session.large() ? 3 : Math.min(session.height + 1, 3);
+        if (!circle && grid != null) {
+            drawPage(canvas);
+            return;
+        }
+        int columns = session.width == 1 ? (session.height == 1 ? 2 : 1) : session.width + 1;
+        int rows = session.height == 1 ? (session.width == 1 ? 2 : 1) : session.height + 1;
         int count = Math.min(icons.size(), circle ? 8 : cover ? 1 : columns * rows);
         if (circle) {
+            band.draw(canvas, cx, cy, w * .107f, w * .237f);
             paint.setColor(0xffffe6d5);
             canvas.drawCircle(cx, cy, w * .107f, paint);
             paint.setColor(0xffbc6347);
@@ -113,9 +150,50 @@ final class FolderSample extends View {
             float y = cover ? cy : circle ? cy - (float) Math.cos(angle) * h * .36f
                     : bounds.top + h * inset + (i / columns + .5f) * stepY;
             int half = Math.round(cover ? w * .5f : circle ? w * .087f : Math.min(stepX, stepY) * .405f);
-            Drawable app = icons.get(i);
-            app.setBounds(Math.round(x) - half, Math.round(y) - half, Math.round(x) + half, Math.round(y) + half);
-            app.draw(canvas);
+            app(canvas, i, x, y, half);
+        }
+    }
+
+    private void app(Canvas canvas, int index, float x, float y, int half) {
+        if (index >= icons.size()) return;
+        Drawable drawable = icons.get(index);
+        if (drawable == null) return;
+        drawable.setBounds(Math.round(x) - half, Math.round(y) - half, Math.round(x) + half, Math.round(y) + half);
+        drawable.draw(canvas);
+    }
+
+    private void drawPage(Canvas canvas) {
+        boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        float side = Math.min(bounds.width(), bounds.height());
+        float inset = side * (FolderPattern.trio(pattern) ? .025f : .052f);
+        float strip = grid.pageCount() > 1 ? side * .075f : 0;
+        cells.set(bounds);
+        cells.bottom -= strip;
+        if (FolderPattern.trio(pattern)) cells.inset(strip / 2, 0);
+        cells.inset(inset, inset);
+        grid.iconSize(cells.width(), cells.height());
+        if (FolderPattern.trio(pattern)) LargeFolderPanel.hub(canvas, cells, pattern, paint);
+        for (int i = 0; i < grid.slotCount(); ++i) {
+            float x = cells.left + grid.centerX(i, rtl) * cells.width();
+            float y = cells.top + grid.centerY(i) * cells.height();
+            float size = grid.sizeAt(i);
+            if (i < grid.visibleCount()) {
+                app(canvas, i, x, y, Math.round(size * .5f));
+            } else {
+                paint.setColor(0x44ffffff);
+                canvas.drawRoundRect(x-size/2, y-size/2, x+size/2, y+size/2, size*.25f, size*.25f, paint);
+                for (int j=0; j<4; ++j) app(canvas, i+j, x+(j%2-.5f)*size*.45f,
+                        y+(j/2-.5f)*size*.45f, Math.round(size*.2f));
+            }
+        }
+        if (strip > 0) {
+            int pages = Math.min(5, grid.pageCount());
+            for (int i=0; i<pages; ++i) {
+                paint.setColor(i == 0 ? 0xffffffff : 0x72ffffff);
+                float dx = (i - (pages - 1) * .5f) * side * .052f;
+                canvas.drawCircle(bounds.centerX() + (rtl ? -dx : dx), bounds.bottom - strip * .55f,
+                        Math.max(1, side * .013f), paint);
+            }
         }
     }
 }

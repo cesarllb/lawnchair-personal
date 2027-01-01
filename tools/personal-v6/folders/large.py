@@ -1,4 +1,4 @@
-"""Opt the selected 2x2 folders into a fixed grid in the existing v6 pager."""
+"""Use the selected large-folder layouts in the existing v6 pager."""
 from pathlib import Path
 import sys
 
@@ -33,6 +33,8 @@ personal = 'Lapp/lawnchair/personal/'
 tiles = personal + 'LargeFolderGrid;'
 panel = personal + 'LargeFolderPanel;'
 canvas = 'Landroid/graphics/Canvas;'
+paint = 'Landroid/graphics/Paint;'
+path = 'Landroid/graphics/Path;'
 rect = 'Landroid/graphics/RectF;'
 context = 'Landroid/content/Context;'
 renderer = 'Lcom/android/launcher3/icons/DotRenderer;'
@@ -86,24 +88,27 @@ replace(preview, first_page, f'''    invoke-static {{p1}}, {personal}FolderLook;
     iget v2, p0, {preview}->mDensity:F
     new-instance v0, {panel}
     invoke-direct {{v0, v1, v2, v3}}, {panel}-><init>(IFZ)V
+    invoke-virtual {{v0, p1}}, {panel}->configure({icon})V
     iput-object v0, p0, {preview}->mLarge:{panel}
     :normal_preview
 ''' + first_page, constructor)
 
-# Native pagination uses a stride of eight and can show nine direct icons
-# on the last page. Keep that logic and the original four-icon overflow.
+# Install the page before the first start()/visibleCount() lookup. The native
+# loader then fetches the right direct icons and up to four overflow previews.
 replace(grid, '# instance fields', f'# instance fields\n.field mLargeGrid:{tiles}')
-remaining = '    sub-int/2addr v0, v1'
-replace(page, remaining, remaining + f'''
+store_grid = f'    iput-object v0, p0, {page}->grid:{grid}'
+replace(page, store_grid, store_grid + f'''
     iget-object v1, p1, {preview}->mLarge:{panel}
     if-eqz v1, :native_grid
-    new-instance v1, {tiles}
-    invoke-direct {{v1, v0}}, {tiles}-><init>(I)V
-    iget-object v2, p0, {page}->grid:{grid}
-    iput-object v1, v2, {grid}->mLargeGrid:{tiles}
+    invoke-virtual {{v1, p2}}, {panel}->page(I){tiles}
+    move-result-object v1
+    iput-object v1, v0, {grid}->mLargeGrid:{tiles}
     :native_grid''', 'constructor <init>')
 
 for name, args, result in [
+    ('public pageCount', '', 'I'),
+    ('public start', '', 'I'),
+    ('public visibleCount', '', 'I'),
     ('public slotCount', '', 'I'),
     ('public centerX', 'IZ', 'F'),
     ('public centerY', 'I', 'F'),
@@ -123,8 +128,18 @@ for name, args, result in [
     :native_grid
 ''', signature)
 
-# indexAt already rejects the overflow group, padding and unoccupied cells.
-# Accept the entire remaining cell even on non-square screens.
+# iconSize(width, height) initializes the layout once per pass. Resolve the
+# per-slot size for both drawIcon and drawOpenButton before the press scale.
+next_slot = '    if-ge v3, v0, :cond_3'
+replace(page, next_slot, next_slot + f'''
+    iget-object v0, p0, {page}->grid:{grid}
+    iget-object v0, v0, {grid}->mLargeGrid:{tiles}
+    if-eqz v0, :native_size
+    invoke-virtual {{v0, v3}}, {tiles}->sizeAt(I)F
+    move-result v7
+    :native_size''', f'draw({canvas}FZI)V')
+
+# indexAt already rejects overflow groups, padding and unoccupied cells.
 hit = '    if-gez v0, :cond_0'
 replace(grid, hit, f'''    iget-object v1, p0, {grid}->mLargeGrid:{tiles}
     if-eqz v1, :native_hit
@@ -143,6 +158,16 @@ replace(preview, radius, f'''    iget-object v2, p0, {preview}->mLarge:{panel}
     :native_radius
 ''' + radius, 'updateBounds(III)V')
 
+# The same path feeds the backdrop and both moving pages during a swipe.
+clip = f'    invoke-virtual {{v1, v2, v3, v4, v5}}, {path}->addRoundRect({rect}FFLandroid/graphics/Path$Direction;)V'
+replace(preview, clip, f'''    iget-object v0, p0, {preview}->mLarge:{panel}
+    if-eqz v0, :native_clip
+    invoke-virtual {{v0, v1, v2, v3}}, {panel}->clip({path}{rect}F)V
+    goto :clip_ready
+    :native_clip
+{clip}
+    :clip_ready''', 'updateBounds(III)V')
+
 draw = f'draw({canvas})V'
 luminance = '    invoke-static {v0}, Landroidx/core/graphics/ColorUtils;->calculateLuminance(I)D'
 replace(preview, luminance, f'''    iget-object v6, p0, {preview}->mLarge:{panel}
@@ -151,11 +176,13 @@ replace(preview, luminance, f'''    iget-object v6, p0, {preview}->mLarge:{panel
     move-result v0
     :native_color
 ''' + luminance, draw)
-base = f'    invoke-virtual {{p1, v2, v3, v4, v5}}, {canvas}->drawRoundRect({rect}FFLandroid/graphics/Paint;)V'
-replace(preview, base, base + f'''
-    if-eqz v6, :native_edge
-    invoke-virtual {{v6, p1, v2, v3, v0}}, {panel}->rim({canvas}{rect}FI)V
-    :native_edge''', draw)
+base = f'    invoke-virtual {{p1, v2, v3, v4, v5}}, {canvas}->drawRoundRect({rect}FF{paint})V'
+replace(preview, base, f'''    if-eqz v6, :native_plate
+    invoke-virtual {{v6, p1, v2, v3, v5}}, {panel}->draw({canvas}{rect}F{paint})V
+    goto :plate_ready
+    :native_plate
+{base}
+    :plate_ready''', draw)
 
 # Reuse each existing notification lookup. The initial updateCoverMode also
 # refreshes dot info after the first ExpandedFolderPreview has been created.

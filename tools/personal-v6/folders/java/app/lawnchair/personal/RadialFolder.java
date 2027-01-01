@@ -53,6 +53,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
     private final OrbitWheel wheel;
     private final WheelPlate artwork;
     private final WorkspaceItemInfo[] visible;
+    private final FolderIcons[] loaders;
     private final int slop;
     private OrbitLayout ring;
     private ValueAnimator coast;
@@ -82,6 +83,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         try {
             layer.window.showAtLocation(icon, Gravity.NO_GRAVITY, 0, 0);
         } catch (WindowManager.BadTokenException gone) {
+            layer.clearIcons();
             return false;
         }
         launcher.getApplication().registerActivityLifecycleCallbacks(layer);
@@ -99,16 +101,18 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         this.shortcuts = shortcuts;
         wheel = new OrbitWheel(shortcuts.size());
         visible = new WorkspaceItemInfo[wheel.slots];
+        loaders = new FolderIcons[wheel.slots];
         slop = ViewConfiguration.get(launcher).getScaledTouchSlop();
         window = new PopupWindow(this, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, true);
         window.setBackgroundDrawable(new ColorDrawable(0x490a0819));
         window.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
         window.setAnimationStyle(0);
         Decor decor = StudioStore.INSTANCE.decor(launcher, info.id, Kind.FOLDER);
-        artwork = decor == null || decor.getType() == Ornament.NONE || decor.getIntensity() <= 0
-                ? null : new WheelPlate(launcher, decor);
+        if (decor != null && (decor.getType() == Ornament.NONE || decor.getIntensity() <= 0)) decor = null;
+        artwork = new WheelPlate(launcher, decor);
         window.setOnDismissListener(() -> {
-            if (artwork != null) artwork.stop();
+            clearIcons();
+            artwork.stop();
             stopMotion();
             icon.removeOnAttachStateChangeListener(this);
             launcher.getApplication().unregisterActivityLifecycleCallbacks(this);
@@ -118,16 +122,16 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setClipChildren(false);
 
-        View plate = artwork == null ? new View(launcher) : artwork;
         GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{0xa34a3d59, 0xc5201c33});
         glass.setShape(GradientDrawable.OVAL);
         glass.setStroke(Math.max(1, Math.round(density * .6f)), 0x36ffffff);
-        plate.setBackground(glass);
-        addView(plate);
+        artwork.setBackground(glass);
+        addView(artwork);
         for (int i = 0; i < wheel.slots; i++) {
             final int view = i;
             ImageView app = new ImageView(launcher);
+            loaders[i] = new FolderIcons();
             bind(app, view, shortcuts.get(i));
             app.setScaleType(ImageView.ScaleType.FIT_CENTER);
             int padding = Math.round(density * 4);
@@ -154,8 +158,14 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
 
     private void bind(ImageView app, int view, WorkspaceItemInfo item) {
         visible[view] = item;
-        app.setContentDescription(item.contentDescription != null ? item.contentDescription : item.title);
-        app.setImageDrawable(item.newIcon(launcher));
+        loaders[view].bind(launcher, item, drawable -> {
+            app.setContentDescription(item.contentDescription != null ? item.contentDescription : item.title);
+            app.setImageDrawable(drawable);
+        });
+    }
+
+    private void clearIcons() {
+        for (FolderIcons loader : loaders) loader.clear();
     }
 
     private boolean current() {
@@ -239,7 +249,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
 
     private void drawWheel(double position) {
         wheel.setPosition(position);
-        if (artwork != null) artwork.turned();
+        artwork.turned();
         for (int i = 0; i < wheel.slots; i++) {
             ImageView app = (ImageView) getChildAt(i + 1);
             WorkspaceItemInfo item = shortcuts.get(wheel.item(i));
@@ -359,6 +369,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
      * already shares the wheel's entry transform, clipping and size changes. */
     private final class WheelPlate extends View implements Runnable {
         private final RectF bounds = new RectF();
+        private final WheelBand band = new WheelBand();
         private final Decor decor;
         private final int baseColor;
         private final Motion motion;
@@ -370,9 +381,10 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         WheelPlate(Launcher context, Decor decor) {
             super(context);
             this.decor = decor;
-            Target target = decor.getColor() == 0 ? StudioRuntime.INSTANCE.target(icon) : null;
-            baseColor = target == null ? decor.getColor() : target.getColor();
-            motion = decor.getAnimate() ? StudioStore.INSTANCE.design(context).getMotion() : Motion.STATIC;
+            int color = decor == null ? 0 : decor.getColor();
+            Target target = decor != null && color == 0 ? StudioRuntime.INSTANCE.target(icon) : null;
+            baseColor = target == null ? color : target.getColor();
+            motion = decor != null && decor.getAnimate() ? StudioStore.INSTANCE.design(context).getMotion() : Motion.STATIC;
             power = motion == Motion.STATIC ? null : context.getSystemService(PowerManager.class);
             lastTurn = SystemClock.uptimeMillis();
         }
@@ -393,7 +405,12 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         }
 
         @Override protected void onDraw(Canvas canvas) {
-            if (!window.isShowing() || getWidth() <= 0 || getHeight() <= 0) return;
+            if (!window.isShowing() || ring == null || getWidth() <= 0 || getHeight() <= 0) return;
+            // Allow even square icons to pass diagonally on compact screens.
+            float iconHalf = ring.size * .5f - Math.round(density * 4);
+            band.draw(canvas, getWidth() * .5f, getHeight() * .5f,
+                    ring.size * (21f / 48f), ring.radius - (float) Math.sqrt(2) * iconHalf);
+            if (decor == null) return;
             bounds.set(0, 0, getWidth(), getHeight());
             if (moving()) {
                 long now = SystemClock.uptimeMillis();
