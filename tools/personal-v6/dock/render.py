@@ -100,3 +100,123 @@ if text.count(dispatch) != 1:
 hotseat.write_text(text.replace(dispatch,
     f'    invoke-static {{p0, p1}}, {personal}DockBackdrop;->insets({view}Landroid/graphics/Rect;)V\n'
     + dispatch))
+
+# Unlike taskbar and inline profiles, a phone's stacked rows and optional
+# search bar are measured as one unit. Use the exact slot that Hotseat lays out.
+root = Path(sys.argv[1])
+dp = root / 'smali_classes7/com/android/launcher3/DeviceProfile.smali'
+text = dp.read_text()
+grid = 'Lcom/android/launcher3/DeviceProfile;'
+profile = 'Lcom/android/launcher3/deviceprofile/HotseatProfile;'
+metrics = personal + 'DockMetrics;'
+start = text.index('.method private updateHotseatSizes(I)V')
+stop = text.index('.end method', start)
+a = text.index('    :cond_4\n', start, stop)
+b = text.index('    :goto_2\n', a, stop)
+assert '->getQsbVisualHeight()I' in text[a:b] and '->hotseatBarSizePx:I' in text[a:b]
+assert 'invoke-static {p1, v0, v1, v4}, Lapp/lawnchair/util/DockCellSize;' in text[start:a]
+# v0/v1 still hold label height/visibility, v3 holds QSB availability, v6 remains zero.
+text = text[:a] + f'''    :cond_4
+    iget-object v4, p0, {grid}->mMetrics:Landroid/util/DisplayMetrics;
+    const/high16 v7, 0x42400000
+    invoke-static {{v7, v4}}, Lcom/android/launcher3/testing/shared/ResourceUtils;->pxFromDp(FLandroid/util/DisplayMetrics;)I
+    move-result v4
+    invoke-static {{p1, v0, v1, v4}}, {metrics}->row(IIZI)I
+    move-result v5
+    iput v5, p0, {grid}->hotseatCellHeightPx:I
+    iget v7, p0, {grid}->numHotseatRows:I
+    iget v8, p0, {grid}->hotseatBarBottomSpacePx:I
+    if-eqz v3, :dock_rows
+    invoke-virtual {{p0}}, {grid}->getHotseatProfile(){profile}
+    move-result-object v3
+    invoke-virtual {{v3}}, {profile}->getQsbHeight()I
+    move-result v3
+    :dock_rows
+    invoke-static {{v5, v7, v8, v3, v4}}, {metrics}->height(IIIII)I
+    move-result v5
+    iput v5, p0, {grid}->hotseatBarSizePx:I
+
+''' + text[b:]
+dp.write_text(text)
+
+# Dock-only Compose path. Directly host the one preview instead of crossfading
+# a fixed bottom percentage of a wallpaper plus a complete second workspace.
+dest = 'app/lawnchair/ui/preferences/destinations/DockPreferencesKt'
+file = root / ('smali_classes14/' + dest + '.smali')
+text = file.read_text()
+inner = 'DockPreferencesPreview$lambda$0$0$0('
+sig = text.split('.method private static final ' + inner, 1)[1].splitlines()[0]
+a = text.index('    :cond_0\n', text.index('.method private static final DockPreferencesPreview$lambda$0$0('))
+b = text.index('.end method', a)
+assert '->DummyLauncherBox(' in text[a:b] and '->clipToBottomPercentage(' in text[a:b]
+text = text[:a] + f'''    :cond_0
+    move-object v0, p4
+    move-object v1, p1
+    move-object v2, p2
+    sget-object v3, Landroidx/compose/foundation/layout/BoxScopeInstance;->INSTANCE:Landroidx/compose/foundation/layout/BoxScopeInstance;
+    move-object v4, p5
+    const/4 v5, 0x1
+    invoke-static/range {{v0 .. v5}}, L{dest};->{inner}{sig}
+    invoke-static {{}}, Landroidx/compose/runtime/ComposerKt;->isTraceInProgress()Z
+    move-result v0
+    if-eqz v0, :dock_preview_end
+    invoke-static {{}}, Landroidx/compose/runtime/ComposerKt;->traceEventEnd()V
+    :dock_preview_end
+    sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
+    return-object v0
+''' + text[b:]
+start = text.index('.method private static final ' + inner)
+end = text.index('.end method', start)
+body = text[start:end]
+a = body.index('    invoke-static {v3, v5, v6, v8},')
+b = body.index('    move-object/from16 v3, p1', a)
+assert 'WallpaperPreviewKt;->WallpaperPreview(' in body[a:b]
+body = body[:a] + '''    move-object/from16 v10, p0
+''' + body[b:]
+# Key by immutable values. Object[] compares by identity, rebuilding the entire
+# launcher on every recomposition. DockBackdrop observes tint/blur changes itself.
+a = body.index('    move-object v9, v12\n')
+b = body.index('    const v9, -0xab641e2', a)
+assert '->toArray(' in body[a:b]
+body = body[:a] + '''    invoke-interface {v12, v10}, Ljava/util/Collection;->add(Ljava/lang/Object;)Z
+    move-object v3, v12
+''' + body[b:]
+a = body.index('    sget-object v9, Landroidx/compose/ui/Modifier;->Companion:', body.index('->createPreviewIdp('))
+b = body.index('    invoke-interface {v1}, Landroidx/compose/runtime/Composer;->endMovableGroup()V', a)
+assert '->DummyLauncherLayout(' in body[a:b]
+composer = 'Landroidx/compose/runtime/Composer;'
+modifier = 'Landroidx/compose/ui/Modifier;'
+function = 'Lkotlin/jvm/functions/Function1;'
+body = body[:a] + f'''    invoke-static {{v3, v1, v7, v7}}, Lapp/lawnchair/ui/preferences/components/LauncherPreviewKt;->createPreviewView(Lcom/android/launcher3/InvariantDeviceProfile;{composer}II){view}
+    move-result-object v3
+    const v9, 0x64b7523
+    invoke-interface {{v1, v9, v3}}, {composer}->startMovableGroup(ILjava/lang/Object;)V
+    sget-object v9, {modifier}->Companion:Landroidx/compose/ui/Modifier$Companion;
+    invoke-static {{v9, v5, v6, v8}}, Landroidx/compose/foundation/layout/SizeKt;->fillMaxWidth$default({modifier}FILjava/lang/Object;){modifier}
+    move-result-object v6
+    sget v9, Lcom/android/launcher3/R$id;->hotseat:I
+    invoke-static {{v3, v10, v9}}, {personal}DockControls;->preview({view}Landroid/graphics/drawable/Drawable;I){function}
+    move-result-object v5
+    const/4 v7, 0x0
+    move-object v8, v1
+    const/4 v9, 0x0
+    const/4 v10, 0x4
+    invoke-static/range {{v5 .. v10}}, Landroidx/compose/ui/viewinterop/AndroidView_androidKt;->AndroidView({function}{modifier}{function}{composer}II)V
+    invoke-interface {{v1}}, {composer}->endMovableGroup()V
+''' + body[b:]
+file.write_text(text[:start] + body + text[end:])
+
+# The settings window can scroll and scale its launcher. Resolve the blur
+# sample in unscaled launcher coordinates, retaining window coordinates elsewhere.
+fx = root / 'smali_classes16/app/lawnchair/ui/preferences/visual/SurfaceEffects.smali'
+sample = personal + 'DockSample;'
+text = fx.read_text()
+for before, after in [
+        (f'invoke-virtual {{p0}}, {view}->getRootView(){view}',
+         f'invoke-static {{p0}}, {sample}->wallpaperRoot({view}){view}'),
+        (f'invoke-virtual {{p0, v6}}, {view}->getLocationInWindow([I)V',
+         f'invoke-static {{p0, v3, v6}}, {sample}->wallpaperOffset({view}{view}[I)V')]:
+    if text.count(before) != 1:
+        raise ValueError("Unexpected wallpaper coordinates in SurfaceEffects")
+    text = text.replace(before, after)
+fx.write_text(text)

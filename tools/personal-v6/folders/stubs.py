@@ -15,6 +15,15 @@ define('app.lawnchair.util', 'LawnchairUtilsKt', '''
     public static native int getCustomFolderColor(android.content.Context context);
 ''')
 define(base + '.views', 'ActivityContext', '', 'interface')
+define(base + '.views', 'BaseDragLayer extends android.view.ViewGroup', '''
+    public BaseDragLayer(android.content.Context c) { super(c); }
+    protected native void onLayout(boolean changed, int l, int t, int r, int b);
+    public native float getDescendantRectRelativeToSelf(android.view.View view, android.graphics.Rect rect);
+    public static class LayoutParams extends android.view.ViewGroup.LayoutParams {
+        public LayoutParams() { super(0, 0); }
+        public int x, y;
+    }
+''')
 define(base, 'AbstractFloatingView', '''
     public static native void closeAllOpenViews(com.android.launcher3.views.ActivityContext c, boolean animate);
 ''')
@@ -80,6 +89,12 @@ define(base + '.folder', 'Folder', '''
 ''')
 define(base + '.folder', 'FolderIcon extends android.view.View', '''
     public FolderIcon(android.content.Context c) { super(c); }
+    public int previewFade;
+    public native void getStudioBounds(android.graphics.Rect bounds);
+    public native void setIconVisible(boolean visible);
+    public native boolean getIconVisible();
+    public native boolean isExpandedFolder();
+    public native boolean hasConfiguredVerticalIconSwipeGesture();
     public com.android.launcher3.model.data.FolderInfo mInfo;
     public native void onTitleChanged(CharSequence title);
     public native void onItemsChanged(boolean animate);
@@ -114,7 +129,7 @@ define(hotseat, 'DockWidgetPickerActivity', '''
     }
 ''')
 studio = 'app.lawnchair.studio'
-define(studio, 'Kind', 'public static Kind FOLDER;')
+define(studio, 'Kind', 'public static Kind FOLDER, WIDGET;')
 define(studio, 'Ornament', 'public static Ornament NONE, HALO, FLOWERS, FRAME, STARS, GEOMETRY, WAVES;')
 define(studio, 'Decor', '''
     public Decor(Ornament type, int color, int intensity, int spacing, boolean animate) {}
@@ -125,6 +140,9 @@ define(studio, 'Decor', '''
     public native boolean getAnimate();
 ''')
 define(studio, 'Target', '''
+    public native android.graphics.RectF getRect();
+    public native Kind getKind();
+    public native int getId();
     public Target(int id, Kind kind, android.graphics.RectF rect, int color, boolean dock) {}
     public static native boolean round(android.content.Context context, boolean cover);
     public native int getColor();

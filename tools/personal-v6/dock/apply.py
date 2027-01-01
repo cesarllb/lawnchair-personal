@@ -87,8 +87,6 @@ s = replace(s, alpha, f'    invoke-static {{p2}}, {controls}->effects({composer}
 title = section(s, '    .line 71\n    const-string v2, "dock"', '    move-result-object v3')
 assert '->EffectLink(' in title
 s = replace(s, title, f'    invoke-static {{v8}}, {controls}->title({composer})Ljava/lang/String;\n')
-preview = '    invoke-direct {v12, v13}, Ljava/util/ArrayList;-><init>(I)V'
-s = replace(s, preview, preview + f'\n    invoke-static {{v1, v12}}, {controls}->preview({composer}Ljava/util/Collection;)V')
 link = section(s, '    .line 83\n    sget-object v2, Lapp/lawnchair/ui/preferences/destinations/SearchRoute;->DOCK_SEARCH:', '    sget v2, Lapp/lawnchair/preferences/PreferenceManager;->$stable:I')
 changes[f] = replace(s, link, f'    const/4 v2, 0x0\n    invoke-static {{v2, v8, v12, v13}}, {search}\n\n')
 

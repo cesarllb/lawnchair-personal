@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.2
+# Actualización de prueba de Personal 7.3
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -8,6 +8,9 @@ Usa Python 3.10 o posterior, JDK 21, Apktool 2.12.1 y el SDK de Android con plat
 
 ```sh
 python3 tests/test.py
+python3 tests/dock/check-preview.py
+python3 tests/folders/check-closing.py
+python3 tests/wall/check.py
 bash tests/check-splat.sh
 bash tests/check-search.sh
 bash tests/check-drawer.sh
@@ -30,17 +33,36 @@ python3 tests/appearance/check.py
 python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.2.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.2.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.2.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.2.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.2.apk
-python3 tests/redirect/check.py /ruta/Personal-7.2.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.2.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.2.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.3.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.3.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-7.3.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.3.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.3.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.3.apk
+python3 tests/redirect/check.py /ruta/Personal-7.3.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.3.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.3.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Dock, cierre de carpetas y Estudio en 7.3
+
+La vista previa del dock muestra una sola fila o conjunto de filas sobre el fondo. El editor conserva la vista al cambiar el tinte y el desenfoque. La muestra para desenfocar se toma en las coordenadas del escritorio de la vista previa, de modo que permanece alineada al desplazarse por Ajustes.
+
+En teléfonos con el dock inferior, cada fila reserva el tamaño del icono más 8 dp por lado, con un mínimo de 48 dp. Las etiquetas, la búsqueda visible y el margen inferior añaden el espacio correspondiente. Se conservan los perfiles especiales con barra lateral, búsqueda en línea o búsqueda superior de plegables.
+
+Las carpetas grandes, las portadas y las carpetas con widgets o más de cuatro accesos vuelven al centro de su vista previa real. Al interrumpir la apertura, el cierre parte de la posición alcanzada. Las carpetas pequeñas sencillas y las del cajón conservan la transición de Lawnchair con el recorte corregido. La rueda vuelve a su origen al pulsar Atrás o tocar fuera. Lanzar una app y abrir la carpeta completa siguen siendo acciones inmediatas.
+
+En **Estudio de fondos**, los códigos y diseños guardados de Liquid Glass se abren con Flow y mantienen el resto de parámetros. No se sobrescriben al leerlos. Flow dibuja de tres a seis bandas según la densidad, con curvas que se adaptan a las carpetas y widgets. Las miniaturas muestran un encuadre vertical 3∶4. Los marcos de las carpetas y los widgets se controlan con los adornos individuales.
+
+Flow reutiliza los trazados y degradados de cada página. Botanical y Constellation agrupan el polvo estelar en ocho pasadas. Las vistas previas y la exportación reutilizan los adornos de la misma escena hasta que cambian. La prueba de escritorio usa Java2D. Puedes guardar una muestra de las bandas sin el fondo con `python3 tests/wall/check.py /ruta/flow.png`.
+
+Pega uno de estos códigos en **Estudio de fondos → Guardar → Importar** y pulsa **Aplicar**.
+
+- **Marea** (al tocar) · `LC1.FLOW.42.-12407849.31.65.38.INTERACTIVE.1.66`
+- **Ocaso** (estático) · `LC1.FLOW.15.-1214373.16.88.0.STATIC.1.74`
+- **Iris** (dinámico) · `LC1.FLOW.6.-7110150.74.63.23.DYNAMIC.1.75`
 
 ## Editor de carpetas y fondos dinámicos en 7.2
 
@@ -71,7 +93,7 @@ La **apertura circular** se activa aparte en **Apertura**. La rueda obtiene los 
 
 ## Adornos de carpeta en 7.0
 
-Mantén pulsada una carpeta, suéltala y entra en **Editar carpeta → Adornos**. Las seis muestras usan el color seleccionado. Elige un motivo para mantener los demás ajustes o pulsa **Sugerido** para probar también la intensidad y la separación recomendadas. Se conservan el color y la opción de animación. Pulsa **Aplicar** para guardar o **Sin adorno** para quitarlo de esa carpeta.
+Mantén pulsada una carpeta, suéltala y entra en **Editar carpeta → Adornos**. Las seis muestras usan el color seleccionado. Elige un motivo y ajusta la intensidad y la separación con sus controles. Se conservan el color y la opción de animación. Pulsa **Aplicar** para guardar o **Sin adorno** para quitarlo de esa carpeta.
 
 | Formato | Sugerencia | Cómo se adapta |
 | --- | --- | --- |
@@ -203,7 +225,7 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 21. Mantén pulsadas carpetas normales, ampliadas y con portada. Abre los tiradores desde Cambiar tamaño. Prueba los cuatro lados contra bordes y celdas ocupadas. Repite con el escritorio bloqueado y comprueba que el bloqueo se respeta. Revisa los accesos de una carpeta del dock.
 22. En el editor, escribe un nombre, cambia entre pestañas, configura una apertura y un adorno y cancela. Repite y guarda. Reabre desde el lápiz y desde Widgets, configura un widget y vuelve del selector. Comprueba los avisos de alcance global.
 23. Cambia de pestaña inmediatamente después de editar columnas, buscador y fondo. Confirma que se guardan y que el enlace de Opacidad y desenfoque abre Fondo una sola vez. Revisa la vista en horizontal y con letra grande.
-24. Abre una carpeta con un color propio de la versión anterior. Prueba las seis muestras, cambia el tono y pulsa Sugerido. Cancela y comprueba que se conserva la configuración inicial. Repite y aplica a una sola carpeta.
+24. Abre una carpeta con un color propio de la versión anterior. Prueba las seis muestras, cambia el tono y comprueba que la intensidad y la separación se mantienen. Cancela y comprueba que se conserva la configuración inicial. Repite y aplica a una sola carpeta.
 25. Prueba 1 × 3, 3 × 1, One UI, portada y dock con separación mínima y máxima. Comprueba que se ven los iconos, las insignias y el nombre. Cambia entre un tema circular y uno redondeado y arrastra la carpeta.
 26. Activa la apertura circular, compara ambas vistas y gira en los dos sentidos. Comprueba la pausa en modo interactivo y repite con ahorro de batería, animación desactivada y Sin adorno. Verifica que se pueden abrir las apps y el botón central.
 27. Abre una rueda de siete apps después de reiniciar el launcher. Gira, invierte el sentido y ciérrala antes de que terminen las cargas. Comprueba que cada icono actualizado abre la app correcta, incluidos los de perfil de trabajo. Prueba el anillo con y sin adornos.
@@ -211,3 +233,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 29. Elige Triángulo, vuelve a 1 × 1 con los tiradores y después recupera el tamaño anterior. Quita la tercera app y vuelve a añadirla. Comprueba la restauración del formato, los adornos y la apertura circular tras reiniciar el launcher.
 30. Con Estudio activo, cambia el tinte de 0 % a 100 % desde Estilo y comprueba otras carpetas, el dock y la rueda sin reiniciar. Repite con desenfoque y vuelve al modo Original. Comprueba el cajón 2D con el tinte al 0 %.
 31. En el editor, desliza sobre la vista previa y el contenido, ajusta un deslizador y alterna pestañas. Prueba ancho y alto frente a celdas ocupadas. Renombra, cancela con la X, repite y guarda. Revisa texto grande, escritura de derecha a izquierda, tema claro y oscuro, apertura del teclado y modo horizontal.
+32. Desplaza el editor del dock con el desenfoque activado. Alterna forma, tamaño de iconos, número de filas, etiquetas y buscador. Comprueba que el fondo se mantiene alineado y que no se ven apps del escritorio en la vista previa.
+33. Abre una carpeta 2 × 2 y una 1 × 3, con y sin widget. Pulsa Atrás durante la apertura y vuelve a abrirla. Comprueba la posición final, el recorte y las insignias. En la rueda, cierra tocando fuera durante el giro.
+34. Carga un código antiguo de Liquid Glass. Comprueba que se abre en Flow y mantiene la paleta. Cambia de página, prueba la respuesta al toque y exporta una imagen. Añade y quita un adorno y comprueba que la vista previa se actualiza.

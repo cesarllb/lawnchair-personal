@@ -477,18 +477,8 @@ public final class FolderOptions implements View.OnLongClickListener {
                 card.setCompoundDrawables(null, swatches[i], null, null);
                 cell(line, card);
             }
-            int pick = recommended(shape & 15);
-            LinearLayout actions = row();
-            cell(actions, choice(str("Sin adorno", "None"), d.ornament == Ornament.NONE,
-                    () -> { d.ornament = Ornament.NONE; render(); }));
-            Button suggestion = choice(str("Sugerido · ", "Try ") + types[pick], false, () -> {
-                d.ornament = TYPES[pick];
-                boolean dock = !d.desktop;
-                d.intensity = dock ? 67 : 88;
-                d.spacing = dock ? 22 : shape == FolderArt.WHEEL ? 42 : d.large() ? 32 : 47;
-                render();
-            });
-            cell(actions, suggestion);
+            page.addView(choice(str("Sin adorno", "None"), d.ornament == Ornament.NONE,
+                    () -> { d.ornament = Ornament.NONE; render(); }), MATCH, WRAP);
             if (d.ornament != Ornament.NONE) {
                 slider(str("Intensidad", "Intensity"), d.intensity, 0, 100, v -> d.intensity = v);
                 slider(str("Separación", "Spacing"), d.spacing, 0, 100, v -> d.spacing = v);
@@ -512,22 +502,6 @@ public final class FolderOptions implements View.OnLongClickListener {
             }
             toggle(str("Aplicar adorno a todas las carpetas", "Apply decoration to all folders"),
                     d.all, on -> d.all = on);
-        }
-
-        private static int recommended(int shape) {
-            switch (shape) {
-                case FolderArt.COVER: return 0;       // halo
-                case FolderArt.TRIANGLE: return 3;
-                case FolderArt.CIRCLE: return 2;
-                case FolderArt.CAPSULE: return 0;
-                case FolderArt.HERO:
-                case FolderArt.EXPANDED: return 1;    // frame
-                case FolderArt.WHEEL: return 2;       // waves
-                case FolderArt.ONE_UI: return 3;      // stars
-                case FolderArt.DOCK: return 5;        // geometry
-                case FolderArt.DOCK_COVER: return 0;
-                default: return 4;                    // flowers
-            }
         }
 
         private void tone(int index, float value) {

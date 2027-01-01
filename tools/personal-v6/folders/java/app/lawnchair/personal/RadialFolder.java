@@ -1,5 +1,7 @@
 package app.lawnchair.personal;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Application;
@@ -47,6 +49,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
     private final FolderIcon icon;
     private final FolderInfo info;
     private final PopupWindow window;
+    private final ColorDrawable scrim = new ColorDrawable(0x490a0819);
     private final float density;
     private final ArrayList<WorkspaceItemInfo> shortcuts;
     private final OrbitWheel wheel;
@@ -55,7 +58,8 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
     private final FolderIcons[] loaders;
     private final int slop;
     private OrbitLayout ring;
-    private ValueAnimator coast;
+    private ValueAnimator coast, exit;
+    private boolean immediate;
     private int centerX, centerY;
     private int pressed = -1;
     private boolean rotating, cancelled, entering;
@@ -102,14 +106,22 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         visible = new WorkspaceItemInfo[wheel.slots];
         loaders = new FolderIcons[wheel.slots];
         slop = ViewConfiguration.get(launcher).getScaledTouchSlop();
-        window = new PopupWindow(this, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, true);
-        window.setBackgroundDrawable(new ColorDrawable(0x490a0819));
+        window = new PopupWindow(this, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, true) {
+            @Override public void dismiss() {
+                // Android's Back handler and tapping the scrim share the exit.
+                if (immediate || !returnToIcon()) super.dismiss();
+            }
+        };
+        window.setBackgroundDrawable(scrim);
         window.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
         window.setAnimationStyle(0);
         Decor decor = StudioStore.INSTANCE.decor(launcher, info.id, Kind.FOLDER);
         if (decor != null && (decor.getType() == Ornament.NONE || decor.getIntensity() <= 0)) decor = null;
         artwork = new WheelPlate(launcher, decor);
         window.setOnDismissListener(() -> {
+            ValueAnimator pending = exit;
+            exit = null;
+            if (pending != null) pending.cancel();
             clearIcons();
             artwork.stop();
             stopMotion();
@@ -132,8 +144,9 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
             app.setPadding(padding, padding, padding, padding);
             app.setFocusable(true);
             app.setOnClickListener(v -> {
-                if (!window.isShowing()) return;
+                if (!window.isShowing() || exit != null) return;
                 WorkspaceItemInfo item = visible[view];
+                immediate = true;
                 window.dismiss();
                 if (current() && info.getContents().contains(item)) {
                     // Same source view and disabled/profile checks as the expanded grid.
@@ -170,12 +183,64 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
     }
 
     private void openFullFolder() {
-        if (!window.isShowing()) return;
+        if (!window.isShowing() || exit != null) return;
+        immediate = true;
         window.dismiss();
         if (current()) icon.getFolder().animateOpen();
     }
 
+    // Transform the entire wheel from its current position. Never snap a
+    // spinning ring back to its first page, even when Back interrupts entry.
+    private boolean returnToIcon() {
+        if (exit != null) return true;
+        if (!window.isShowing() || ring == null || !isAttachedToWindow() || !current()
+                || !ValueAnimator.areAnimatorsEnabled()) return false;
+        entering = false;
+        stopMotion();
+        artwork.stop();
+        for (int i = 0; i < getChildCount(); ++i) getChildAt(i).animate().cancel();
+        Rect plate = new Rect();
+        icon.getStudioBounds(plate);
+        int[] point = new int[2];
+        getLocationOnScreen(point);
+        int left = point[0], top = point[1];
+        icon.getLocationOnScreen(point);
+        float dx = point[0] - left + (plate.isEmpty() ? icon.getWidth() / 2f : plate.exactCenterX()) - centerX;
+        float dy = point[1] - top + (plate.isEmpty() ? icon.getHeight() / 2f : plate.exactCenterY()) - centerY;
+        float size = Math.min(plate.width(), plate.height()) / (2f * ring.extent);
+        float endScale = Math.max(.16f, Math.min(.85f, size));
+        setPivotX(centerX);
+        setPivotY(centerY);
+        exit = ValueAnimator.ofFloat(0, 1);
+        exit.setDuration(185);
+        exit.setInterpolator(new DecelerateInterpolator(1.2f));
+        exit.addUpdateListener(a -> {
+            float progress = a.getAnimatedFraction();
+            setTranslationX(dx * progress);
+            setTranslationY(dy * progress);
+            setScaleX(1 - (1 - endScale) * progress);
+            setScaleY(1 - (1 - endScale) * progress);
+            setAlpha(1 - progress * progress);
+            scrim.setAlpha(Math.round(0x49 * (1 - progress)));
+        });
+        exit.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                if (exit != animation) return;
+                exit = null;
+                finishNow();
+            }
+        });
+        exit.start();
+        return true;
+    }
+
+    private void finishNow() {
+        immediate = true;
+        window.dismiss();
+    }
+
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        if (exit != null) return;
         if (!changed && ring != null) return;
         Rect bounds = new Rect();
         icon.getWindowVisibleDisplayFrame(bounds);
@@ -289,6 +354,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (exit != null) return true;
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             rotating = false;
@@ -393,7 +459,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
 
         private boolean moving() {
             // Match Studio's 1.25 s interactive window after opening or turning.
-            return motion != Motion.STATIC
+            return exit == null && motion != Motion.STATIC
                     && (motion == Motion.DYNAMIC || SystemClock.uptimeMillis() - lastTurn <= 1250)
                     && window.isShowing() && isAttachedToWindow() && isShown()
                     && getWindowVisibility() == VISIBLE && hasWindowFocus()
@@ -469,9 +535,9 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         }
     }
 
-    @Override public void onViewDetachedFromWindow(View v) { window.dismiss(); }
-    @Override public void onActivityPaused(Activity a) { if (a == launcher) window.dismiss(); }
-    @Override public void onActivityDestroyed(Activity a) { if (a == launcher) window.dismiss(); }
+    @Override public void onViewDetachedFromWindow(View v) { finishNow(); }
+    @Override public void onActivityPaused(Activity a) { if (a == launcher) finishNow(); }
+    @Override public void onActivityDestroyed(Activity a) { if (a == launcher) finishNow(); }
     @Override public void onViewAttachedToWindow(View v) {}
     @Override public void onActivityCreated(Activity a, Bundle b) {}
     @Override public void onActivityStarted(Activity a) {}

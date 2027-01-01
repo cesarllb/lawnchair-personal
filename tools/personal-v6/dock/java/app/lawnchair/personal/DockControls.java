@@ -1,6 +1,8 @@
 package app.lawnchair.personal;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.view.View;
 import androidx.compose.runtime.Composer;
 import androidx.compose.ui.platform.AndroidCompositionLocals_androidKt;
 import app.lawnchair.preferences.PreferenceAdapter;
@@ -9,11 +11,10 @@ import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry;
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceKt;
 import app.lawnchair.ui.preferences.components.controls.SliderPreferenceKt;
 import app.lawnchair.ui.preferences.components.controls.SwitchPreferenceKt;
-import app.lawnchair.ui.preferences.visual.SurfaceEffects;
 import java.util.Arrays;
-import java.util.Collection;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function0;
+import kotlin.jvm.functions.Function1;
 import kotlin.ranges.IntRange;
 
 /** Bind the original Compose controls to one persisted appearance per dock. */
@@ -119,11 +120,7 @@ public final class DockControls {
         composer.endReplaceGroup();
     }
 
-    // Compose rebuilds the dummy launcher when a member of the preview key changes.
-    public static void preview(Composer composer, Collection<Object> keys) {
-        Context ctx = context(composer);
-        DockStyle.ensureMigrated(ctx);
-        keys.add(SurfaceEffects.INSTANCE.current(DockStyle.AREA, composer, 54));
-        keys.add(ctx.getSharedPreferences(DockStyle.FILE, 0).getBoolean(DockStyle.FLOATING, false));
+    public static Function1<Context, View> preview(View launcher, Drawable wallpaper, int hotseatId) {
+        return context -> new DockSample(context, launcher, wallpaper, hotseatId);
     }
 }

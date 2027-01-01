@@ -4,7 +4,7 @@ import sys
 base = Path(sys.argv[1]) / 'app/lawnchair/studio'
 base.mkdir(exist_ok=True, parents=True)
 members = {
-    'Scene': 'public Scene(int w, int h, int page, java.util.List<?> items) {} public native int getWidth(); public native int getHeight(); public native int getPage();',
+    'Scene': 'public Scene(int w, int h, int page, java.util.List<?> items) {} public native int getWidth(); public native int getHeight(); public native int getPage(); public native java.util.List<Target> getTargets();',
     'Design': 'public native Art getArt(); public native boolean getGradient(); public native Motion getMotion(); public native int getColor(); public native int getSeed(); public native int getDensity(); public native int getShape(); public native int getMovement(); public native int getOpacity();',
     'Art': 'public static Art OFF, SPLATS, ORBIT;',
     'Pulse': 'public native float getProgress(); public native float getX(); public native float getY();',

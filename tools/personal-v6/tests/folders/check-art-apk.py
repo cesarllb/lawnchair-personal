@@ -43,6 +43,18 @@ def check(apk, tmp):
     method(code, 'Hotseat.dispatchDraw', 'StudioLayer;.drawDock:', 'invoke-super', '.dispatchDraw:')
 
     code = dump(11)
+    method(code, 'StudioCanvasKt.StyleShelf', 'Art;.getEntries:', 'Art;.OFF:', 'Art;.GLASS:', '.add:')
+    # Legacy GLASS remains decodable. The public constructor normalizes it
+    # before the renderer, picker, and exporter can observe the design.
+    design = code.index('app.lawnchair.studio.Design.<init>:(Lapp/lawnchair/studio/Art;IIIIILapp/lawnchair/studio/Motion;ZI)V')
+    method(code[design:], 'Design.<init>', 'Art;.GLASS:', 'Art;.FLOW:', 'Design;.art:')
+    for name in ('clearDecor', 'setDecor'):
+        method(code, 'StudioStore.' + name, '.apply:', 'PreviewOrnaments;.invalidate:', '.changed$lawnchair:')
+    page = method(code, 'app.lawnchair.studio.Page.<init>', 'StudioDust;.<init>:', 'FlowArt;.<init>:')
+    assert '.prepareContours:' not in page
+    method(code, 'app.lawnchair.studio.Page.stardust', 'StudioDust;.draw:')
+    page = method(code, 'app.lawnchair.studio.Page.draw', 'FlowArt;.draw:', '.clipOutPath:')
+    assert '.glass:' not in page and '.drawRoundRect:' not in page
     public_static(code, 'Target.round', ROUND)
     method(code, 'Target.round', 'ThemeManager;.getIconShape:', 'ThemeManager;.getFolderShape:',
            'PathShapeDelegate;.getIconShape:', 'IconShape$Circle;', 'ShapeDelegate$Circle;')
@@ -75,7 +87,7 @@ def check(apk, tmp):
     method(code, 'StudioActivity.Workshop', 'StudioRuntime;.scenes:')
     method(code, 'StudioCanvasKt.StudioScreen$lambda$15$0', 'StudioPreview;.draw:')
     method(code, 'StudioCanvasKt$Study$thumbnail$2$1$1.invokeSuspend', 'StudioPreview;.draw$default:')
-    method(code, 'StudioPreview.draw', '.getTargets:', 'StudioStore;.decor:', 'DecorRenderer;.draw:', '.marker:')
+    method(code, 'StudioPreview.draw', 'PreviewOrnaments;.draw:', '.getTargets:', '.marker:')
     method(code, 'StudioPreview.marker', '.folderShape:I', 'FolderGlyph;.marker:', 'if-eqz', 'return-void',
            'FolderArt;.rounding:', '.drawRoundRect:')
     method(code, 'DecorEditor.show', 'StudioRuntime;.target:', '.resolveFolderShape:', '.folderShape:I')
@@ -102,6 +114,10 @@ def check(apk, tmp):
     method(code, 'FolderIcon.getPreviewBounds', '.getBounds:', '.scaleRectAboutCenter:')
 
     code = dump(25)
+    method(code, 'PreviewOrnaments.<init>', '.getTargets:', 'StudioStore;.decor:')
+    method(code, 'PreviewOrnaments.draw', '.version:', '.getTargets:', 'DecorRenderer;.draw:')
+    method(code, 'FlowArt.draw', '.translate:', '.drawPath:', '.drawPath:', '.restoreToCount:')
+    method(code, 'StudioDust.draw', '.drawPoints:')
     public_static(code, 'FolderGlyph.marker', '(Landroid/graphics/Canvas;Landroid/graphics/RectF;I)Z')
     public_static(code, 'FolderArt.draw', DRAW)
     public_static(code, 'FolderArt.shape', SHAPE)
@@ -114,7 +130,8 @@ def check(apk, tmp):
            '.isPowerSaveMode:', '.getMotion:', 'Motion;.STATIC:')
     method(code, 'FolderSample.onDraw', '.shape:', 'FolderArt;.rounding:', 'FolderArt;.draw:' + DRAW)
     method(code, 'OrnamentSwatch.draw', 'FolderArt;.rounding:', 'FolderArt;.draw:' + DRAW)
-    method(code, 'FolderOptions$Editor.decorations', 'FolderSample;.color:', 'OrnamentSwatch;.<init>:')
+    decoration = method(code, 'FolderOptions$Editor.decorations', 'FolderSample;.color:', 'OrnamentSwatch;.<init>:')
+    assert 'Try ' not in decoration and 'Sugerido' not in decoration
     method(code, 'FolderOptions$Editor.tone', '.HSVToColor:', '.swatches:', 'OrnamentSwatch;.setPreviewColor:')
     method(code, 'OrnamentSwatch.setPreviewColor', 'iput ', '.color:', '.invalidateSelf:')
 

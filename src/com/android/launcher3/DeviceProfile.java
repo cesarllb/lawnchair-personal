@@ -929,12 +929,12 @@ public class DeviceProfile {
                     + hotseatBarBottomSpacePx
                     + extraRowsHeight;
         } else {
-            hotseatBarSizePx = hotseatIconSizePx
-                    + hotseatQsbSpace
-                    + getHotseatProfile().getQsbVisualHeight()
-                    + hotseatBarBottomSpacePx
-                    + space
-                    + extraRowsHeight;
+            int touch = pxFromDp(48, mMetrics);
+            hotseatCellHeightPx = app.lawnchair.personal.DockMetrics.row(
+                    hotseatIconSizePx, iconTextHeight, isLabelInDock, touch);
+            hotseatBarSizePx = app.lawnchair.personal.DockMetrics.height(
+                    hotseatCellHeightPx, numHotseatRows, hotseatBarBottomSpacePx,
+                    isQsbEnable ? getHotseatProfile().getQsbHeight() : 0, touch);
         }
         var isHotseatEnabled = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.isHotseatEnabled());
         if (!isHotseatEnabled) {

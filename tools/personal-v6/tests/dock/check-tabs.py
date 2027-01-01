@@ -33,7 +33,15 @@ def verify(apk, work):
         dex = apk.extract(f"classes{index}.dex", work)
         return subprocess.check_output([tool, "-d", dex], encoding="utf-8", errors="replace")
 
+    ordered(method(read(7), "DeviceProfile.updateHotseatSizes"), "DockMetrics;.row:",
+            ".hotseatCellHeightPx:", ".getQsbHeight:", "DockMetrics;.height:", ".hotseatBarSizePx:")
     screens = read(14)
+    outer = method(screens, "DockPreferencesKt.DockPreferencesPreview$lambda$0$0")
+    assert ".clipToBottomPercentage:" not in outer and ".DummyLauncherBox:" not in outer
+    preview = method(screens, "DockPreferencesKt.DockPreferencesPreview$lambda$0$0$0")
+    assert ".WallpaperPreview:" not in preview and ".toArray:" not in preview
+    ordered(preview, ".startMovableGroup:", ".createPreviewIdp:", ".createPreviewView:",
+            "DockControls;.preview:", ".AndroidView:", ".endMovableGroup:", ".endMovableGroup:")
     dock = method(screens, "DockPreferencesKt.DockPreferences$lambda$0$0")
     ordered(dock, ".DockPreferencesPreview:", ".dock:", "if-eqz v2,", "if-ne v2, v13,",
             ".startReplaceGroup:", "DockControls;.title:", ".PreferenceGroup-", "goto ")
@@ -54,9 +62,13 @@ def verify(apk, work):
                               ("Text", "#0003fffe", ".Text-")]:
         ordered(method(screens, "DockPreferencesKt.preferenceTab" + name), flags, call)
 
-    ordered(method(read(16), "SurfaceEditor.redirectDock"),
+    surfaces = read(16)
+    assert "DockSample;.wallpaperRoot:" in surfaces and "DockSample;.wallpaperOffset:" in surfaces
+    ordered(method(surfaces, "SurfaceEditor.redirectDock"),
             ".createIntent:", ".fromEffects:", ".startActivity:")
     helper = read(25)
+    ordered(method(helper, "DockSample.onMeasure"), ".findViewById:", ".setVisibility:", ".measure:",
+            ".getMeasuredHeight:", ".setMeasuredDimension:")
     ordered(method(helper, "PreferenceTabs.row"), ".rememberSaveable:", ".getIntValue:", ".preferenceTabRow:")
     ordered(method(helper, "PreferenceTabs.dock"), ".getBooleanExtra:", ".SideEffect:", ".row:")
     for label in ["Diseño", "Fondo", "Buscar", "Estilo", "Layout", "Search", "Style"]:

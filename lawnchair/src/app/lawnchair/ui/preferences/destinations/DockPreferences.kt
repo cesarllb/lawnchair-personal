@@ -18,17 +18,16 @@ package app.lawnchair.ui.preferences.destinations
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import app.lawnchair.personal.DockSample
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.getDockAdapter
@@ -36,17 +35,14 @@ import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
-import app.lawnchair.ui.preferences.components.DummyLauncherBox
-import app.lawnchair.ui.preferences.components.DummyLauncherLayout
-import app.lawnchair.ui.preferences.components.WallpaperPreview
 import app.lawnchair.ui.preferences.components.WithWallpaper
-import app.lawnchair.ui.preferences.components.clipToBottomPercentage
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.MainSwitchPreference
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.createPreviewIdp
+import app.lawnchair.ui.preferences.components.createPreviewView
 import app.lawnchair.ui.preferences.components.layout.DividerColumn
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -249,21 +245,13 @@ fun ColumnScope.DockPreferencesPreview(modifier: Modifier = Modifier) {
             modifier = modifier.padding(horizontal = 16.dp),
         ) {
             WithWallpaper { wallpaper ->
-                DummyLauncherBox(
-                    modifier = Modifier
-                        .weight(1f)
-                        .align(Alignment.CenterHorizontally)
-                        .clip(MaterialTheme.shapes.large)
-                        .clipToBottomPercentage(if (hotseatRows.getAdapter().state.value >= 2) .4f else .3f),
-                ) {
-                    WallpaperPreview(
-                        wallpaper = wallpaper,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    key(adapters.map { it.state.value }.toTypedArray()) {
-                        DummyLauncherLayout(
-                            idp = createPreviewIdp { copy(numHotseatColumns = prefs.hotseatColumns.get()) },
-                            modifier = Modifier.fillMaxSize(),
+                key(adapters.map { it.state.value }, wallpaper) {
+                    val profile = createPreviewIdp { copy(numHotseatColumns = prefs.hotseatColumns.get()) }
+                    val preview = createPreviewView(profile)
+                    key(preview) {
+                        AndroidView(
+                            factory = { DockSample(it, preview, wallpaper, R.id.hotseat) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
