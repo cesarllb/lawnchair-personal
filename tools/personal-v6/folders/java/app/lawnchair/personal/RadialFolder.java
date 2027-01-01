@@ -10,10 +10,13 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
+import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.ImageView;
 import android.widget.PopupWindow;
@@ -36,7 +39,15 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
     private final FolderInfo info;
     private final PopupWindow window;
     private final float density;
-    private boolean positioned;
+    private final ArrayList<WorkspaceItemInfo> shortcuts;
+    private final OrbitWheel wheel;
+    private final WorkspaceItemInfo[] visible;
+    private final int slop;
+    private OrbitLayout ring;
+    private ValueAnimator coast;
+    private int centerX, centerY;
+    private int pressed = -1;
+    private boolean rotating, cancelled, entering;
 
     public static boolean tryOpen(FolderIcon icon) {
         if (!FolderLook.circular(icon.mInfo) || !icon.isAttachedToWindow()) return false;
@@ -48,12 +59,12 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         for (ItemInfo item : icon.mInfo.getContents()) {
             // Pairs and widgets have their own launch and drag logic in Folder.
             if (item instanceof WorkspaceItemInfo) shortcuts.add((WorkspaceItemInfo) item);
-            if (shortcuts.size() == OrbitLayout.LIMIT) break;
         }
         Rect frame = new Rect();
         icon.getWindowVisibleDisplayFrame(frame);
         float density = icon.getResources().getDisplayMetrics().density;
-        if (OrbitLayout.fit(shortcuts.size(), density, frame.width(), frame.height(), 0, 0) == null) {
+        if (OrbitLayout.fit(Math.min(shortcuts.size(), OrbitLayout.LIMIT), density,
+                frame.width(), frame.height(), 0, 0) == null) {
             return false;
         }
         RadialFolder layer = new RadialFolder(launcher, icon, shortcuts, density);
@@ -74,11 +85,16 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         this.icon = icon;
         this.info = icon.mInfo;
         this.density = density;
+        this.shortcuts = shortcuts;
+        wheel = new OrbitWheel(shortcuts.size());
+        visible = new WorkspaceItemInfo[wheel.slots];
+        slop = ViewConfiguration.get(launcher).getScaledTouchSlop();
         window = new PopupWindow(this, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, true);
         window.setBackgroundDrawable(new ColorDrawable(0x490a0819));
         window.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
         window.setAnimationStyle(0);
         window.setOnDismissListener(() -> {
+            stopMotion();
             icon.removeOnAttachStateChangeListener(this);
             launcher.getApplication().unregisterActivityLifecycleCallbacks(this);
             for (int i = 0; i < getChildCount(); i++) getChildAt(i).animate().cancel();
@@ -94,15 +110,17 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         glass.setStroke(Math.max(1, Math.round(density * .6f)), 0x36ffffff);
         plate.setBackground(glass);
         addView(plate);
-        for (WorkspaceItemInfo item : shortcuts) {
+        for (int i = 0; i < wheel.slots; i++) {
+            final int view = i;
             ImageView app = new ImageView(launcher);
-            app.setContentDescription(item.contentDescription != null ? item.contentDescription : item.title);
-            app.setImageDrawable(item.newIcon(launcher));
+            bind(app, view, shortcuts.get(i));
             app.setScaleType(ImageView.ScaleType.FIT_CENTER);
             int padding = Math.round(density * 4);
             app.setPadding(padding, padding, padding, padding);
             app.setFocusable(true);
             app.setOnClickListener(v -> {
+                if (!window.isShowing()) return;
+                WorkspaceItemInfo item = visible[view];
                 window.dismiss();
                 if (current() && info.getContents().contains(item)) {
                     // Same source view and disabled/profile checks as the expanded grid.
@@ -119,6 +137,12 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         addView(center);
     }
 
+    private void bind(ImageView app, int view, WorkspaceItemInfo item) {
+        visible[view] = item;
+        app.setContentDescription(item.contentDescription != null ? item.contentDescription : item.title);
+        app.setImageDrawable(item.newIcon(launcher));
+    }
+
     private boolean current() {
         Folder folder = icon.getFolder();
         return icon.mInfo == info && icon.isAttachedToWindow() && !launcher.isDestroyed()
@@ -133,7 +157,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        if (!changed && positioned) return;
+        if (!changed && ring != null) return;
         Rect bounds = new Rect();
         icon.getWindowVisibleDisplayFrame(bounds);
         int[] point = new int[2];
@@ -148,14 +172,17 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         int x = point[0] - originX + icon.getWidth() / 2;
         int y = point[1] - originY + icon.getHeight() / 2;
         int n = getChildCount() - 2;
-        OrbitLayout ring = OrbitLayout.fit(n, density, bounds.width(), bounds.height(),
+        boolean first = ring == null;
+        if (!first) stopMotion();
+        ring = OrbitLayout.fit(n, density, bounds.width(), bounds.height(),
                 x - bounds.left, y - bounds.top);
         if (ring == null) {
             post(this::openFullFolder);
             return;
         }
-        boolean animate = !positioned && ValueAnimator.areAnimatorsEnabled();
-        positioned = true;
+        centerX = bounds.left + ring.left[n] + ring.size / 2;
+        centerY = bounds.top + ring.top[n] + ring.size / 2;
+        entering = first && ValueAnimator.areAnimatorsEnabled();
         for (int i = -1; i <= n; i++) {
             View child = getChildAt(i + 1);
             int index = i < 0 ? n : i;
@@ -165,7 +192,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
             int spec = MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY);
             child.measure(spec, spec);
             child.layout(cx - side / 2, cy - side / 2, cx - side / 2 + side, cy - side / 2 + side);
-            if (animate) {
+            if (entering) {
                 child.setTranslationX(x - cx);
                 child.setTranslationY(y - cy);
                 child.setScaleX(.28f);
@@ -176,6 +203,140 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
                         .setInterpolator(new OvershootInterpolator(.72f)).start();
             }
         }
+        if (!first) drawWheel(Math.round(wheel.position()));
+    }
+
+    // During entry Android animates the same properties as the wheel. Finish
+    // that transition before taking control so the icons never fight the drag.
+    private void finishEntry() {
+        if (!entering) return;
+        entering = false;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            child.animate().cancel();
+            child.setTranslationX(0);
+            child.setTranslationY(0);
+            child.setScaleX(1);
+            child.setScaleY(1);
+            child.setAlpha(1);
+        }
+    }
+
+    private void drawWheel(double position) {
+        wheel.setPosition(position);
+        for (int i = 0; i < wheel.slots; i++) {
+            ImageView app = (ImageView) getChildAt(i + 1);
+            WorkspaceItemInfo item = shortcuts.get(wheel.item(i));
+            if (visible[i] != item) bind(app, i, item);
+            double angle = wheel.angle(i);
+            app.setTranslationX((float) (ring.radius * Math.sin(angle)) + ring.left[wheel.slots] - ring.left[i]);
+            app.setTranslationY((float) (-ring.radius * Math.cos(angle)) + ring.top[wheel.slots] - ring.top[i]);
+            app.setAlpha(wheel.opacity(i));
+        }
+    }
+
+    // On narrow displays the corners of neighbouring square targets can meet
+    // mid-turn. Use the closest icon so a touch has exactly one destination.
+    private int hit(float x, float y) {
+        int nearest = -1;
+        double best = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < wheel.slots; i++) {
+            double angle = wheel.angle(i);
+            double dx = x - ring.radius * Math.sin(angle);
+            double dy = y + ring.radius * Math.cos(angle);
+            double distance = dx * dx + dy * dy;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) <= ring.size * .5 && distance < best) {
+                best = distance;
+                nearest = i;
+            }
+        }
+        return nearest;
+    }
+
+    private void unpress() {
+        if (pressed < 0) return;
+        View app = getChildAt(pressed + 1);
+        app.setScaleX(1);
+        app.setScaleY(1);
+        pressed = -1;
+    }
+
+    private void stopMotion() {
+        if (coast != null) coast.cancel();
+        finishEntry();
+        unpress();
+        if (rotating) cancelled = true;
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            rotating = false;
+            if (ring == null) return super.dispatchTouchEvent(event);
+            // The center can travel far from the anchor near a screen edge.
+            // Resolve every hit against the same final geometry, including the scrim.
+            finishEntry();
+            float x = event.getX() - centerX;
+            float y = event.getY() - centerY;
+            double distance = Math.hypot(x, y);
+            // Let Android continue to handle the center, scrim, focus and Back.
+            if (Math.max(Math.abs(x), Math.abs(y)) <= ring.size * .5 ||
+                    Math.abs(distance - ring.radius) > ring.size * .74) {
+                return super.dispatchTouchEvent(event);
+            }
+            boolean braking = coast != null && coast.isRunning();
+            stopMotion();
+            rotating = true;
+            cancelled = false;
+            wheel.begin(x, y, event.getEventTime());
+            // A touch that brakes an active fling must not also launch an app.
+            pressed = braking ? -1 : hit(x, y);
+            if (pressed >= 0) {
+                View app = getChildAt(pressed + 1);
+                app.setScaleX(.92f);
+                app.setScaleY(.92f);
+            }
+            return true;
+        }
+        if (!rotating) return super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_CANCEL || event.getPointerCount() > 1) {
+            cancelled = true;
+            unpress();
+        }
+        if (!cancelled && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)) {
+            for (int i = 0; i < event.getHistorySize(); i++) {
+                wheel.move(event.getHistoricalX(i) - centerX, event.getHistoricalY(i) - centerY,
+                        event.getHistoricalEventTime(i), slop, ring.radius);
+            }
+            wheel.move(event.getX() - centerX, event.getY() - centerY, event.getEventTime(), slop, ring.radius);
+            if (wheel.dragged()) {
+                unpress();
+                drawWheel(wheel.position());
+            }
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            rotating = false;
+            int tapped = pressed;
+            unpress();
+            double target = wheel.release(!cancelled && ValueAnimator.areAnimatorsEnabled());
+            if (tapped >= 0 && !cancelled) getChildAt(tapped + 1).performClick();
+            else settle(target);
+        }
+        return true;
+    }
+
+    private void settle(double target) {
+        if (!window.isShowing() || ring == null) return;
+        double start = wheel.position();
+        if (Math.abs(target - start) < .001 || !ValueAnimator.areAnimatorsEnabled()) {
+            drawWheel(target);
+            return;
+        }
+        coast = ValueAnimator.ofFloat(0f, 1f);
+        coast.setDuration(wheel.duration(target));
+        coast.setInterpolator(new DecelerateInterpolator(1.5f));
+        coast.addUpdateListener(animator -> drawWheel(start + (target - start) * animator.getAnimatedFraction()));
+        coast.start();
     }
 
     private static final class Center extends View {

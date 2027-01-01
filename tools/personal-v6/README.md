@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.7
+# Actualización de prueba de Personal 6.8
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -17,19 +17,26 @@ out=$(mktemp -d)
 javac -d "$out" folders/java/app/lawnchair/personal/ShelfSize.java tests/folders/ShelfSizeTest.java
 java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
 python3 tests/large/check.py
-javac -d "$out" folders/java/app/lawnchair/personal/OrbitLayout.java tests/folders/OrbitLayoutTest.java
+javac -d "$out" folders/java/app/lawnchair/personal/Orbit{Layout,Wheel}.java tests/folders/Orbit{Layout,Wheel}Test.java
+java -ea -cp "$out" app.lawnchair.personal.OrbitWheelTest
 java -ea -cp "$out" app.lawnchair.personal.OrbitLayoutTest
 python3 tests/appearance/check.py
 python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.7.apk
-python3 tests/folders/check-apk.py /ruta/Personal-6.7.apk
-python3 tests/redirect/check.py /ruta/Personal-6.7.apk
-python3 tests/dock/check-picker.py /ruta/Personal-6.7.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.8.apk
+python3 tests/folders/check-apk.py /ruta/Personal-6.8.apk
+python3 tests/redirect/check.py /ruta/Personal-6.8.apk
+python3 tests/dock/check-picker.py /ruta/Personal-6.8.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Giro de carpetas en 6.8
+
+En una carpeta con **Apertura circular**, arrastra un icono o el espacio entre dos iconos para girar la rueda en cualquier dirección. Suelta el dedo con impulso para que siga girando. Un toque sobre la rueda en movimiento la frena. Toca una app con la rueda quieta para abrirla. Si Android tiene las animaciones desactivadas, la rueda sigue el dedo y se detiene al soltarlo.
+
+Se ven hasta ocho accesos a la vez. Si hay más, cada paso introduce otro entre la última posición y la primera. Puedes recorrer todas las apps y accesos directos de la carpeta. El orden guardado se conserva. Al volver a abrirla verás el principio de la lista. El botón central abre la carpeta completa, incluidos los widgets y los pares de apps.
 
 ## Carpetas del escritorio en 6.7
 
@@ -122,3 +129,4 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 17. Alterna entre píldora, widgets y barra grande. Verifica que se conservan el proveedor, las opciones de la barra, los widgets y el modo al reiniciar. Prueba un teléfono con etiquetas, dos filas, páginas y navegación por gestos o botones. En pantalla grande comprueba la disposición lateral en ambos sentidos de lectura.
 18. Elige el estilo grande para una carpeta con nueve apps. Toca la novena, añade una décima y comprueba las miniaturas, el gesto de página, las notificaciones y la etiqueta. Alterna entre ambos estilos 2 × 2. Intenta ampliar otra carpeta sin espacio y verifica que conserva sus ajustes.
 19. Prueba la apertura circular en el centro y las esquinas del escritorio. Abre una app y después el botón central para acceder a un widget. Prueba Atrás, un toque fuera, el gesto de portada, el modo horizontal y la exploración táctil. Reinicia el launcher y comprueba los ajustes de ambas carpetas.
+20. En una carpeta con doce apps, gira en ambos sentidos desde un icono y desde un hueco. Comprueba que todas aparecen, que se mantienen derechas y que al tocar cada una se abre la app visible. Frena durante la inercia, invierte el giro y repite con las animaciones de Android desactivadas. Prueba también un toque en el centro durante la apertura desde una esquina.

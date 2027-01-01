@@ -82,8 +82,8 @@ public final class FolderOptions implements View.OnLongClickListener {
         circular.setChecked(info.hasOption(CIRCULAR));
         content.addView(circular);
         note(content, es
-                ? "Muestra hasta 8 accesos en círculo. Toca el centro para abrir la carpeta completa con sus widgets."
-                : "Show up to 8 shortcuts in a circle. Tap the center to open the full folder and its widgets.");
+                ? "Gira con el dedo para recorrer las apps. Toca la rueda para frenarla o el centro para ver la carpeta completa y sus widgets."
+                : "Spin with your finger to browse apps. Tap the wheel to stop it or tap the center to open the full folder and its widgets.");
         if (info.hasOption(COVER)) {
             note(content, es
                     ? "En 1 × 1 con portada, toca para abrir la primera app y desliza hacia arriba para abrir la carpeta."

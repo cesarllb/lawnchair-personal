@@ -4,15 +4,20 @@ package app.lawnchair.personal;
 final class OrbitLayout {
     static final int LIMIT = 8;
     final int[] left, top;
-    final int size, extent;
+    final int size, extent, radius;
 
     private OrbitLayout(int n, float density, int width, int height, int x, int y, int side) {
         size = side;
         left = new int[n + 1];
         top = new int[n + 1];
-        // The worst case for eight square targets is a diagonal neighbour at 45 degrees.
-        int radius = (int) Math.ceil((side + 2 * density) * (n > 4 ? 1.5 : 1.22));
-        extent = radius + (side + 1) / 2 + Math.round(9 * density);
+        // Give the icons a little more space as they pass the diagonals.
+        // Retain 48 dp targets on compact screens by using the original radius there.
+        int margin = (side + 1) / 2 + Math.round(9 * density);
+        int minRadius = (int) Math.ceil((side + 2 * density) * (n > 4 ? 1.5 : 1.22));
+        int ideal = (int) Math.ceil((side + 2 * density) * (n == 8 ? 1.86 : n == 7 ? 1.64 : 1.42));
+        int available = Math.min(width, height) / 2 - margin;
+        radius = Math.max(minRadius, Math.min(ideal, available));
+        extent = radius + margin;
         left[n] = Math.max(extent, Math.min(width - extent, x)) - side / 2;
         top[n] = Math.max(extent, Math.min(height - extent, y)) - side / 2;
         for (int i = 0; i < n; i++) {

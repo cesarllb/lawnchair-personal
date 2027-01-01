@@ -1,4 +1,4 @@
-"""Check that the v6.7 hooks survive DEX assembly, signing and packaging."""
+"""Check that the v6.8 hooks survive DEX assembly, signing and packaging."""
 from pathlib import Path
 import os
 import shutil
@@ -44,10 +44,18 @@ def check(apk, tmp):
     ordered(code, "RadialFolder.tryOpen", "FolderLook;.circular:", ".isTouchExplorationEnabled:",
             ".getContents:", "OrbitLayout;.fit:", ".showAtLocation:")
     ordered(code, "RadialFolder.openFullFolder", ".dismiss:", ".current:", "Folder;.animateOpen:")
+    ordered(code, "RadialFolder.dispatchTouchEvent", ".finishEntry:", ".isRunning:", ".stopMotion:",
+            "OrbitWheel;.begin:", "OrbitWheel;.move:", "OrbitWheel;.dragged:", "OrbitWheel;.release:",
+            ".performClick:", ".settle:")
+    ordered(code, "RadialFolder.drawWheel", "OrbitWheel;.item:", ".bind:", "OrbitWheel;.angle:",
+            ".setTranslationX:", ".setTranslationY:", "OrbitWheel;.opacity:")
+    ordered(code, "RadialFolder.settle", ".areAnimatorsEnabled:", "OrbitWheel;.duration:",
+            ".addUpdateListener:", "ValueAnimator;.start:")
+    ordered(code, "RadialFolder.stopMotion", "ValueAnimator;.cancel:")
     assert "ItemClickHandler;.onClickAppShortcut:" in code
 
 
 if __name__ == "__main__":
     with zipfile.ZipFile(sys.argv[1]) as apk, tempfile.TemporaryDirectory() as tmp:
         check(apk, tmp)
-    print("Folder style, drawing, touch, swipe and opening hooks verified")
+    print("Folder style, drawing, touch, swipe, rotation and inertia verified")
