@@ -15,20 +15,25 @@
  */
 package com.android.launcher3.allapps.search;
 
+import android.graphics.Rect;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.SuggestionSpan;
-import android.util.Log;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 import android.widget.TextView.OnEditorActionListener;
 
 import com.android.launcher3.ExtendedEditText;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
+import com.android.launcher3.allapps.SearchRecyclerView;
+import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.search.SearchAlgorithm;
 import com.android.launcher3.search.SearchCallback;
 import com.android.launcher3.views.ActivityContext;
@@ -37,9 +42,13 @@ import com.android.launcher3.views.ActivityContext;
  * An interface to a search box that AllApps can command.
  */
 public class AllAppsSearchBarController
-        implements TextWatcher, OnEditorActionListener, ExtendedEditText.OnBackKeyListener {
+        implements TextWatcher, OnEditorActionListener, ExtendedEditText.OnBackKeyListener,
+        View.OnKeyListener, Runnable {
 
-    private static final String TAG = "AllAppsSearchBarController";
+    // Allow an immediate Enter after the final keystroke to wait for the results layout.
+    private static final long SUBMIT_TIMEOUT_MS = 500;
+    private boolean mResultsReady;
+    private long mSubmitDeadline;
     protected ActivityContext mLauncher;
     protected SearchCallback<AdapterItem> mCallback;
     protected ExtendedEditText mInput;
@@ -64,6 +73,7 @@ public class AllAppsSearchBarController
         mInput = input;
         mInput.addTextChangedListener(this);
         mInput.setOnEditorActionListener(this);
+        mInput.setOnKeyListener(this);
         mInput.setOnBackKeyListener(this);
         mSearchAlgorithm = searchAlgorithm;
     }
@@ -96,6 +106,7 @@ public class AllAppsSearchBarController
 
     @Override
     public void afterTextChanged(final Editable s) {
+        invalidateResults();
         mQuery = Utilities.trim(s);
         if (mQuery.isEmpty()) {
             mCallback.clearSearchResult();
@@ -114,21 +125,107 @@ public class AllAppsSearchBarController
         mSearchAlgorithm.doSearch(mQuery, mCallback);
     }
 
+    public void invalidateResults() {
+        mResultsReady = false;
+        mSubmitDeadline = 0;
+        mInput.removeCallbacks(this);
+    }
+
+    /** Ignore callbacks for a query the user already edited or cleared. */
+    public boolean acceptSearchResults(String query) {
+        if (query == null || !query.equals(Utilities.trim(mInput.getText()))) {
+            return false;
+        }
+        // Zero-state history can render, but it cannot launch an app on Enter.
+        mResultsReady = !query.isEmpty() && query.equals(mQuery);
+        return true;
+    }
+
+    @Override
+    public boolean onKey(View v, int keyCode, KeyEvent event) {
+        return onEditorAction(mInput, EditorInfo.IME_NULL, event);
+    }
+
     @Override
     public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
-
-        if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_GO || (
-                actionId == EditorInfo.IME_NULL && event != null
-                        && event.getAction() == KeyEvent.ACTION_DOWN)) {
-            if (actionId == EditorInfo.IME_NULL) {
-                Log.i(TAG, "User pressed ENTER key");
-            } else {
-                Log.i(TAG, "User tapped ime search button");
+        if (event != null) {
+            int code = event.getKeyCode();
+            if ((code != KeyEvent.KEYCODE_ENTER && code != KeyEvent.KEYCODE_NUMPAD_ENTER)
+                    || !event.hasNoModifiers()) {
+                return false;
             }
-            // selectFocusedView should return SearchTargetEvent that is passed onto onClick
-            return mLauncher.getAppsView().getMainAdapterProvider().launchHighlightedItem();
+            if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() != 0
+                    || event.isCanceled()) {
+                return true;
+            }
+        } else if (actionId != EditorInfo.IME_ACTION_SEARCH && actionId != EditorInfo.IME_ACTION_GO
+                && actionId != EditorInfo.IME_ACTION_DONE) {
+            return false;
         }
-        return false;
+        if (v != mInput || TextUtils.isEmpty(mQuery) || !mInput.isFocused()) {
+            return false;
+        }
+        mInput.removeCallbacks(this);
+        mSubmitDeadline = SystemClock.uptimeMillis() + SUBMIT_TIMEOUT_MS;
+        run();
+        return true;
+    }
+
+    @Override
+    public void run() {
+        if (SystemClock.uptimeMillis() >= mSubmitDeadline || !mInput.isFocused()
+                || !mInput.hasWindowFocus() || !mInput.isShown()
+                || !Utilities.trim(mInput.getText()).equals(mQuery)) {
+            return;
+        }
+        ActivityAllAppsContainerView<?> apps = mLauncher.getAppsView();
+        if (apps == null || apps.mSearchRecyclerView == null) {
+            return;
+        }
+        SearchRecyclerView results = apps.mSearchRecyclerView;
+        if (!mResultsReady || results.hasPendingAdapterUpdates() || !results.isShown()
+                || results.getChildCount() == 0) {
+            mInput.postOnAnimation(this);
+            return;
+        }
+
+        // setSearchResults clears the highlight even if DiffUtil keeps the same bound row.
+        // Only click a visible application in the current results, never a web or store action.
+        View highlighted = apps.getMainAdapterProvider().getHighlightedItem();
+        View candidate = null;
+        boolean fadingIn = false;
+        int bestPosition = Integer.MAX_VALUE;
+        Rect visible = new Rect();
+        for (int i = 0; i < results.getChildCount(); i++) {
+            View child = results.getChildAt(i);
+            int position = results.getChildAdapterPosition(child);
+            Object tag = child.getTag();
+            if (position < 0 || !(tag instanceof AppInfo) || ((AppInfo) tag).getIntent() == null
+                    || !child.isEnabled() || !child.isClickable() || !child.isShown()
+                    || !child.getGlobalVisibleRect(visible)) {
+                continue;
+            }
+            if (child.getAlpha() <= 0f) {
+                fadingIn = true;
+                continue;
+            }
+            if (child == highlighted) {
+                candidate = child;
+                break;
+            }
+            if (position < bestPosition) {
+                candidate = child;
+                bestPosition = position;
+            }
+        }
+        if (candidate == null && fadingIn) {
+            mInput.postOnAnimation(this);
+            return;
+        }
+        mSubmitDeadline = 0;
+        if (candidate != null) {
+            candidate.performClick();
+        }
     }
 
     @Override

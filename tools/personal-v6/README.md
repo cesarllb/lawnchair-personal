@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.1
+# Actualización de prueba de Personal 6.2
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -8,12 +8,24 @@ Usa Python 3.10 o posterior, JDK 21, Apktool 2.12.1 y el SDK de Android con plat
 
 ```sh
 python3 tests/test.py
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.1.apk
+bash tests/check-splat.sh
+bash tests/check-search.sh
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.2.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
 
-## Cambios
+## Novedades de 6.2
+
+En el **Estudio de fondos**, selecciona **Gaussian Splatting 3D** y pulsa **Aplicar**. La escena se genera a partir de una semilla e incluye un planeta, anillos, dos lunas y estrellas. El patrón activa el movimiento dinámico al seleccionarlo. La densidad regula el detalle y el control de forma ajusta el encuadre. También puedes cambiar el color, la opacidad y el movimiento. La escena está integrada en el launcher. La importación de modelos externos y la reconstrucción a partir de fotos quedan fuera de esta versión.
+
+`OrbitalCloud.java` proyecta el centro y la covarianza de cada gaussiana 3D y ordena el resultado de atrás hacia delante. `SplatRenderer.java` reutiliza las texturas y envía las elipses en una sola llamada a Canvas en Android 10 y posteriores. En Android 8 y 9 con aceleración por hardware las dibuja individualmente. `Tilt.java` calibra la postura inicial al volver al escritorio y registra el sensor solo mientras el fondo dinámico puede animarse.
+
+En la **búsqueda de aplicaciones**, Enter, Intro del teclado numérico y las acciones Buscar, Ir o Hecho abren la app destacada o la primera app visible. Si todavía se están actualizando los resultados, el controlador espera hasta medio segundo. Cambiar el texto, cerrar la búsqueda o perder el foco cancela la apertura pendiente. Los resultados web y las sugerencias de la tienda quedan excluidos.
+
+Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta de un directorio existente. La prueba valida la proyección en 15 combinaciones de tamaño y densidad. La prueba de búsqueda ejecuta el controlador del proyecto Gradle con dobles de Android.
+
+## Cambios que se conservan de 6.1
 
 - **Dock**. Los accesos del escritorio y de búsqueda abren Ajustes → Dock. El selector «Buscar · Widgets del dock» controla qué opciones se muestran. El modo, la visibilidad y las etiquetas terminan de guardarse aunque se cierre la pantalla. Cambiar la cuadrícula del escritorio conserva las columnas del dock.
 - **Estudio**. La animación se sincroniza con el refresco de pantalla al interactuar y espacia las actualizaciones en reposo. La geometría del patrón se conserva durante los desplazamientos. Los adornos individuales siguen la posición de sus iconos.
@@ -26,4 +38,6 @@ El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un 
 2. Cambia a búsqueda, vuelve inmediatamente a Inicio y abre el editor de nuevo. Repite con etiquetas, filas y visibilidad. Cambia después las filas de la cuadrícula del escritorio. Comprueba que las columnas del dock se conservan.
 3. Elige un patrón del Estudio con degradado y movimiento dinámico. En Opacidad y desenfoque selecciona Escritorio, Gaussiano y opacidad del color del 15 %. Compara intensidades 1 y 50. Pulsa Aplicar en cada caso. Comprueba que los iconos y los widgets siguen nítidos. Repite con la zona Dock. El 100 % de opacidad del color tapa el fondo.
 4. Cambia de página, mueve un icono con adorno y desactiva el patrón. Comprueba que no quedan imágenes anteriores. Para una foto que Android no permita leer, aplícala desde la galería de Lawnchair.
-5. Para comparar fluidez, usa el mismo diseño, densidad, movimiento y frecuencia de pantalla en ambas versiones. Restablece las estadísticas con `adb shell dumpsys gfxinfo app.lawnchair.debu6 reset`, repite los mismos gestos y captura `adb shell dumpsys gfxinfo app.lawnchair.debu6 framestats`. La prueba de JVM simula las API de dibujo y no mide tiempos del teléfono.
+5. Aplica Gaussian Splatting 3D. Inclina el móvil en los dos ejes y observa cómo cambian la perspectiva de los anillos y la posición relativa de las lunas. Prueba el modo estático, vuelve a dinámico y activa el ahorro de batería. Guarda el diseño y vuelve a cargarlo. Comprueba también un diseño anterior.
+6. En el cajón, escribe un nombre y pulsa Enter de inmediato. Prueba con varias apps, una búsqueda sin coincidencias y una consulta vacía. Repite con el botón Buscar del teclado en pantalla. Solo debe abrirse una aplicación de la consulta actual.
+7. Para comparar fluidez, usa el mismo diseño, densidad, movimiento y frecuencia de pantalla en ambas versiones. Restablece las estadísticas con `adb shell dumpsys gfxinfo app.lawnchair.debu6 reset`, repite los mismos gestos y captura `adb shell dumpsys gfxinfo app.lawnchair.debu6 framestats`. Las pruebas de JVM no miden tiempos del teléfono.

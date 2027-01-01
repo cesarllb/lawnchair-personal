@@ -172,13 +172,14 @@ public class AppsSearchContainerLayout extends ExtendedEditText
 
     @Override
     public void onSearchResult(String query, ArrayList<AdapterItem> items) {
-        if (items != null) {
+        if (items != null && mSearchBarController.acceptSearchResults(query)) {
             mAppsView.setSearchResults(items);
         }
     }
 
     @Override
     public void clearSearchResult() {
+        mSearchBarController.invalidateResults();
         // Clear the search query
         mSearchQueryBuilder.clear();
         mSearchQueryBuilder.clearSpans();

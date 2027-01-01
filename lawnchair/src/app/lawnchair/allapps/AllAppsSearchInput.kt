@@ -503,7 +503,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onSearchResult(query: String, items: ArrayList<AdapterItem>?) {
-        if (items != null) {
+        if (items != null && searchBarController.acceptSearchResults(query)) {
             apps.setSearchResults(items)
             notifyResultChanged()
             appsView.setSearchResults(items)
@@ -511,6 +511,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun clearSearchResult() {
+        searchBarController.invalidateResults()
         if (apps.setSearchResults(null)) {
             notifyResultChanged()
         }
