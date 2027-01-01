@@ -10,7 +10,7 @@ members = {
     'Pulse': 'public native float getProgress(); public native float getX(); public native float getY();',
     'Motion': 'public static Motion STATIC, INTERACTIVE, DYNAMIC;',
     'ArtRendererKt': 'public static native float access$hue(Scene scene, Design design);',
-    'StudioRuntime': 'public static StudioRuntime INSTANCE; public native void changed$lawnchair();',
+    'StudioRuntime': 'public static StudioRuntime INSTANCE; public native void changed$lawnchair(); public native Target target(android.view.View view);',
     'StudioStore': 'public static StudioStore INSTANCE; public native Design design(android.content.Context context); '
         'public native Decor decor(android.content.Context c,int id,Kind kind); '
         'public native void setDecor(android.content.Context c,int id,Kind kind,Decor decor,boolean all);',

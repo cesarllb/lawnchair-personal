@@ -98,6 +98,8 @@ define(studio, 'Decor', '''
 ''')
 define(studio, 'Target', '''
     public Target(int id, Kind kind, android.graphics.RectF rect, int color, boolean dock) {}
+    public static native boolean round(android.content.Context context, boolean cover);
+    public native int getColor();
 ''')
 define(studio, 'DecorRenderer', '''
     public static DecorRenderer INSTANCE;

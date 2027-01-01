@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.9
+# Actualización de prueba de Personal 7.0
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -18,6 +18,7 @@ javac -d "$out" folders/java/app/lawnchair/personal/ShelfSize.java tests/folders
 java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
 python3 tests/large/check.py
 python3 tests/folders/check-session.py
+python3 tests/folders/check-art.py
 javac -d "$out" folders/java/app/lawnchair/personal/Orbit{Layout,Wheel}.java tests/folders/Orbit{Layout,Wheel}Test.java
 java -ea -cp "$out" app.lawnchair.personal.OrbitWheelTest
 java -ea -cp "$out" app.lawnchair.personal.OrbitLayoutTest
@@ -25,14 +26,32 @@ python3 tests/appearance/check.py
 python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.9.apk
-python3 tests/folders/check-apk.py /ruta/Personal-6.9.apk
-python3 tests/redirect/check.py /ruta/Personal-6.9.apk
-python3 tests/dock/check-picker.py /ruta/Personal-6.9.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-6.9.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.0.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.0.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.0.apk
+python3 tests/redirect/check.py /ruta/Personal-7.0.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.0.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.0.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Adornos de carpeta en 7.0
+
+Mantén pulsada una carpeta, suéltala y entra en **Editar carpeta → Adornos**. Las seis muestras usan el color seleccionado. Elige un motivo para mantener los demás ajustes o pulsa **Sugerido** para probar también la intensidad y la separación recomendadas. Se conservan el color y la opción de animación. Pulsa **Aplicar** para guardar o **Sin adorno** para quitarlo de esa carpeta.
+
+| Formato | Sugerencia | Cómo se adapta |
+| --- | --- | --- |
+| Clásica | Flores | Cuatro detalles sobre el contorno circular o en las esquinas. |
+| Portada | Halo | Más espacio para el icono de la primera app, incluso en el dock. |
+| Ampliada | Marco | Borde doble a medida. Los motivos se reparten por los lados de la placa. |
+| One UI 2 × 2 | Estrellas | Destellos en las esquinas para dejar libre la cuadrícula de apps. |
+| Rueda | Ondas | Anillos interiores que acompañan el giro cuando hay animación. |
+| Dock | Geometría | Dos detalles más pequeños en esquinas opuestas. |
+
+Si activas la apertura circular, alterna **Carpeta** y **Rueda** en Adornos para ver el mismo diseño cerrado y abierto. Cambiar de formato adapta el dibujo sin sustituir el motivo que guardaste. Las máscaras circulares se detectan en el tema. Para otras máscaras personalizadas se aproxima el contorno con un rectángulo redondeado.
+
+La rueda respeta el ahorro de batería, el movimiento estático de Estudio y las animaciones de Android. En modo interactivo detiene el efecto 1,25 segundos después del último giro. Los gestos siguen funcionando con el adorno estático. La vista previa animada dura hasta 2,8 segundos y puede repetirse.
 
 ## Pestañas y pulsación larga en 6.9
 
@@ -151,3 +170,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 21. Mantén pulsadas carpetas normales, ampliadas y con portada. Abre los tiradores desde Cambiar tamaño. Prueba los cuatro lados contra bordes y celdas ocupadas. Repite con el escritorio bloqueado y comprueba que el bloqueo se respeta. Revisa los accesos de una carpeta del dock.
 22. En el editor, escribe un nombre, cambia entre pestañas, configura una apertura y un adorno y cancela. Repite y guarda. Reabre desde el lápiz y desde Widgets, configura un widget y vuelve del selector. Comprueba los avisos de alcance global.
 23. Cambia de pestaña inmediatamente después de editar columnas, buscador y fondo. Confirma que se guardan y que el enlace de Opacidad y desenfoque abre Fondo una sola vez. Revisa la vista en horizontal y con letra grande.
+24. Abre una carpeta con un color propio de la versión anterior. Prueba las seis muestras, cambia el tono y pulsa Sugerido. Cancela y comprueba que se conserva la configuración inicial. Repite y aplica a una sola carpeta.
+25. Prueba 1 × 3, 3 × 1, One UI, portada y dock con separación mínima y máxima. Comprueba que se ven los iconos, las insignias y el nombre. Cambia entre un tema circular y uno redondeado y arrastra la carpeta.
+26. Activa la apertura circular, compara ambas vistas y gira en los dos sentidos. Comprueba la pausa en modo interactivo y repite con ahorro de batería, animación desactivada y Sin adorno. Verifica que se pueden abrir las apps y el botón central.

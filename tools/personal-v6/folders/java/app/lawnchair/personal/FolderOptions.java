@@ -82,9 +82,12 @@ public final class FolderOptions implements View.OnLongClickListener {
         private final String[] titles;
         private final HorizontalScrollView rail;
         private final ScrollView scroll;
-        private final LinearLayout page;
+        private final LinearLayout root, panel, page;
+        private final int bodyHeight;
+        private final ColorStateList textColors;
         private final EditText name;
         private final FolderSample sample;
+        private final OrnamentSwatch[] swatches = new OrnamentSwatch[TYPES.length];
         private final float[] hsv = new float[3];
         private int tab;
         private boolean picking;
@@ -100,7 +103,8 @@ public final class FolderOptions implements View.OnLongClickListener {
             accent = c.getTheme().resolveAttribute(android.R.attr.colorAccent, color, true)
                     ? color.data : 0xff778cee;
             Color.colorToHSV(d.color == 0 ? accent : d.color, hsv);
-            LinearLayout root = column();
+            textColors = new TextView(c).getTextColors();
+            root = column();
             root.setPadding(dp(16), dp(12), dp(16), 0);
             root.setFocusableInTouchMode(true);
             name = new EditText(c);
@@ -126,15 +130,15 @@ public final class FolderOptions implements View.OnLongClickListener {
             rail.addView(row);
             root.addView(rail, MATCH, WRAP);
             scroll = new ScrollView(c);
-            LinearLayout panel = column();
+            panel = column();
             sample = new FolderSample(c, d, accent);
             panel.addView(sample, MATCH, dp(150));
             page = column();
             panel.addView(page, MATCH, WRAP);
             scroll.addView(panel);
             int height = c.getResources().getConfiguration().screenHeightDp;
-            root.addView(scroll, new LinearLayout.LayoutParams(MATCH, dp(Math.min(415,
-                    Math.max(110, height - 282))), 1));
+            bodyHeight = dp(Math.min(452, Math.max(110, height - 282)));
+            root.addView(scroll, new LinearLayout.LayoutParams(MATCH, bodyHeight, 1));
             dialog = builder.setView(root).setPositiveButton(str("Aplicar", "Apply"), null)
                     .setNegativeButton(android.R.string.cancel, null).create();
             dialog.setTitle(title(c));
@@ -184,6 +188,17 @@ public final class FolderOptions implements View.OnLongClickListener {
 
         private void select(int selected) {
             tab = selected;
+            // Keep the sample on screen while tuning sliders. In landscape
+            // all content shares one scroll area to leave room for controls.
+            boolean pin = tab == DECOR && bodyHeight >= dp(318);
+            LinearLayout owner = pin ? root : panel;
+            if (sample.getParent() != owner) {
+                ((ViewGroup) sample.getParent()).removeView(sample);
+                int sampleHeight = pin ? dp(122) : dp(150);
+                owner.addView(sample, pin ? 2 : 0, new LinearLayout.LayoutParams(MATCH, sampleHeight));
+                scroll.setLayoutParams(new LinearLayout.LayoutParams(MATCH,
+                        bodyHeight - (pin ? sampleHeight : 0), 1));
+            }
             if (name.hasFocus()) {
                 name.clearFocus();
                 InputMethodManager keyboard = c.getSystemService(InputMethodManager.class);
@@ -284,14 +299,40 @@ public final class FolderOptions implements View.OnLongClickListener {
         private void decorations() {
             String[] types = es ? new String[]{"Halo", "Marco", "Ondas", "Estrellas", "Flores", "Geometría"}
                     : new String[]{"Halo", "Frame", "Waves", "Stars", "Flowers", "Geometry"};
-            int selected = -1;
-            for (int i = 0; i < TYPES.length; i++) if (TYPES[i] == d.ornament) selected = i;
-            options(types, selected, 3, i -> { d.ornament = TYPES[i]; render(); });
-            page.addView(choice(str("Sin adorno", "No decoration"), selected == -1, () -> {
-                d.ornament = Ornament.NONE;
+            if (d.desktop && d.circular) {
+                label(str("Vista previa del mismo adorno", "Preview the same decoration"), true);
+                options(es ? new String[]{"Carpeta", "Rueda"} : new String[]{"Folder", "Wheel"},
+                        sample.showWheel ? 1 : 0, 2, i -> { sample.showWheel = i == 1; render(); });
+            }
+            int shape = sample.shape();
+            LinearLayout line = null;
+            for (int i = 0; i < TYPES.length; ++i) {
+                if (i % 3 == 0) line = row();
+                Ornament type = TYPES[i];
+                Button card = choice(types[i], type == d.ornament, () -> {
+                    d.ornament = type;
+                    render();
+                });
+                card.setTextSize(13);
+                card.setPadding(dp(2), dp(4), dp(2), dp(5));
+                swatches[i] = new OrnamentSwatch(shape, d.color == 0 ? sample.color() : d.color,
+                        type, d.width, d.height, dp(44));
+                card.setCompoundDrawables(null, swatches[i], null, null);
+                cell(line, card);
+            }
+            int pick = recommended(shape & 15);
+            LinearLayout actions = row();
+            cell(actions, choice(str("Sin adorno", "None"), d.ornament == Ornament.NONE,
+                    () -> { d.ornament = Ornament.NONE; render(); }));
+            Button suggestion = choice(str("Sugerido · ", "Try ") + types[pick], false, () -> {
+                d.ornament = TYPES[pick];
+                boolean dock = !d.desktop;
+                d.intensity = dock ? 67 : 88;
+                d.spacing = dock ? 22 : shape == FolderArt.WHEEL ? 42 : d.large() ? 32 : 47;
                 render();
-            }), MATCH, WRAP);
-            if (selected != -1) {
+            });
+            cell(actions, suggestion);
+            if (d.ornament != Ornament.NONE) {
                 slider(str("Intensidad", "Intensity"), d.intensity, 0, 100, v -> d.intensity = v);
                 slider(str("Separación", "Spacing"), d.spacing, 0, 100, v -> d.spacing = v);
                 toggle(str("Animar adorno", "Animate decoration"), d.animate, on -> {
@@ -316,9 +357,22 @@ public final class FolderOptions implements View.OnLongClickListener {
                     d.all, on -> d.all = on);
         }
 
+        private static int recommended(int shape) {
+            switch (shape) {
+                case FolderArt.COVER: return 0;       // halo
+                case FolderArt.EXPANDED: return 1;    // frame
+                case FolderArt.WHEEL: return 2;       // waves
+                case FolderArt.ONE_UI: return 3;      // stars
+                case FolderArt.DOCK: return 5;        // geometry
+                case FolderArt.DOCK_COVER: return 0;
+                default: return 4;                    // flowers
+            }
+        }
+
         private void tone(int index, float value) {
             hsv[index] = value;
             d.color = Color.HSVToColor(hsv);
+            for (OrnamentSwatch swatch : swatches) swatch.setPreviewColor(d.color);
         }
 
         private void widgets() {
@@ -427,7 +481,7 @@ public final class FolderOptions implements View.OnLongClickListener {
             b.setSelected(selected);
             b.setTypeface(Typeface.DEFAULT, selected ? Typeface.BOLD : Typeface.NORMAL);
             b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000 | (accent & 0xffffff)), pill, null));
-            b.setTextColor(new TextView(c).getTextColors());
+            b.setTextColor(textColors);
         }
 
         private void cell(LinearLayout parent, Button button) {

@@ -6,9 +6,12 @@ import android.app.Application;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
@@ -21,6 +24,13 @@ import android.view.animation.OvershootInterpolator;
 import android.widget.ImageView;
 import android.widget.PopupWindow;
 
+import app.lawnchair.studio.Decor;
+import app.lawnchair.studio.Kind;
+import app.lawnchair.studio.Motion;
+import app.lawnchair.studio.Ornament;
+import app.lawnchair.studio.StudioRuntime;
+import app.lawnchair.studio.StudioStore;
+import app.lawnchair.studio.Target;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.folder.Folder;
 import com.android.launcher3.folder.FolderIcon;
@@ -41,6 +51,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
     private final float density;
     private final ArrayList<WorkspaceItemInfo> shortcuts;
     private final OrbitWheel wheel;
+    private final WheelPlate artwork;
     private final WorkspaceItemInfo[] visible;
     private final int slop;
     private OrbitLayout ring;
@@ -93,7 +104,11 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         window.setBackgroundDrawable(new ColorDrawable(0x490a0819));
         window.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
         window.setAnimationStyle(0);
+        Decor decor = StudioStore.INSTANCE.decor(launcher, info.id, Kind.FOLDER);
+        artwork = decor == null || decor.getType() == Ornament.NONE || decor.getIntensity() <= 0
+                ? null : new WheelPlate(launcher, decor);
         window.setOnDismissListener(() -> {
+            if (artwork != null) artwork.stop();
             stopMotion();
             icon.removeOnAttachStateChangeListener(this);
             launcher.getApplication().unregisterActivityLifecycleCallbacks(this);
@@ -103,7 +118,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setClipChildren(false);
 
-        View plate = new View(launcher);
+        View plate = artwork == null ? new View(launcher) : artwork;
         GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{0xa34a3d59, 0xc5201c33});
         glass.setShape(GradientDrawable.OVAL);
@@ -224,6 +239,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
 
     private void drawWheel(double position) {
         wheel.setPosition(position);
+        if (artwork != null) artwork.turned();
         for (int i = 0; i < wheel.slots; i++) {
             ImageView app = (ImageView) getChildAt(i + 1);
             WorkspaceItemInfo item = shortcuts.get(wheel.item(i));
@@ -337,6 +353,87 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         coast.setInterpolator(new DecelerateInterpolator(1.5f));
         coast.addUpdateListener(animator -> drawWheel(start + (target - start) * animator.getAnimatedFraction()));
         coast.start();
+    }
+
+    /** Draw inside the existing plate, beneath all touch targets. The plate
+     * already shares the wheel's entry transform, clipping and size changes. */
+    private final class WheelPlate extends View implements Runnable {
+        private final RectF bounds = new RectF();
+        private final Decor decor;
+        private final int baseColor;
+        private final Motion motion;
+        private final PowerManager power;
+        private boolean pending;
+        private long last, lastTurn;
+        private float seconds, rotation;
+
+        WheelPlate(Launcher context, Decor decor) {
+            super(context);
+            this.decor = decor;
+            Target target = decor.getColor() == 0 ? StudioRuntime.INSTANCE.target(icon) : null;
+            baseColor = target == null ? decor.getColor() : target.getColor();
+            motion = decor.getAnimate() ? StudioStore.INSTANCE.design(context).getMotion() : Motion.STATIC;
+            power = motion == Motion.STATIC ? null : context.getSystemService(PowerManager.class);
+            lastTurn = SystemClock.uptimeMillis();
+        }
+
+        void turned() {
+            if (motion == Motion.STATIC) return;
+            lastTurn = SystemClock.uptimeMillis();
+            if (moving()) invalidate();
+        }
+
+        private boolean moving() {
+            // Match Studio's 1.25 s interactive window after opening or turning.
+            return motion != Motion.STATIC
+                    && (motion == Motion.DYNAMIC || SystemClock.uptimeMillis() - lastTurn <= 1250)
+                    && window.isShowing() && isAttachedToWindow() && isShown()
+                    && getWindowVisibility() == VISIBLE && hasWindowFocus()
+                    && ValueAnimator.areAnimatorsEnabled() && (power == null || !power.isPowerSaveMode());
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (!window.isShowing() || getWidth() <= 0 || getHeight() <= 0) return;
+            bounds.set(0, 0, getWidth(), getHeight());
+            if (moving()) {
+                long now = SystemClock.uptimeMillis();
+                if (last != 0) seconds += Math.min(100L, now - last) * .001f;
+                last = now;
+                rotation = (float) wheel.angle(0);
+                // The finger and inertia drive their own updates. While idle
+                // request at most 30 fps and never queue more than one frame.
+                if (!pending) {
+                    pending = true;
+                    postOnAnimationDelayed(this, 34);
+                }
+            } else {
+                stop();
+            }
+            FolderArt.draw(canvas, bounds, FolderArt.WHEEL, baseColor, decor, seconds, rotation);
+        }
+
+        @Override public void run() {
+            pending = false;
+            if (moving()) invalidate();
+            else last = 0;
+        }
+
+        void stop() {
+            if (pending) removeCallbacks(this);
+            pending = false;
+            last = 0;
+        }
+
+        @Override public void onWindowFocusChanged(boolean focused) {
+            super.onWindowFocusChanged(focused);
+            if (!focused) stop();
+            else if (motion != Motion.STATIC) invalidate();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            stop();
+            super.onDetachedFromWindow();
+        }
     }
 
     private static final class Center extends View {
