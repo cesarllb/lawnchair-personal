@@ -207,6 +207,15 @@ final class OrbitalCloud {
         }
     }
 
+    // A reversed swipe follows the same camera path. Depth also controls
+    // framing and viewing angle when the device has reduced motion enabled.
+    int projectDrawer(float time, float depth, float progress, float size, float x, float y) {
+        float travel = 1f - progress;
+        float framing = .78f*size + .22f*depth - .24f*travel;
+        return project(time, .1f + .9f*depth, framing, x + .85f*travel,
+                y - .78f*travel + .45f*depth);
+    }
+
     /** Project all ellipsoids and return the number of visible quads, far to near. */
     int project(float time, float motion, float sizeControl, float panX, float panY) {
         float phase = time*(.065f+motion*.12f);

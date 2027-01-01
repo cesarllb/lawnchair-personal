@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.2
+# Actualización de prueba de Personal 6.3
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -10,10 +10,21 @@ Usa Python 3.10 o posterior, JDK 21, Apktool 2.12.1 y el SDK de Android con plat
 python3 tests/test.py
 bash tests/check-splat.sh
 bash tests/check-search.sh
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.2.apk
+bash tests/check-drawer.sh
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.3.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Cajón de aplicaciones en 6.3
+
+En **Opacidad y desenfoque → Cajón → Gaussiano**, activa **Gaussian Splatting 3D** y pulsa **Aplicar**. En inglés la ruta es **Opacity and blur → Drawer → Gaussian**. El interruptor está activado de forma predeterminada para el modo Gaussiano del cajón. Los modos Predeterminado y Transparencia conservan su comportamiento.
+
+El cajón dibuja su propio planeta aunque Android no facilite la imagen de fondo. Si el patrón 3D está activo en el Estudio se usan su semilla, color, forma y densidad. En los demás casos el cajón usa un diseño integrado. La perspectiva cambia al deslizar y al inclinar el teléfono. **Profundidad 3D** ajusta el encuadre y el movimiento. El control de opacidad tiñe la escena. Al 100 % se ve solo el color y se pausa la animación. El ahorro de batería y la desactivación de animaciones del sistema dejan una vista estática.
+
+Al desactivar el interruptor se recupera el desenfoque gaussiano de la imagen de fondo. Ese modo depende de las imágenes que Android permita leer y puede mostrar el aviso de transparencia. El interruptor solo se guarda al aplicar cambios y no se copia a las demás zonas.
+
+El parche de `drawer/` coloca la escena entre el color del panel y el contenido de la lista, con el recorte de la hoja cuando corresponda. `tests/check-drawer.sh` usa dobles de Android para comprobar el ciclo de vida y la configuración. `tests/check-splat.sh` prueba la proyección geométrica y puede generar vistas de referencia, incluida una con un tinte oscuro del 60 % y profundidad 40.
 
 ## Novedades de 6.2
 
@@ -40,4 +51,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 4. Cambia de página, mueve un icono con adorno y desactiva el patrón. Comprueba que no quedan imágenes anteriores. Para una foto que Android no permita leer, aplícala desde la galería de Lawnchair.
 5. Aplica Gaussian Splatting 3D. Inclina el móvil en los dos ejes y observa cómo cambian la perspectiva de los anillos y la posición relativa de las lunas. Prueba el modo estático, vuelve a dinámico y activa el ahorro de batería. Guarda el diseño y vuelve a cargarlo. Comprueba también un diseño anterior.
 6. En el cajón, escribe un nombre y pulsa Enter de inmediato. Prueba con varias apps, una búsqueda sin coincidencias y una consulta vacía. Repite con el botón Buscar del teclado en pantalla. Solo debe abrirse una aplicación de la consulta actual.
-7. Para comparar fluidez, usa el mismo diseño, densidad, movimiento y frecuencia de pantalla en ambas versiones. Restablece las estadísticas con `adb shell dumpsys gfxinfo app.lawnchair.debu6 reset`, repite los mismos gestos y captura `adb shell dumpsys gfxinfo app.lawnchair.debu6 framestats`. Las pruebas de JVM no miden tiempos del teléfono.
+7. Con un fondo del sistema que Lawnchair no pueda leer, activa Gaussiano en el cajón y verifica que la vista previa muestre el planeta. Aplica un tinte del 60 % y profundidad 40. Abre el cajón despacio, invierte el gesto, ábrelo del todo e inclina el teléfono. Comprueba el recorte de las esquinas, la nitidez de las etiquetas y el comportamiento al abrir la búsqueda o las categorías. Repite con ahorro de batería, al girar la pantalla y al volver de otra aplicación.
+8. Desactiva el interruptor y sal sin aplicar para verificar que el cambio se descarta. Después desactívalo, aplica y comprueba que vuelve el control de desenfoque. Comprueba que las demás zonas siguen usando su configuración anterior.
+9. Para comparar fluidez, usa el mismo diseño, densidad, movimiento y frecuencia de pantalla en ambas versiones. Restablece las estadísticas con `adb shell dumpsys gfxinfo app.lawnchair.debu6 reset`, repite los mismos gestos y captura `adb shell dumpsys gfxinfo app.lawnchair.debu6 framestats`. Las pruebas de JVM no miden tiempos del teléfono.

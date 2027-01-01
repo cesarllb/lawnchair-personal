@@ -20,6 +20,7 @@ make('android.os.Build','public static class VERSION { public static int SDK_INT
 make('android.content.SharedPreferences','''
  public java.util.Map<String,Integer> data=new java.util.HashMap<>();
  public int getInt(String key,int fallback){return data.getOrDefault(key,fallback);}
+ public boolean getBoolean(String key,boolean fallback){return data.getOrDefault(key,fallback?1:0)!=0;}
 ''')
 make('android.content.Context','''
  public final SharedPreferences prefs=new SharedPreferences();

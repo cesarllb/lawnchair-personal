@@ -20,7 +20,7 @@ java -Xmx2g -jar "$apktool" d -r -j 4 -o smali selected.apk
 # This placeholder let apktool decode a noncontiguous list of DEX files.
 mv smali/smali placeholder
 python3 "$kit/geometry.py"
-for area in dock wall ui splat search; do python3 -B "$kit/$area/apply.py" smali; done
+for area in dock wall ui splat search drawer; do python3 -B "$kit/$area/apply.py" smali; done
 bash "$kit/compile.sh" "$work"
 java -Xmx2g -jar "$apktool" b --api-level 26 -j 4 -o selected-rebuilt.apk smali
 python3 "$kit/package.py" "$source_apk"

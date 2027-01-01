@@ -148,6 +148,9 @@ public final class LiveBackdrop {
         private Api31(Context context) {
             SharedPreferences p = context.getSharedPreferences(PREFS, 0);
             for (int i = 0; i < ZONES.length; ++i) {
+                // The 3D drawer paints independently. Don't keep the desktop recording
+                // and its full-size GPU resources alive just for this preference.
+                if ("drawer".equals(ZONES[i]) && p.getBoolean("drawer_3d", true)) continue;
                 if (p.getInt(ZONES[i], 0) == GAUSSIAN) {
                     radii[i] = Math.max(1, Math.min(50, p.getInt(ZONES[i] + "_radius", 20)));
                     if (raw == null) raw = new RenderNode("Studio artwork");

@@ -18,11 +18,16 @@ import app.lawnchair.studio.Design;
 import app.lawnchair.studio.Motion;
 import app.lawnchair.studio.Pulse;
 import app.lawnchair.studio.Scene;
+import app.lawnchair.studio.StudioStore;
+import java.util.Collections;
 
 /** Shared by the real desktop, the Studio picker, previews and PNG export. */
 public final class SplatRenderer {
     private static final SplatRenderer desktop = new SplatRenderer();
     private static final SplatRenderer worker = new SplatRenderer();
+    private static final SplatRenderer apps = new SplatRenderer();
+    private static final SplatRenderer sample = new SplatRenderer();
+    private Design preset;
     private static boolean tracking;
 
     private final Paint gradient = new Paint(Paint.DITHER_FLAG);
@@ -87,6 +92,10 @@ public final class SplatRenderer {
             lastScene = scene;
             lastTone = design.getColor();
         }
+        prepare(w, h, seed, density, tone);
+    }
+
+    private void prepare(int w, int h, int seed, int density, float tone) {
         if (cloud != null && cloud.seed == seed && cloud.width == w && cloud.height == h
                 && cloud.density == density && hue == tone) return;
         boolean recolor = atlas == null || hue != tone;
@@ -117,12 +126,7 @@ public final class SplatRenderer {
             float movement = design.getMotion() == Motion.STATIC ? 0 : design.getMovement() * .01f;
             float x = 0f, y = 0f;
             if (this == desktop && dynamic && tracking) {
-                // Smooth the 25 Hz samples between display refreshes.
-                long now = System.nanoTime();
-                float step = lastPan == 0 ? 1f : (float)(1 - Math.exp(-(now-lastPan)/32_000_000.0));
-                lastPan = now;
-                panX += (Tilt.x()-panX)*step;
-                panY += (Tilt.y()-panY)*step;
+                smoothTilt();
                 x = panX;
                 y = panY;
             }
@@ -133,23 +137,62 @@ public final class SplatRenderer {
             }
             int n = cloud.project(time, movement, design.getShape()*.01f, x, y);
             int alpha = Math.min(255, (255*design.getOpacity()+50)/100);
-            if (n == 0) return;
-            if (useQuads && (!canvas.isHardwareAccelerated() || Build.VERSION.SDK_INT >= 29)) {
-                ink.setAlpha(alpha);
-                try {
-                    // Android counts vertex coordinates (two floats per vertex).
-                    canvas.drawVertices(Canvas.VertexMode.TRIANGLES, n*8, cloud.xy, 0,
-                            cloud.uv, 0, null, 0, cloud.indices, 0, n*6, ink);
-                    return;
-                } catch (UnsupportedOperationException unsupported) {
-                    useQuads = false;
-                }
-            }
-            legacy.setAlpha(alpha);
-            drawIndividual(canvas,n);
+            paint(canvas, n, alpha);
         } finally {
             canvas.restoreToCount(saved);
         }
+    }
+
+    private void smoothTilt() {
+        // Smooth the 25 Hz samples between display refreshes.
+        long now = System.nanoTime();
+        float step = lastPan == 0 ? 1f : (float)(1 - Math.exp(-(now-lastPan)/32_000_000.0));
+        lastPan = now;
+        panX += (Tilt.x()-panX)*step;
+        panY += (Tilt.y()-panY)*step;
+    }
+
+    static void resetDrawer() {
+        apps.preset = sample.preset = null;
+        apps.lastPan = 0;
+        apps.panX = apps.panY = 0;
+    }
+
+    // The drawer and its editor own their geometry. Neither needs a live desktop frame.
+    static void drawer(Canvas canvas, Context context, int w, int h, float time, float depth,
+                       float progress, boolean animate, boolean preview) {
+        SplatRenderer r = preview ? sample : apps;
+        if (r.preset == null || r.cloud == null || r.cloud.width != w || r.cloud.height != h) {
+            r.preset = StudioStore.INSTANCE.design(context);
+            if (r.preset.getArt() == Art.SPLATS) {
+                r.prepare(new Scene(w, h, 0, Collections.emptyList()), r.preset);
+            } else {
+                r.prepare(w, h, 73, 55, 206);
+            }
+        }
+        if (animate) r.smoothTilt();
+        float size = r.preset.getArt() == Art.SPLATS ? r.preset.getShape()*.01f : .50f;
+        int n = r.cloud.projectDrawer(time, depth, progress, size,
+                animate ? r.panX : 0f, animate ? r.panY : 0f);
+        canvas.drawRect(0, 0, w, h, r.gradient);
+        r.paint(canvas, n, 255);
+    }
+
+    private void paint(Canvas canvas, int n, int alpha) {
+        if (n == 0) return;
+        if (useQuads && (!canvas.isHardwareAccelerated() || Build.VERSION.SDK_INT >= 29)) {
+            ink.setAlpha(alpha);
+            try {
+                // Android counts vertex coordinates (two floats per vertex).
+                canvas.drawVertices(Canvas.VertexMode.TRIANGLES, n*8, cloud.xy, 0,
+                        cloud.uv, 0, null, 0, cloud.indices, 0, n*6, ink);
+                return;
+            } catch (UnsupportedOperationException unsupported) {
+                useQuads = false;
+            }
+        }
+        legacy.setAlpha(alpha);
+        drawIndividual(canvas,n);
     }
 
     // Older hardware canvases have no textured-vertex support.

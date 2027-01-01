@@ -83,5 +83,16 @@ public class Test {
    StudioStore.INSTANCE.style.art=Art.OFF;
    assert LiveBackdrop.preview(ctx,b)==b;
    log("preview scales and respects disabled Studio");
+   p.clear();
+   p.put("drawer",2);
+   LiveBackdrop.refresh();
+   int allocated=RenderNode.created;
+   expect(frame(true,true),"art","tint66334455");
+   assert allocated==RenderNode.created;
+   p.put("drawer_3d",0);
+   LiveBackdrop.refresh();
+   expect(frame(true,true),"Studio artwork","tint66334455");
+   assert allocated<RenderNode.created;
+   log("3D drawer skips desktop recordings and the 2D opt-out restores them");
  }
 }

@@ -9,10 +9,11 @@ import android.view.Display;
 import android.view.Surface;
 import android.view.WindowManager;
 
-/** Screen-relative parallax. Studio owns the main-thread start/stop pair while resumed. */
+/** One screen-relative sensor, shared during the transition from Home to All Apps. */
 public final class Tilt implements SensorEventListener {
     private static final int PERIOD_US = 40_000;
     private static volatile Tilt active;
+    private static boolean home, drawer;
 
     private final SensorManager sensors;
     private final Display display;
@@ -27,8 +28,19 @@ public final class Tilt implements SensorEventListener {
         this.display = display;
     }
 
-    @SuppressWarnings("deprecation")
     public static void start(Context context) {
+        home = context != null;
+        connect(context);
+    }
+
+    static void drawer(Context context, boolean open) {
+        drawer = open;
+        if (open) connect(context);
+        else if (!home) disconnect();
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void connect(Context context) {
         if (active != null || context == null) return;
         try {
             SensorManager sensors = context.getApplicationContext().getSystemService(SensorManager.class);
@@ -52,6 +64,11 @@ public final class Tilt implements SensorEventListener {
     }
 
     public static void stop() {
+        home = false;
+        if (!drawer) disconnect();
+    }
+
+    private static void disconnect() {
         Tilt listener = active;
         active = null;
         if (listener != null) {

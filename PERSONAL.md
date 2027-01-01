@@ -2,7 +2,7 @@
 
 Esta rama reconstruye el dock sobre el commit `a3b81d8` de Lawnchair 16. El proyecto Gradle incluye el editor del dock, los widgets y la apertura de aplicaciones con Enter desde la búsqueda. La migración de las demás personalizaciones de Personal v6 a Android Studio sigue pendiente.
 
-Para generar la actualización de prueba **6.2** con el Estudio de fondos, Gaussian Splatting 3D y la búsqueda con Enter, sigue [las instrucciones de Personal 6.2](tools/personal-v6/README.md). Esa compilación requiere una copia local de la APK Personal v6 original.
+Para generar la actualización de prueba **6.3** con Gaussian Splatting 3D en el cajón y el Estudio de fondos, además de la búsqueda con Enter, sigue [las instrucciones de Personal 6.3](tools/personal-v6/README.md). Esa compilación requiere una copia local de la APK Personal v6 original.
 
 ## Compilar el proyecto Gradle
 

@@ -45,7 +45,23 @@ public class OrbitalCloudTest {
         assert (atlas[16*OrbitalCloud.SIDE+16]>>>24)>230;
         assert atlas[0]>>>24==0;
         System.out.println("PASS: ordered, bounded, positive Gaussian footprints across 15 profiles; visible="+n);
+        // Reproduce the drawer setting of 40/50 at rest, with no Studio preset.
+        int open=cloud.projectDrawer(0,.8f,1,.5f,0,0);
+        float[] resting=Arrays.copyOf(cloud.xy,open*8);
+        assert open>700;
+        cloud.projectDrawer(0,.8f,.25f,.5f,0,0);
+        assert !Arrays.equals(resting,Arrays.copyOf(cloud.xy,open*8));
+        cloud.projectDrawer(0,.02f,1,.5f,0,0);
+        assert !Arrays.equals(resting,Arrays.copyOf(cloud.xy,open*8));
+        cloud.projectDrawer(0,.8f,1,.5f,-.75f,1);
+        assert !Arrays.equals(resting,Arrays.copyOf(cloud.xy,open*8));
+        assert open==cloud.projectDrawer(0,.8f,1,.5f,0,0);
+        assert Arrays.equals(resting,Arrays.copyOf(cloud.xy,open*8));
+        System.out.println("PASS: opening, depth and tilt change drawer projection independently; visible="+open);
         if (args.length>0) {
+            renderMesh(cloud,open,1f,0x99191821,args[0]+"/drawer.png");
+            OrbitalCloud wide=new OrbitalCloud(960,540,73,55,206);
+            renderMesh(wide,wide.projectDrawer(0,.8f,1,.5f,0,0),1f,0,args[0]+"/drawer-wide.png");
             render(cloud,0,0,args[0]+"/orbit.png");
             render(cloud,2,1,args[0]+"/tilt.png");
             render(new OrbitalCloud(960,540,73,55,206),0,0,args[0]+"/wide.png");
@@ -61,6 +77,10 @@ public class OrbitalCloudTest {
 
     private static void render(OrbitalCloud model, float time, float tilt, String path) throws Exception {
         int n=check(model,time,.5f,tilt);
+        renderMesh(model,n,.85f,0,path);
+    }
+
+    private static void renderMesh(OrbitalCloud model, int n, float alpha, int tint, String path) throws Exception {
         int w=model.width,h=model.height;
         int[] pixels=new int[w*h], atlas=model.atlas();
         float[] v=model.xy;
@@ -82,9 +102,10 @@ public class OrbitalCloudTest {
                     if (u<0 || u>=1 || t<0 || t>=1) continue;
                     int ix=(int)(model.uv[j]+31*u), iy=(int)(model.uv[j+1]+31*t);
                     int c=atlas[iy*OrbitalCloud.SIDE+ix];
-                    pixels[y*w+x]=mix(pixels[y*w+x],c,.85f*(c>>>24)/255f);
+                    pixels[y*w+x]=mix(pixels[y*w+x],c,alpha*(c>>>24)/255f);
                 }
         }
+        if (tint!=0) for (int i=0; i<pixels.length; i++) pixels[i]=mix(pixels[i],tint,(tint>>>24)/255f);
         BufferedImage img=new BufferedImage(w,h, BufferedImage.TYPE_INT_RGB);
         img.setRGB(0,0,w,h,pixels,0,w);
         ImageIO.write(img,"png",new File(path));
