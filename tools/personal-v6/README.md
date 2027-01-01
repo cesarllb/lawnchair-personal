@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.6
+# Actualización de prueba de Personal 6.7
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -16,16 +16,32 @@ bash tests/personalize/check.sh
 out=$(mktemp -d)
 javac -d "$out" folders/java/app/lawnchair/personal/ShelfSize.java tests/folders/ShelfSizeTest.java
 java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
+python3 tests/large/check.py
+javac -d "$out" folders/java/app/lawnchair/personal/OrbitLayout.java tests/folders/OrbitLayoutTest.java
+java -ea -cp "$out" app.lawnchair.personal.OrbitLayoutTest
 python3 tests/appearance/check.py
 python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.6.apk
-python3 tests/redirect/check.py /ruta/Personal-6.6.apk
-python3 tests/dock/check-picker.py /ruta/Personal-6.6.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.7.apk
+python3 tests/folders/check-apk.py /ruta/Personal-6.7.apk
+python3 tests/redirect/check.py /ruta/Personal-6.7.apk
+python3 tests/dock/check-picker.py /ruta/Personal-6.7.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Carpetas del escritorio en 6.7
+
+Mantén pulsada una carpeta con el escritorio desbloqueado y elige **Estilo y apertura**. Los ajustes se guardan en cada carpeta. Las carpetas anteriores mantienen su aspecto al actualizar.
+
+- **2 × 2 · Estilo One UI** ocupa cuatro celdas y distribuye las apps en una cuadrícula de 3 × 3. Toca una app para abrirla. Si hay más de nueve, el último espacio agrupa miniaturas. Desliza para cambiar de página. Toca las miniaturas, un hueco libre o el margen para abrir la carpeta. Los avisos por app siguen los permisos y el estilo de notificaciones de Lawnchair.
+- **Apertura circular** despliega hasta ocho accesos alrededor de un botón central. Toca ese botón para abrir la carpeta completa con los widgets, más apps y los pares de aplicaciones. Toca fuera o pulsa Atrás para cerrar. Puedes combinar esta opción con cualquier tamaño. En una carpeta 1 × 1 con portada, desliza hacia arriba para desplegarla y toca para abrir la app de portada.
+- **1 × 1 · Normal** y **2 × 2 · Clásica** usan el dibujo anterior. El editor de tamaño original sigue disponible para otros formatos. Si el nuevo tamaño no cabe, el diálogo conserva los ajustes y permite volver a elegir.
+
+El estilo grande adapta el fondo y los iconos de la versión instalada. Con el color predeterminado y sin efecto explícito, el fondo opaco recibe un tinte del 45 %. La apertura circular es una interpretación de la referencia visual de Home Up. Con exploración táctil, menos de dos accesos compatibles o espacio insuficiente para botones de 48 dp se abre la carpeta completa.
+
+El kit guarda los indicadores de estilo y apertura en los bits `0x20` y `0x40` de `FolderInfo.options`. Los cambios de tamaño reutilizan las comprobaciones de posición del launcher. El dock y el cajón ignoran ambos indicadores.
 
 ## Píldora de búsqueda en 6.6
 
@@ -104,3 +120,5 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 15. Activa el teclado automático para el cajón, oculta la barra de búsqueda y abre el cajón con y sin pestañas de perfiles. Toca el buscador del dock y comprueba el proveedor. Vuelve a mostrar la barra, abre el cajón, escribe y pulsa Enter. Verifica el enlace desde ajustes experimentales con y sin un efecto de Inicio activo.
 16. Desde la barra grande cambia a la píldora y vuelve al escritorio. Prueba los dos fondos del dock. Comprueba que los toques fuera del botón no abren la búsqueda y que al mantenerlo pulsado se respeta el bloqueo de Inicio. Cambia de proveedor y comprueba su apertura. Con búsqueda de apps, escribe el nombre de una app y pulsa Enter.
 17. Alterna entre píldora, widgets y barra grande. Verifica que se conservan el proveedor, las opciones de la barra, los widgets y el modo al reiniciar. Prueba un teléfono con etiquetas, dos filas, páginas y navegación por gestos o botones. En pantalla grande comprueba la disposición lateral en ambos sentidos de lectura.
+18. Elige el estilo grande para una carpeta con nueve apps. Toca la novena, añade una décima y comprueba las miniaturas, el gesto de página, las notificaciones y la etiqueta. Alterna entre ambos estilos 2 × 2. Intenta ampliar otra carpeta sin espacio y verifica que conserva sus ajustes.
+19. Prueba la apertura circular en el centro y las esquinas del escritorio. Abre una app y después el botón central para acceder a un widget. Prueba Atrás, un toque fuera, el gesto de portada, el modo horizontal y la exploración táctil. Reinicia el launcher y comprueba los ajustes de ambas carpetas.
