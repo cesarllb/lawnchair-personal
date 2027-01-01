@@ -151,6 +151,20 @@ public class ViewTreeObserver {
 }
 JAVA
 
+test_double app.lawnchair.ui.preferences.visual.SurfaceEffects <<'JAVA'
+import android.graphics.Canvas;
+import android.graphics.Path;
+import android.view.View;
+public class SurfaceEffects {
+    public static int draws;
+    public static void backdrop(View host, Canvas canvas, String area, Path path) {
+        assert host != null && "drawer".equals(area) && path == null;
+        assert !app.lawnchair.personal.DrawerScene.enabled(host);
+        draws++;
+    }
+}
+JAVA
+
 test_double app.lawnchair.personal.SplatRenderer <<'JAVA'
 import android.content.Context;
 import android.graphics.Canvas;

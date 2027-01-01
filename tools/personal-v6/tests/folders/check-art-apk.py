@@ -28,7 +28,7 @@ def method(code, name, *steps):
 def public_static(code, name, descriptor):
     start = code.index(name + ':' + descriptor)
     header = code[code.rindex('      access ', 0, start):start]
-    assert '(PUBLIC STATIC)' in header, name
+    assert '(PUBLIC STATIC)' in header or '(PUBLIC STATIC FINAL)' in header, name
 
 
 def check(apk, tmp):

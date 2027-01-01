@@ -37,6 +37,8 @@ public final class LiveBackdrop {
     private static boolean failed;
     private static int pendingTint;
     private static WeakReference<Activity> owner = new WeakReference<>(null);
+    private static final WeakHashMap<View, Boolean> surfaces = new WeakHashMap<>();
+    private static int revision;
 
     public static int sampleEdge(int radius) {
         // Bound the kernel size at high strengths, retain fine detail at low strengths.
@@ -91,11 +93,30 @@ public final class LiveBackdrop {
         if (Build.VERSION.SDK_INT >= 31) Api31.systemBlur(missing, radius);
     }
 
+    // UI thread. A child display list may hold an old Gaussian node, or no
+    // node at all if Studio or blur was off when that child last drew.
+    public static void watch(View view) {
+        if (view != null) surfaces.put(view, Boolean.TRUE);
+    }
+
+    public static void rebind() {
+        for (View view : surfaces.keySet().toArray(new View[0])) {
+            if (view != null) view.invalidate();
+        }
+    }
+
+    public static int revision() {
+        return revision;
+    }
+
     public static void refresh() {
+        ++revision;
         if (Build.VERSION.SDK_INT >= 31) Api31.clear();
+        rebind();
     }
 
     public static void begin(View root, Canvas canvas) {
+        watch(root);
         pendingTint = 0;
         if (Build.VERSION.SDK_INT >= 31) Api31.begin(root, canvas);
     }
@@ -127,9 +148,20 @@ public final class LiveBackdrop {
     }
 
     public static void overlay(View view, Canvas canvas, String area, Path clip) {
+        watch(view);
         if (Build.VERSION.SDK_INT >= 31 && view != null && !"home".equals(area)
                 && canvas.isHardwareAccelerated()) {
-            Api31.overlay(view, canvas, area, clip);
+            Api31.overlay(view.getRootView(), view, canvas, area, clip, false);
+        }
+    }
+
+    // PopupWindow has its own root. Only an explicit source on the launcher
+    // may supply Studio artwork to the popup, after the usual wallpaper pass.
+    public static void popup(View source, View target, Canvas canvas, String area, Path clip) {
+        if (Build.VERSION.SDK_INT >= 31 && source != null && target != null
+                && canvas.isHardwareAccelerated() && source.getRootView() != target.getRootView()) {
+            watch(target);
+            Api31.overlay(source.getRootView(), target, canvas, area, clip, true);
         }
     }
 
@@ -263,12 +295,25 @@ public final class LiveBackdrop {
             canvas.restoreToCount(save);
         }
 
-        static void overlay(View view, Canvas canvas, String area, Path clip) {
-            Api31 state = windows.get(view.getRootView());
+        static void overlay(View window, View view, Canvas canvas, String area, Path clip, boolean popup) {
+            Api31 state = windows.get(window);
             if (state == null || !state.hasArt) return;
             for (int i = 1; i < ZONES.length; ++i) {
                 if (state.radii[i] == 0 || !ZONES[i].equals(area)) continue;
-                view.getLocationInWindow(location);
+                if (popup) {
+                    // Express the popup's position in launcher-window coordinates,
+                    // including any offsets from split screen or system insets.
+                    window.getLocationOnScreen(location);
+                    int x = location[0], y = location[1];
+                    window.getLocationInWindow(location);
+                    x -= location[0];
+                    y -= location[1];
+                    view.getLocationOnScreen(location);
+                    location[0] -= x;
+                    location[1] -= y;
+                } else {
+                    view.getLocationInWindow(location);
+                }
                 int save = canvas.save();
                 if (clip != null) canvas.clipPath(clip);
                 canvas.translate(state.rootX - location[0], state.rootY - location[1]);

@@ -59,8 +59,8 @@ def replace(owner, before, after, method=''):
     files[owner] = text[:first] + text[first:end].replace(before, after) + text[end:]
 
 
-# Keep preference and color lookups outside the drawing path. A refresh of
-# FolderIcon reconstructs this preview before computing the first page.
+# Keep the native color lookup outside the drawing path. A global opacity
+# override can change without recreating the preview or resetting the pager.
 replace(preview, '# instance fields', f'# instance fields\n.field final mLarge:{panel}')
 constructor = f'constructor <init>({icon})V'
 replace(preview, '    .locals 2', '    .locals 4', constructor)
@@ -70,10 +70,6 @@ replace(preview, first_page, f'''    invoke-static {{p1}}, {personal}FolderLook;
     if-eqz v0, :normal_preview
     invoke-virtual {{p1}}, {icon}->getContext(){context}
     move-result-object v0
-    const-string v1, "folders"
-    invoke-static {{v0, v1}}, Lapp/lawnchair/ui/preferences/visual/SurfaceEffects;->custom({context}Ljava/lang/String;)Z
-    move-result v3
-    if-nez v3, :custom_plate
     invoke-static {{v0}}, Lapp/lawnchair/util/LawnchairUtilsKt;->getCustomFolderColor({context})I
     move-result v3
     if-nez v3, :custom_plate
@@ -172,6 +168,13 @@ draw = f'draw({canvas})V'
 luminance = '    invoke-static {v0}, Landroidx/core/graphics/ColorUtils;->calculateLuminance(I)D'
 replace(preview, luminance, f'''    iget-object v6, p0, {preview}->mLarge:{panel}
     if-eqz v6, :native_color
+    iget-object v2, p0, {preview}->mIcon:{icon}
+    invoke-virtual {{v2}}, {icon}->getContext(){context}
+    move-result-object v2
+    const-string v3, "folders"
+    invoke-static {{v2, v3}}, Lapp/lawnchair/ui/preferences/visual/SurfaceEffects;->custom({context}Ljava/lang/String;)Z
+    move-result v2
+    if-nez v2, :native_color
     invoke-virtual {{v6, v0}}, {panel}->color(I)I
     move-result v0
     :native_color

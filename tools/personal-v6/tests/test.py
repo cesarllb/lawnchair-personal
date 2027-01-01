@@ -38,11 +38,14 @@ make('android.view.View','''
  public View root=this;
  public android.content.Context context;
  public int w=1080,h=2400,x=3,y=5;
+ public int windowX,windowY,invalidations;
  public View(android.content.Context c){context=c;}
+ public void invalidate(){invalidations++;}
  public View getRootView(){return root;}
  public int getWidth(){return w;}public int getHeight(){return h;}
  public android.content.Context getContext(){return context;}
  public void getLocationInWindow(int[] loc){loc[0]=x;loc[1]=y;}
+ public void getLocationOnScreen(int[] loc){loc[0]=x+windowX;loc[1]=y+windowY;}
 ''')
 make('android.view.Window','public int radius=-1; public void setBackgroundBlurRadius(int r){radius=r;}')
 make('android.view.WindowManager','public boolean enabled=true; public boolean isCrossWindowBlurEnabled(){return enabled;}')

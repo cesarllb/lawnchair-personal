@@ -2,16 +2,21 @@ package app.lawnchair.personal;
 
 import static app.lawnchair.personal.FolderSession.*;
 
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.text.InputType;
-import android.util.TypedValue;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.text.TextUtils;
+import android.view.Window;
+import android.view.inputmethod.EditorInfo;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,9 +24,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -77,14 +80,15 @@ public final class FolderOptions implements View.OnLongClickListener {
         private final Context c;
         private final boolean es;
         private final int accent;
-        private final AlertDialog dialog;
-        private final Button[] tabs = new Button[5];
-        private final String[] titles;
-        private final HorizontalScrollView rail;
-        private final ScrollView scroll;
-        private final LinearLayout root, panel, page;
-        private final int bodyHeight;
-        private final ColorStateList textColors;
+        private final Dialog dialog;
+        private final FolderTheme theme;
+        private final FolderTabs rail;
+        private final FolderTabs.Pages scroll;
+        private final LinearLayout root, page;
+        private final FrameLayout preview;
+        private final Button save;
+        private final boolean compact;
+        private final int height;
         private final EditText name;
         private final FolderSample sample;
         private final OrnamentSwatch[] swatches = new OrnamentSwatch[TYPES.length];
@@ -94,61 +98,111 @@ public final class FolderOptions implements View.OnLongClickListener {
 
         Editor(FolderSession draft) {
             d = draft;
-            AlertDialog.Builder builder = new AlertDialog.Builder(d.launcher);
-            c = builder.getContext();
+            dialog = new Dialog(d.launcher);
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            c = dialog.getContext();
             es = spanish(c);
-            titles = es ? new String[]{"Tamaño", "Estilo", "Apertura", "Adornos", "Widgets"}
-                    : new String[]{"Size", "Style", "Opening", "Decor", "Widgets"};
-            TypedValue color = new TypedValue();
-            accent = c.getTheme().resolveAttribute(android.R.attr.colorAccent, color, true)
-                    ? color.data : 0xff778cee;
+            theme = new FolderTheme(c);
+            accent = theme.accent;
             Color.colorToHSV(d.color == 0 ? accent : d.color, hsv);
-            textColors = new TextView(c).getTextColors();
+            int available = c.getResources().getConfiguration().screenHeightDp;
+            compact = available < 520 || c.getResources().getConfiguration().fontScale > 1.45f;
+            height = dp(Math.min(636, Math.max(216, available - (compact ? 18 : 60))));
             root = column();
-            root.setPadding(dp(16), dp(12), dp(16), 0);
             root.setFocusableInTouchMode(true);
+            GradientDrawable sheet = theme.box(theme.surface, 0);
+            float radius = dp(30);
+            sheet.setCornerRadii(new float[]{radius,radius,radius,radius,0,0,0,0});
+            root.setBackground(sheet);
+            root.setPadding(0, dp(6), 0, dp(8));
+
+            LinearLayout header = new LinearLayout(c);
+            header.setGravity(Gravity.CENTER_VERTICAL);
+            header.setPadding(dp(12), dp(4), dp(12), dp(8));
+            ImageButton close = new ImageButton(c);
+            close.setBackground(new InsetDrawable(theme.touch(theme.card, 24), dp(5)));
+            close.setImageDrawable(theme.symbol(FolderTheme.CLOSE, theme.ink, 22));
+            close.setContentDescription(c.getString(android.R.string.cancel));
+            close.setOnClickListener(v -> dialog.cancel());
+            save = theme.button(str("Aplicar", "Apply"), this::apply);
+            save.setBackground(new InsetDrawable(theme.touch(accent, 26), 0, dp(4), 0, dp(4)));
+            save.setTextColor(theme.onAccent);
+            save.setPadding(dp(16), dp(8), dp(16), dp(8));
+            save.setSingleLine();
+            TextView heading = theme.text(title(c), 19, theme.ink, true);
+            heading.setGravity(Gravity.CENTER);
+            heading.setMaxLines(2);
+            heading.setEllipsize(TextUtils.TruncateAt.END);
+            int side = Math.max(dp(64), (int)Math.ceil(save.getPaint().measureText(save.getText().toString())) + dp(32));
+            LinearLayout leading = new LinearLayout(c);
+            leading.addView(close, dp(48), dp(48));
+            header.addView(leading, side, WRAP);
+            header.addView(heading, new LinearLayout.LayoutParams(0, WRAP, 1));
+            header.addView(save, side, WRAP);
+            root.addView(header, MATCH, WRAP);
+
+            sample = new FolderSample(c, d);
+            preview = new FrameLayout(c);
+            preview.setBackground(theme.box(0xff39364d, 23));
+            preview.setClipToOutline(true);
+            preview.addView(sample, MATCH, MATCH);
             name = new EditText(c);
             name.setSingleLine(true);
-            name.setTextSize(21);
             name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            name.setImeOptions(EditorInfo.IME_ACTION_DONE);
             name.setHint(str("Nombre de la carpeta", "Folder name"));
             name.setContentDescription(name.getHint());
             name.setText(d.initialName);
+            name.setTextSize(17);
+            name.setTextColor(Color.WHITE);
+            name.setHintTextColor(0xffe5e1f2);
+            name.setTypeface(theme.medium);
+            name.setGravity(Gravity.CENTER);
+            name.setMaxWidth(dp(Math.max(140, c.getResources().getConfiguration().screenWidthDp - 90)));
+            name.setCompoundDrawablesRelative(null, null, theme.symbol(FolderTheme.EDIT, Color.WHITE, 17), null);
+            name.setCompoundDrawablePadding(dp(9));
+            name.setBackground(null);
             name.setMinHeight(dp(48));
-            root.addView(name, MATCH, WRAP);
+            name.setPadding(dp(20), 0, dp(20), dp(6));
+            name.setOnEditorActionListener((field, action, event) -> {
+                if (action != EditorInfo.IME_ACTION_DONE) return false;
+                finishName();
+                return true;
+            });
+            preview.addView(name, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
-            rail = new HorizontalScrollView(c);
-            rail.setHorizontalScrollBarEnabled(false);
-            LinearLayout row = new LinearLayout(c);
-            for (int i = 0; i < tabs.length; i++) {
-                if (!d.available(i)) continue;
-                final int index = i;
-                Button button = choice(titles[i], false, () -> select(index));
-                tabs[i] = button;
-                row.addView(button);
-            }
-            rail.addView(row);
-            root.addView(rail, MATCH, WRAP);
-            scroll = new ScrollView(c);
-            panel = column();
-            sample = new FolderSample(c, d, accent);
-            panel.addView(sample, MATCH, dp(150));
+            String[] titles = es ? new String[]{"Tamaño", "Estilo", "Apertura", "Adornos", "Widgets"}
+                    : new String[]{"Size", "Style", "Opening", "Decor", "Widgets"};
+            rail = new FolderTabs(theme, d, titles, this::select);
+            scroll = new FolderTabs.Pages(rail);
+            if (!compact) sample.setOnTouchListener((view, event) -> scroll.preview(event));
             page = column();
+            page.setPadding(dp(16), dp(6), dp(16), dp(16));
+            LinearLayout panel = column();
+            int hero = dp(compact ? 150 : Math.min(198, Math.max(145, available / 4)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, hero);
+            lp.setMargins(dp(16), 0, dp(16), dp(6));
+            // On wide or short screens scroll the preview with the content.
+            (compact ? panel : root).addView(preview, lp);
             panel.addView(page, MATCH, WRAP);
             scroll.addView(panel);
-            int height = c.getResources().getConfiguration().screenHeightDp;
-            bodyHeight = dp(Math.min(452, Math.max(110, height - 282)));
-            root.addView(scroll, new LinearLayout.LayoutParams(MATCH, bodyHeight, 1));
-            dialog = builder.setView(root).setPositiveButton(str("Aplicar", "Apply"), null)
-                    .setNegativeButton(android.R.string.cancel, null).create();
-            dialog.setTitle(title(c));
+            root.addView(rail, MATCH, WRAP);
+            root.addView(scroll, new LinearLayout.LayoutParams(MATCH, 0, 1));
+            dialog.setContentView(root);
+            dialog.setCanceledOnTouchOutside(true);
+            Window window = dialog.getWindow();
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            window.setDimAmount(.42f);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
 
         void show(int first) {
+            root.requestFocus();
             dialog.show();
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> apply());
+            int screenWidth = c.getResources().getConfiguration().screenWidthDp;
+            dialog.getWindow().setLayout(screenWidth > 560 ? dp(560) : MATCH, height);
             dialog.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(focus -> {
                 if (focus && picking && dialog.isShowing()) {
                     picking = false;
@@ -186,36 +240,35 @@ public final class FolderOptions implements View.OnLongClickListener {
             app.lawnchair.gestures.folder.FolderResize.INSTANCE.noSpace(d.launcher);
         }
 
+        private void finishName() {
+            if (!name.hasFocus()) return;
+            root.requestFocus();
+            InputMethodManager keyboard = c.getSystemService(InputMethodManager.class);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(name.getWindowToken(), 0);
+        }
+
         private void select(int selected) {
+            int from = tab;
             tab = selected;
-            // Keep the sample on screen while tuning sliders. In landscape
-            // all content shares one scroll area to leave room for controls.
-            boolean pin = (tab == DECOR || tab == STYLE && d.desktop) && bodyHeight >= dp(318);
-            LinearLayout owner = pin ? root : panel;
-            if (sample.getParent() != owner) {
-                ((ViewGroup) sample.getParent()).removeView(sample);
-                int sampleHeight = pin ? dp(122) : dp(150);
-                owner.addView(sample, pin ? 2 : 0, new LinearLayout.LayoutParams(MATCH, sampleHeight));
-                scroll.setLayoutParams(new LinearLayout.LayoutParams(MATCH,
-                        bodyHeight - (pin ? sampleHeight : 0), 1));
-            }
-            if (name.hasFocus()) {
-                name.clearFocus();
-                InputMethodManager keyboard = c.getSystemService(InputMethodManager.class);
-                if (keyboard != null) keyboard.hideSoftInputFromWindow(name.getWindowToken(), 0);
-            }
-            for (int i = 0; i < tabs.length; i++) if (tabs[i] != null) mark(tabs[i], i == tab);
-            rail.post(() -> {
-                Button button = tabs[tab];
-                rail.smoothScrollTo(button.getLeft() - (rail.getWidth() - button.getWidth()) / 2, 0);
-            });
+            finishName();
+            rail.select(tab);
+            page.animate().cancel();
+            page.setTranslationX(0);
+            page.setAlpha(1);
             render();
             scroll.scrollTo(0, 0);
+            if (page.isLaidOut() && from != tab && ValueAnimator.areAnimatorsEnabled()) {
+                boolean forward = (tab > from) != (page.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL);
+                page.setTranslationX(dp(forward ? 15 : -15));
+                page.setAlpha(.55f);
+                page.animate().translationX(0).alpha(1).setDuration(160).start();
+            }
         }
 
         private void render() {
             page.removeAllViews();
-            sample.setVisibility(tab == WIDGETS ? View.GONE : View.VISIBLE);
+            // Keep the name field and tabs in one stable position on every page.
+            save.setContentDescription(save.getText() + (d.desktop ? " · " + d.width + " × " + d.height : ""));
             sample.showTab(tab);
             switch (tab) {
                 case SIZE: size(); break;
@@ -224,32 +277,79 @@ public final class FolderOptions implements View.OnLongClickListener {
                 case DECOR: decorations(); break;
                 case WIDGETS: widgets(); break;
             }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(d.desktop
-                    ? str("Aplicar", "Apply") + " · " + d.width + " × " + d.height : str("Aplicar", "Apply"));
         }
 
         private void size() {
-            label(str("Ancho × alto", "Width × height"), true);
-            for (int h = 1; h <= 3; h++) {
-                LinearLayout row = row();
-                for (int w = 1; w <= 3; w++) {
-                    final int x = w, y = h;
-                    Button size = choice(w + " × " + h, d.width == w && d.height == h, () -> {
-                        d.width = x;
-                        d.height = y;
-                        render();
-                    });
-                    if (!d.fits(w, h)) {
-                        size.setEnabled(false);
-                        size.setAlpha(.38f);
-                    }
-                    cell(row, size);
-                }
+            int mask = 0;
+            for (int h = 1; h <= 3; ++h) for (int w = 1; w <= 3; ++w)
+                if (d.fits(w, h)) mask |= FolderSizes.bit(w, h);
+            FolderSizes sizes = new FolderSizes(mask);
+            caption(str("Cuadrícula", "Grid size"), d.width + " × " + d.height);
+            LinearLayout axes = column();
+            axes.setBackground(theme.box(theme.card, 21));
+            axes.setPadding(dp(12), dp(6), dp(10), dp(6));
+            page.addView(axes, MATCH, WRAP);
+            axis(axes, sizes, true);
+            axis(axes, sizes, false);
+            if (mask != 511) label(str("Las medidas atenuadas no caben aquí.",
+                    "Dimmed sizes won’t fit here."), false);
+            link(str("Forma", "Layout"), formatName(d.format()), () -> select(STYLE));
+        }
+
+        private void axis(LinearLayout axes, FolderSizes sizes, boolean width) {
+            LinearLayout group = new LinearLayout(c);
+            boolean narrow = c.getResources().getConfiguration().fontScale > 1.3f;
+            group.setOrientation(narrow ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            group.setGravity(Gravity.CENTER_VERTICAL);
+            group.setPadding(0, dp(5), 0, dp(5));
+            String title = width ? str("Ancho", "Width") : str("Alto", "Height");
+            TextView label = theme.text(title, 15, theme.ink, true);
+            label.setGravity(Gravity.CENTER_VERTICAL);
+            label.setCompoundDrawablesRelative(theme.symbol(width ? FolderTheme.WIDE : FolderTheme.TALL,
+                    accent, 21), null, null, null);
+            label.setCompoundDrawablePadding(dp(8));
+            if (narrow) label.setPadding(0, 0, 0, dp(7));
+            group.addView(label, narrow ? new LinearLayout.LayoutParams(MATCH, WRAP)
+                    : new LinearLayout.LayoutParams(0, WRAP, 1));
+            LinearLayout track = new LinearLayout(c);
+            track.setBackground(theme.box(theme.segment, 16));
+            track.setPadding(dp(3), dp(3), dp(3), dp(3));
+            for (int i = 1; i <= 3; ++i) {
+                final int n = i;
+                int other = sizes.companion(width, n, width ? d.height : d.width);
+                boolean active = (width ? d.width : d.height) == n;
+                Button value = theme.button(Integer.toString(n), () -> {
+                    if (other == 0 || active) return;
+                    d.width = width ? n : other;
+                    d.height = width ? other : n;
+                    render();
+                });
+                value.setContentDescription(title + " " + n + (other != 0 ? ", "
+                        + (width ? n : other) + " × " + (width ? other : n) : ""));
+                value.setTextSize(16);
+                value.setBackground(theme.touch(active ? accent : Color.TRANSPARENT, 13));
+                value.setTextColor(active ? theme.onAccent : other == 0 ? theme.muted : theme.ink);
+                value.setEnabled(other != 0);
+                value.setSelected(active);
+                value.setPadding(0, 0, 0, 0);
+                track.addView(value, new LinearLayout.LayoutParams(0, WRAP, 1));
             }
-            page.addView(choice(str("Elegir forma · ", "Choose layout · ") + formatName(d.format()),
-                    false, () -> select(STYLE)), MATCH, WRAP);
-            label(str("Los tamaños atenuados no caben. Para arrastrar los bordes, mantén pulsada la carpeta y elige Cambiar tamaño.",
-                    "Dimmed sizes won't fit. To drag the edges, hold the folder and choose Resize."), false);
+            group.addView(track, narrow ? new LinearLayout.LayoutParams(MATCH, WRAP)
+                    : new LinearLayout.LayoutParams(0, WRAP, 1.68f));
+            axes.addView(group, MATCH, WRAP);
+        }
+
+        private void link(String title, String detail, Runnable action) {
+            Button button = theme.button(title + (detail.isEmpty() ? "" : "   ·   " + detail), action);
+            button.setTextSize(15);
+            button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            button.setCompoundDrawablesRelative(null, null, theme.symbol(FolderTheme.NEXT, accent, 20), null);
+            button.setBackground(theme.touch(theme.card, 18));
+            button.setTextColor(theme.ink);
+            button.setPadding(dp(16), dp(15), dp(12), dp(15));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+            lp.topMargin = dp(10);
+            page.addView(button, lp);
         }
 
         private String formatName(int kind) {
@@ -267,18 +367,20 @@ public final class FolderOptions implements View.OnLongClickListener {
             int active = d.format();
             int count = FolderLook.apps(d.info);
             String size = d.width + " × " + d.height;
-            label(str("Forma de esta carpeta · ", "Folder layout · ") + size, true);
+            caption(str("Forma de esta carpeta", "Folder layout"), size);
             LinearLayout row = null;
             int options = 0;
             for (int kind : FolderPattern.CHOICES) {
                 if (!d.supports(kind)) continue;
-                if (options++ % 2 == 0) row = row();
+                if (options++ % (c.getResources().getConfiguration().fontScale > 1.2f ? 2 : 3) == 0) row = row();
                 Button card = choice(formatName(kind), active == kind, () -> {
                     d.pattern = kind;
                     render();
                 });
                 int shape = kind == FolderPattern.CLASSIC && d.width == 1 && d.height == 1
                         ? sample.shape() : FolderArt.expandedShape(kind);
+                card.setTextSize(13);
+                card.setPadding(dp(2), dp(7), dp(2), dp(7));
                 card.setCompoundDrawables(null, new OrnamentSwatch(shape, accent, Ornament.NONE,
                         d.width, d.height, dp(54)), null, null);
                 cell(row, card);
@@ -313,7 +415,7 @@ public final class FolderOptions implements View.OnLongClickListener {
                 if (grid.pageCount() > 1) label(str("Desliza sobre la carpeta para cambiar de página.",
                         "Swipe on the folder to turn the page.") + "  ·  " + grid.pageCount(), false);
             }
-            page.addView(choice(str("Cambiar tamaño", "Resize"), false, () -> select(SIZE)), MATCH, WRAP);
+            link(str("Cambiar tamaño", "Resize"), size, () -> select(SIZE));
         }
 
         private void style() {
@@ -325,8 +427,8 @@ public final class FolderOptions implements View.OnLongClickListener {
             if (d.mode != 0) slider(str("Opacidad", "Opacity"), d.opacity, 0, 100, v -> d.opacity = v);
             if (d.mode == 2) {
                 slider(str("Desenfoque", "Blur strength"), d.blur, 1, 50, v -> d.blur = v);
-                label(str("Si Android no permite leer el fondo, se usa el tinte. La muestra solo representa el color.",
-                        "If Android blocks wallpaper access, the tint is used. The preview shows the tint only."), false);
+                label(str("La muestra usa una imagen fija. Si Android no comparte el fondo, se conserva el tinte.",
+                        "The preview uses a still image. If Android hides your wallpaper, the tint remains."), false);
             }
         }
 
@@ -344,6 +446,7 @@ public final class FolderOptions implements View.OnLongClickListener {
                 sample.showTab(tab);
             });
             cover.setEnabled(d.canCover());
+            cover.setAlpha(d.canCover() ? 1 : .65f);
             label(d.canCover() ? str("Toca para abrir la primera app. Desliza hacia arriba para abrir la carpeta.",
                     "Tap to launch the first app. Swipe up to open the folder.")
                     : str("La portada necesita una carpeta 1 × 1 con una app en primer lugar.",
@@ -472,19 +575,32 @@ public final class FolderOptions implements View.OnLongClickListener {
             }
         }
 
+        private TextView caption(String title, String value) {
+            LinearLayout line = row();
+            line.setPadding(dp(3), dp(10), dp(3), dp(9));
+            line.addView(theme.text(title, 16, theme.ink, true), new LinearLayout.LayoutParams(0, WRAP, 1));
+            TextView current = theme.text(value, 15, accent, true);
+            line.addView(current);
+            return current;
+        }
+
         private void slider(String text, int value, int min, int max, IntConsumer changed) {
-            TextView caption = label(text + "   " + value, true);
+            String suffix = max == 100 ? "%" : max == 359 ? "°" : "";
+            TextView caption = caption(text, value + suffix);
             SeekBar bar = new SeekBar(c);
             bar.setContentDescription(text);
             bar.setMin(min);
             bar.setMax(max);
             bar.setProgress(value);
+            bar.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+            bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(theme.line));
             bar.setMinimumHeight(dp(48));
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override public void onProgressChanged(SeekBar bar, int v, boolean user) {
                     if (!user) return;
                     changed.accept(v);
-                    caption.setText(text + "   " + v);
+                    caption.setText(v + suffix);
                     sample.showTab(tab);
                 }
                 @Override public void onStartTrackingTouch(SeekBar bar) {}
@@ -496,55 +612,46 @@ public final class FolderOptions implements View.OnLongClickListener {
         private Switch toggle(String text, boolean state, java.util.function.Consumer<Boolean> listener) {
             Switch toggle = new Switch(c);
             toggle.setText(text);
-            toggle.setTextSize(16);
-            toggle.setMinHeight(dp(56));
-            toggle.setSwitchPadding(dp(14));
+            toggle.setTextSize(15);
+            toggle.setTypeface(theme.medium);
+            toggle.setTextColor(theme.ink);
+            toggle.setMinHeight(dp(58));
+            toggle.setBackground(theme.touch(theme.card, 18));
+            toggle.setPadding(dp(16), dp(10), dp(14), dp(10));
+            toggle.setSwitchPadding(dp(12));
+            toggle.setThumbTintList(theme.state(accent, theme.muted));
+            toggle.setTrackTintList(theme.state(theme.selected, theme.line));
             toggle.setChecked(state);
             toggle.setOnCheckedChangeListener((v, checked) -> listener.accept(checked));
-            page.addView(toggle, MATCH, WRAP);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
+            lp.topMargin = dp(8);
+            page.addView(toggle, lp);
             return toggle;
         }
 
         private TextView label(String title, boolean heading) {
-            TextView v = new TextView(c);
-            v.setText(title);
-            v.setTextSize(heading ? 16 : 14);
-            v.setTypeface(Typeface.DEFAULT, heading ? Typeface.BOLD : Typeface.NORMAL);
-            v.setPadding(dp(5), dp(heading ? 12 : 5), dp(5), dp(8));
-            if (!heading) v.setAlpha(.82f);
+            TextView v = theme.text(title, heading ? 16 : 14, heading ? theme.ink : theme.quiet, heading);
+            v.setPadding(dp(4), dp(heading ? 13 : 8), dp(4), dp(8));
+            v.setLineSpacing(dp(2), 1);
             page.addView(v, MATCH, WRAP);
             return v;
         }
 
         private Button choice(String text, boolean selected, Runnable listener) {
-            Button b = new Button(c, null, android.R.attr.borderlessButtonStyle);
-            b.setText(text);
-            b.setTextSize(14);
-            b.setAllCaps(false);
-            b.setGravity(Gravity.CENTER);
-            b.setMinWidth(0);
-            b.setMinimumWidth(0);
-            b.setMinHeight(dp(48));
-            b.setPadding(dp(9), dp(6), dp(9), dp(6));
-            b.setOnClickListener(v -> listener.run());
-            mark(b, selected);
-            return b;
-        }
-
-        private void mark(Button b, boolean selected) {
-            GradientDrawable pill = new GradientDrawable();
-            pill.setCornerRadius(dp(15));
-            pill.setColor((selected ? 0x37000000 : 0x0c000000) | (accent & 0xffffff));
-            if (selected) pill.setStroke(Math.max(1, dp(1)), accent);
+            Button b = theme.button(text, listener);
+            GradientDrawable pill = theme.box(selected ? theme.selected : theme.card, 16);
+            if (selected) pill.setStroke(Math.max(1, dp(1.5f)), accent);
             b.setSelected(selected);
-            b.setTypeface(Typeface.DEFAULT, selected ? Typeface.BOLD : Typeface.NORMAL);
-            b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000 | (accent & 0xffffff)), pill, null));
-            b.setTextColor(textColors);
+            b.setBackground(new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(theme.ripple), pill, null));
+            b.setTextColor(selected ? accent : theme.ink);
+            b.setPadding(dp(7), dp(9), dp(7), dp(9));
+            return b;
         }
 
         private void cell(LinearLayout parent, Button button) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, WRAP, 1f);
-            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+            lp.setMargins(dp(3), dp(4), dp(3), dp(4));
             parent.addView(button, lp);
         }
 
@@ -562,6 +669,6 @@ public final class FolderOptions implements View.OnLongClickListener {
         }
 
         private String str(String spanish, String english) { return es ? spanish : english; }
-        private int dp(int value) { return Math.round(c.getResources().getDisplayMetrics().density * value); }
+        private int dp(float value) { return theme.dp(value); }
     }
 }

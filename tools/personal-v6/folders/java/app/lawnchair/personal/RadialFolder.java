@@ -8,7 +8,6 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -122,11 +121,6 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setClipChildren(false);
 
-        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xa34a3d59, 0xc5201c33});
-        glass.setShape(GradientDrawable.OVAL);
-        glass.setStroke(Math.max(1, Math.round(density * .6f)), 0x36ffffff);
-        artwork.setBackground(glass);
         addView(artwork);
         for (int i = 0; i < wheel.slots; i++) {
             final int view = i;
@@ -369,6 +363,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
      * already shares the wheel's entry transform, clipping and size changes. */
     private final class WheelPlate extends View implements Runnable {
         private final RectF bounds = new RectF();
+        private final FolderGlass glass;
         private final WheelBand band = new WheelBand();
         private final Decor decor;
         private final int baseColor;
@@ -380,6 +375,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
 
         WheelPlate(Launcher context, Decor decor) {
             super(context);
+            glass = new FolderGlass(context);
             this.decor = decor;
             int color = decor == null ? 0 : decor.getColor();
             Target target = decor != null && color == 0 ? StudioRuntime.INSTANCE.target(icon) : null;
@@ -406,6 +402,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
 
         @Override protected void onDraw(Canvas canvas) {
             if (!window.isShowing() || ring == null || getWidth() <= 0 || getHeight() <= 0) return;
+            glass.draw(icon, this, canvas);
             // Allow even square icons to pass diagonally on compact screens.
             float iconHalf = ring.size * .5f - Math.round(density * 4);
             band.draw(canvas, getWidth() * .5f, getHeight() * .5f,

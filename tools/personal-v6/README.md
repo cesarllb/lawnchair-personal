@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.1
+# Actualización de prueba de Personal 7.2
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -20,6 +20,9 @@ python3 tests/large/check.py
 python3 tests/folders/check-session.py
 python3 tests/folders/check-art.py
 python3 tests/folders/check-icons.py
+python3 tests/folders/check-tabs.py
+javac -d "$out" folders/java/app/lawnchair/personal/FolderSizes.java tests/folders/FolderSizesTest.java
+java -ea -cp "$out" app.lawnchair.personal.FolderSizesTest
 javac -d "$out" folders/java/app/lawnchair/personal/Orbit{Layout,Wheel}.java tests/folders/Orbit{Layout,Wheel}Test.java
 java -ea -cp "$out" app.lawnchair.personal.OrbitWheelTest
 java -ea -cp "$out" app.lawnchair.personal.OrbitLayoutTest
@@ -27,16 +30,27 @@ python3 tests/appearance/check.py
 python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.1.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.1.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.1.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.1.apk
-python3 tests/redirect/check.py /ruta/Personal-7.1.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.1.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.1.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.2.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.2.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.2.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.2.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.2.apk
+python3 tests/redirect/check.py /ruta/Personal-7.2.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.2.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.2.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Editor de carpetas y fondos dinámicos en 7.2
+
+**Editar carpeta** abre un panel inferior. La X descarta el borrador y **Aplicar** guarda los cambios de la carpeta. Los widgets conservan el guardado independiente del selector. Toca el nombre para editarlo. Para cambiar de pestaña, toca su título o desliza en horizontal sobre la vista previa o el contenido. Los interruptores y deslizadores conservan sus gestos. Con poca altura o letra grande la vista previa se desplaza con los controles.
+
+**Tamaño** muestra ancho y alto por separado. Una medida queda desactivada si no cabe en ninguna combinación. Si la otra dimensión también tiene que cambiar, se elige la más cercana que quepa. La vista previa y la cabecera de Cuadrícula muestran la selección antes de guardar. Al aplicar, el launcher comprueba de nuevo el espacio disponible.
+
+**Estilo** distingue la forma de cada carpeta del fondo compartido. El editor toma una muestra fija del fondo y del arte de Estudio. Si Android no permite leer el fondo base, usa una ilustración de ejemplo en la vista previa. El desenfoque se calcula en segundo plano y los cambios rápidos del control se agrupan. La edición no captura el contenido del escritorio.
+
+Al guardar, las carpetas abiertas y cerradas vuelven a leer la opacidad y el tinte. La rueda comparte el ajuste de fondo y puede reutilizar la capa de Estudio desenfocada en Android 12 o posterior con aceleración gráfica. En el cajón a pantalla completa el desenfoque 2D se mantiene al bajar el tinte a 0 %. El fondo 3D del cajón sigue siendo independiente. Android puede limitar el acceso a fondos animados externos. En ese caso se conserva el tinte cuando no hay una imagen que desenfocar.
 
 ## Formas y rueda en 7.1
 
@@ -195,3 +209,5 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 27. Abre una rueda de siete apps después de reiniciar el launcher. Gira, invierte el sentido y ciérrala antes de que terminen las cargas. Comprueba que cada icono actualizado abre la app correcta, incluidos los de perfil de trabajo. Prueba el anillo con y sin adornos.
 28. En Estilo, comprueba las opciones de los nueve tamaños con dos, tres y más de nueve apps. Prueba Destacada en vertical y horizontal, la última página de Cápsula y el punto central de Círculo y Triángulo. Verifica los gestos y los avisos en ambas direcciones de escritura.
 29. Elige Triángulo, vuelve a 1 × 1 con los tiradores y después recupera el tamaño anterior. Quita la tercera app y vuelve a añadirla. Comprueba la restauración del formato, los adornos y la apertura circular tras reiniciar el launcher.
+30. Con Estudio activo, cambia el tinte de 0 % a 100 % desde Estilo y comprueba otras carpetas, el dock y la rueda sin reiniciar. Repite con desenfoque y vuelve al modo Original. Comprueba el cajón 2D con el tinte al 0 %.
+31. En el editor, desliza sobre la vista previa y el contenido, ajusta un deslizador y alterna pestañas. Prueba ancho y alto frente a celdas ocupadas. Renombra, cancela con la X, repite y guarda. Revisa texto grande, escritura de derecha a izquierda, tema claro y oscuro, apertura del teclado y modo horizontal.

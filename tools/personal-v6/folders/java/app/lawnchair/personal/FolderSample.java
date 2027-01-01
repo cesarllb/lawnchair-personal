@@ -15,6 +15,7 @@ import app.lawnchair.studio.Motion;
 import app.lawnchair.studio.StudioRuntime;
 import app.lawnchair.studio.StudioStore;
 import app.lawnchair.studio.Target;
+import app.lawnchair.util.LawnchairUtilsKt;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import java.util.ArrayList;
@@ -32,7 +33,9 @@ final class FolderSample extends View {
     private int pattern;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bounds = new RectF();
-    private final int accent;
+    private final FolderScene scene = new FolderScene(this);
+    private final int tint, defaultTint, labelHeight;
+    private final boolean custom;
     private final int autoColor;
     private final boolean roundFolder, roundCover, motion;
     private Decor decor;
@@ -40,10 +43,13 @@ final class FolderSample extends View {
     private boolean animate, opening;
     boolean showWheel;
 
-    FolderSample(Context context, FolderSession session, int accent) {
+    FolderSample(Context context, FolderSession session) {
         super(context);
         this.session = session;
-        this.accent = accent;
+        tint = LawnchairUtilsKt.resolveFolderPreviewColor(session.launcher);
+        defaultTint = (tint & 0xffffff) | (LawnchairUtilsKt.originalFolderAlpha(session.launcher) << 24);
+        custom = LawnchairUtilsKt.getCustomFolderColor(session.launcher) != 0;
+        labelHeight = Math.round(46 * getResources().getDisplayMetrics().density);
         Target target = StudioRuntime.INSTANCE.target(session.icon);
         autoColor = target == null ? 0 : target.getColor();
         roundFolder = Target.round(context, false);
@@ -56,6 +62,7 @@ final class FolderSample extends View {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        scene.attach();
         for (ItemInfo item : session.info.getContents()) {
             if (!(item instanceof WorkspaceItemInfo)) continue;
             int index = icons.size();
@@ -71,6 +78,7 @@ final class FolderSample extends View {
     }
 
     @Override protected void onDetachedFromWindow() {
+        scene.detach();
         for (FolderIcons loader : loaders) loader.clear();
         loaders.clear();
         icons.clear();
@@ -85,6 +93,7 @@ final class FolderSample extends View {
         int count = session.info.getContents().size();
         grid = pattern == FolderPattern.CLASSIC ? null
                 : new LargeFolderGrid(pattern, session.width, session.height, count, 0);
+        scene.request(session.mode == 2 ? session.blur : 0);
         decor = session.decoration();
         animate = decor != null && motion && decor.getAnimate() && decor.getIntensity() > 0;
         started = SystemClock.uptimeMillis();
@@ -102,11 +111,14 @@ final class FolderSample extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        int cx = getWidth() / 2, cy = getHeight() / 2;
+        int usable = Math.max(1, getHeight() - labelHeight);
+        int cx = getWidth() / 2, cy = usable / 2;
+        scene.background(canvas, getWidth(), getHeight());
+        scene.scrim(canvas);
         int shape = shape();
         boolean circle = shape == FolderArt.WHEEL;
         boolean cover = !circle && session.canCover() && session.cover;
-        float side = Math.min(getHeight(), getWidth() * .68f);
+        float side = Math.min(usable, getWidth() * .68f);
         float scale = side * .78f / Math.max(session.width, session.height);
         float w = circle ? side * .91f : scale * session.width;
         float h = circle ? w : scale * session.height;
@@ -114,12 +126,16 @@ final class FolderSample extends View {
         bounds.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
         float radius = Math.min(w, h) * FolderArt.rounding(shape);
         if (!cover) {
-            paint.setColor(circle ? 0xb52b233d : accent);
-            if (!circle) paint.setAlpha(session.mode == 0 ? (grid != null ? 114 : 120) : session.opacity * 255 / 100);
-            if (shape == FolderArt.TRIANGLE) {
-                triangle.path(path, cx, cy, w);
-                canvas.drawPath(path, paint);
-            } else canvas.drawRoundRect(bounds, radius, radius, paint);
+            int base = circle ? 0xb52b233d : defaultTint;
+            if (!circle && grid != null && (base >>> 24) == 255
+                    && !custom)
+                base = (base & 0xffffff) | 0x72000000;
+            paint.setColor(session.mode == 0 ? base : FolderGlass.tint(tint, session.opacity));
+            path.rewind();
+            if (shape == FolderArt.TRIANGLE) triangle.path(path, cx, cy, w);
+            else path.addRoundRect(bounds, radius, radius, Path.Direction.CW);
+            if (session.mode == 2) scene.inside(canvas, path);
+            canvas.drawPath(path, paint);
         }
         long elapsed = animate ? Math.min(2800, SystemClock.uptimeMillis() - started) : 0;
         if (decor != null) {

@@ -94,5 +94,52 @@ public class Test {
    expect(frame(true,true),"Studio artwork","tint66334455");
    assert allocated<RenderNode.created;
    log("3D drawer skips desktop recordings and the 2D opt-out restores them");
+
+   p.clear();
+   View icon=new View(ctx), popup=new View(ctx);
+   icon.root=root;
+   LiveBackdrop.watch(icon);
+   LiveBackdrop.watch(icon);
+   int prior=LiveBackdrop.revision();
+   LiveBackdrop.rebind();
+   assert icon.invalidations==1 && prior==LiveBackdrop.revision();
+   p.put("folders",2);
+   LiveBackdrop.refresh();
+   assert icon.invalidations==2 && prior!=LiveBackdrop.revision();
+   Canvas live=frame(true,true);
+   LiveBackdrop.overlay(icon,live,"folders",new Path());
+   expect(live,"Studio artwork","tint66334455","clip","move0,6","Studio Gaussian");
+   assert icon.invalidations==2;
+   log("Studio rebind and cached folder colors update only on changes");
+
+   root.windowX=30; root.windowY=20;
+   popup.x=11; popup.y=33; popup.windowX=100; popup.windowY=50;
+   Canvas wheel=new Canvas();
+   LiveBackdrop.overlay(popup,wheel,"folders",new Path());
+   LiveBackdrop.popup(icon,dock,wheel,"folders",new Path());
+   LiveBackdrop.popup(icon,popup,wheel,"menus",new Path());
+   expect(wheel);
+   LiveBackdrop.popup(icon,popup,wheel,"folders",new Path());
+   expect(wheel,"clip","move-78,-52","Studio Gaussian");
+   assert wheel.nodes.get(0)==live.nodes.get(1);
+   p.put("folders_radius",43);
+   LiveBackdrop.refresh();
+   assert popup.invalidations==1 && !live.nodes.get(0).hasDisplayList();
+   frame(true,true);
+   Canvas changed=new Canvas();
+   LiveBackdrop.popup(icon,popup,changed,"folders",new Path());
+   assert changed.nodes.get(0).effect.radius!=wheel.nodes.get(0).effect.radius;
+   frame(true,false);
+   Canvas empty=new Canvas();
+   LiveBackdrop.popup(icon,popup,empty,"folders",new Path());
+   expect(empty);
+   log("popup shares the explicit launcher source, aligns across windows and drops stale nodes");
+
+   android.os.Build.VERSION.SDK_INT=30;
+   LiveBackdrop.refresh();
+   Canvas legacy=frame(true,true);
+   LiveBackdrop.popup(icon,popup,legacy,"folders",new Path());
+   expect(legacy,"art","tint66334455");
+   log("pre-31 retains native wallpaper and tint without RenderEffect");
  }
 }

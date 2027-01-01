@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Path;
 import android.view.View;
+import app.lawnchair.ui.preferences.visual.SurfaceEffects;
 
 /** Drive the production drawer through its public API with no wallpaper service. */
 public final class CheckDrawer {
@@ -25,10 +26,50 @@ public final class CheckDrawer {
     }
 
     private Canvas draw(Path path) {
+        return draw(path, TINT);
+    }
+
+    private Canvas draw(Path path, int color) {
         Canvas canvas = new Canvas();
-        DrawerScene.draw(scrim, canvas, path, TINT);
+        DrawerScene.draw(scrim, canvas, path, color);
         if (!canvas.restored()) throw new AssertionError("Drawer leaked a canvas layer or clip");
         return canvas;
+    }
+
+    private void transparentDrawer() {
+        int before = SurfaceEffects.draws;
+        int splats = SplatRenderer.draws;
+        context.prefs.values.put("drawer_3d", false);
+        context.prefs.values.put("drawer_tint", 0);
+        DrawerScene.transition(context, 1f);
+        setMode(0);
+        draw(null, 0);
+        setMode(1);
+        draw(null, 0);
+        setMode(2);
+        draw(new Path(), 0);
+        draw(null, TINT);
+        DrawerScene.transition(context, 0f);
+        draw(null, 0);
+        check(SurfaceEffects.draws == before, "No extra blur for default, solid, sheet, tinted scrim or closed drawer");
+        DrawerScene.transition(context, .5f);
+        Canvas half = draw(null, 0x00334455);
+        DrawerScene.transition(context, 1f);
+        Canvas full = draw(null, 0);
+        check(SurfaceEffects.draws == before + 2 && half.layerAlpha == 128 && full.layerAlpha == 255
+                && full.tintCount == 0 && SplatRenderer.draws == splats && !Tilt.open && scrim.pending() == 0,
+                "Zero-tint Gaussian blur follows the swipe without starting 3D animation");
+        context.prefs.values.put("drawer_tint", 40);
+        DrawerScene.refresh();
+        draw(null, 0);
+        check(SurfaceEffects.draws == before + 2, "No fallback during the first transparent frame of a tinted drawer");
+        context.prefs.values.put("drawer_tint", 0);
+        context.prefs.values.put("drawer_3d", true);
+        DrawerScene.refresh();
+        Canvas scene = draw(null, 0);
+        check(SurfaceEffects.draws == before + 2 && SplatRenderer.output == scene && scene.tintCount == 0,
+                "Zero-tint 3D still paints only its own scene");
+        DrawerScene.transition(context, 0f);
     }
 
     private void inactive(String description) {
@@ -60,6 +101,7 @@ public final class CheckDrawer {
     private void rendering() {
         context.prefs.values.put("drawer_tint", 100);
         DrawerScene.refresh();
+        DrawerScene.transition(context, 1f);
         draw(null);
         check(scrim.pending() == 0 && !Tilt.open, "No hidden animation behind a fully opaque tint");
         context.prefs.values.put("drawer_tint", 40);
@@ -150,6 +192,7 @@ public final class CheckDrawer {
     public static void main(String[] args) {
         CheckDrawer test = new CheckDrawer();
         test.settings();
+        test.transparentDrawer();
         test.rendering();
         test.power();
         test.preview();

@@ -10,14 +10,15 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import app.lawnchair.ui.preferences.visual.SurfaceEffects;
 import java.lang.ref.WeakReference;
 
-/** All Apps paints one independent 3D backdrop, after the panel and before its contents. */
+/** All Apps draws its backdrop after the panel and before the grid and header. */
 public final class DrawerScene implements Runnable, View.OnAttachStateChangeListener,
         ViewTreeObserver.OnWindowFocusChangeListener {
     private static final DrawerScene loop = new DrawerScene();
     private static WeakReference<View> target = new WeakReference<>(null);
-    private static boolean loaded, enabled, running, pending;
+    private static boolean loaded, enabled, zeroTintBlur, running, pending;
     private static PowerManager power;
     private static int tint;
     private static float depth, elapsed;
@@ -35,7 +36,9 @@ public final class DrawerScene implements Runnable, View.OnAttachStateChangeList
         if (!loaded) {
             Context context = view.getContext().getApplicationContext();
             SharedPreferences prefs = context.getSharedPreferences("home_effects_v5", 0);
-            enabled = prefs.getInt("drawer", 0) == 2 && prefs.getBoolean("drawer_3d", false);
+            boolean gaussian = prefs.getInt("drawer", 0) == 2;
+            enabled = gaussian && prefs.getBoolean("drawer_3d", false);
+            zeroTintBlur = gaussian && !enabled && prefs.getInt("drawer_tint", 60) == 0;
             if (enabled) {
                 depth = normalize(prefs.getInt("drawer_radius", 20));
                 tint = (Math.min(100, Math.max(0, prefs.getInt("drawer_tint", 60))) * 255 + 50) / 100;
@@ -53,7 +56,7 @@ public final class DrawerScene implements Runnable, View.OnAttachStateChangeList
     public static void refresh() {
         View view = target.get();
         unbind();
-        loaded = enabled = false;
+        loaded = enabled = zeroTintBlur = false;
         thumbnail = null;
         SplatRenderer.resetDrawer();
         if (view != null) view.invalidate();
@@ -80,7 +83,22 @@ public final class DrawerScene implements Runnable, View.OnAttachStateChangeList
     }
 
     public static void draw(View scrim, Canvas canvas, Path sheet, int color) {
-        if (progress <= 0f || !enabled(scrim)) return;
+        if (progress <= 0f || scrim == null) return;
+        if (!enabled(scrim)) {
+            // ScrimView skips its backdrop when the color is transparent. Only
+            // fill that gap for a zero-tint fullscreen drawer. Sheets already
+            // draw the blur inside their own path, even at zero opacity.
+            if (zeroTintBlur && sheet == null && (color >>> 24) == 0) {
+                int save = progress < 1f ? canvas.saveLayerAlpha(0, 0, scrim.getWidth(),
+                        scrim.getHeight(), Math.round(255 * progress)) : -1;
+                try {
+                    SurfaceEffects.backdrop(scrim, canvas, "drawer", null);
+                } finally {
+                    if (save >= 0) canvas.restoreToCount(save);
+                }
+            }
+            return;
+        }
         int w = scrim.getWidth(), h = scrim.getHeight();
         if (w <= 0 || h <= 0) return;
         if (tint == 255) {

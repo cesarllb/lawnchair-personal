@@ -9,6 +9,11 @@ def define(package, name, body, kind='class'):
     file.write_text(f'package {package}; public {kind} {name} {{ {body} }}\n')
 
 base = 'com.android.launcher3'
+define('app.lawnchair.util', 'LawnchairUtilsKt', '''
+    public static native int resolveFolderPreviewColor(android.content.Context context);
+    public static native int originalFolderAlpha(android.content.Context context);
+    public static native int getCustomFolderColor(android.content.Context context);
+''')
 define(base + '.views', 'ActivityContext', '', 'interface')
 define(base, 'AbstractFloatingView', '''
     public static native void closeAllOpenViews(com.android.launcher3.views.ActivityContext c, boolean animate);

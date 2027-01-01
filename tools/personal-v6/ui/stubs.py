@@ -29,6 +29,7 @@ stub('app.lawnchair.ui.popup', 'WallpaperScene', ' { public native android.graph
 stub('kotlin', 'Pair', '<A,B> { public Pair(A a,B b) {} public native A getFirst(); public native B getSecond(); }')
 stub('app.lawnchair.ui.preferences.visual', 'SurfaceEffects',
      ' { public static SurfaceEffects INSTANCE; public native android.graphics.Bitmap readSource(android.content.Context c,int edge); '
+     'public native android.graphics.Bitmap blurred(android.graphics.Bitmap source, int radius); '
      'public static native Finish style(android.content.Context c,String area); '
      'public static native int alpha(android.content.Context c, String area, int fallback); '
      'public static native void backdrop(android.view.View view, android.graphics.Canvas canvas, String area, android.graphics.Path clip); '

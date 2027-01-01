@@ -2,7 +2,7 @@
 
 Esta rama reconstruye el dock sobre el commit `a3b81d8` de Lawnchair 16. El proyecto Gradle incluye el editor del dock, la píldora de búsqueda, los widgets y la apertura de aplicaciones con Enter desde la búsqueda. El menú de Inicio ya omite el acceso «App list» y conserva la acción de accesibilidad. La migración de las demás personalizaciones de Personal v6 a Android Studio sigue pendiente.
 
-Para generar la actualización de prueba **7.1**, sigue [las instrucciones de Personal 7.1](tools/personal-v6/README.md). El kit requiere una copia local de la APK Personal v6 original. Incluye las carpetas Destacada, Círculo, Triángulo y Cápsula, los adornos adaptados a cada forma, la rueda giratoria con separador y carga de iconos en segundo plano, el editor por pestañas, los tiradores de tamaño y ambos estilos de fondo del dock. El proyecto Gradle y el kit comparten la vista de la píldora de búsqueda y el cálculo de su posición.
+Para generar la actualización de prueba **7.2**, sigue [las instrucciones de Personal 7.2](tools/personal-v6/README.md). El kit requiere una copia local de la APK Personal v6 original. Incluye las carpetas Destacada, Círculo, Triángulo y Cápsula, los adornos adaptados a cada forma, la rueda giratoria con separador y carga de iconos en segundo plano, el panel de edición con pestañas deslizables, los ajustes de fondo para la rueda y las carpetas, los tiradores de tamaño y ambos estilos de fondo del dock. El proyecto Gradle y el kit comparten la vista de la píldora de búsqueda y el cálculo de su posición.
 
 ## Compilar el proyecto Gradle
 
