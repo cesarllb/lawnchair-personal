@@ -1,0 +1,71 @@
+"""Verify Material tab dispatch, state and effects navigation in the compiled APK."""
+from pathlib import Path
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+
+def method(code, name):
+    _, found, rest = code.partition(name + ":(")
+    assert found, name
+    return rest.split("      catches ", 1)[0]
+
+
+def ordered(code, *items):
+    for item in items:
+        _, found, code = code.partition(item)
+        assert found, item
+
+
+def destination(code, branch):
+    address = re.search(branch + r" ([0-9a-f]+)", code)[1]
+    return code.split("|" + address + ":", 1)[1]
+
+
+def verify(apk, work):
+    tool = shutil.which("dexdump") or Path(os.environ["ANDROID_HOME"]) / "build-tools/37.0.0/dexdump"
+
+    def read(index):
+        dex = apk.extract(f"classes{index}.dex", work)
+        return subprocess.check_output([tool, "-d", dex], encoding="utf-8", errors="replace")
+
+    screens = read(14)
+    dock = method(screens, "DockPreferencesKt.DockPreferences$lambda$0$0")
+    ordered(dock, ".DockPreferencesPreview:", ".dock:", "if-eqz v2,", "if-ne v2, v13,",
+            ".startReplaceGroup:", "DockControls;.title:", ".PreferenceGroup-", "goto ")
+    dock = dock.split(".dock:", 1)[1]
+    ordered(destination(dock, "if-eqz v2,"), ".startReplaceGroup:", ".GridSettings:",
+            ".icons:I", ".PreferenceGroup-", ".endReplaceGroup:")
+    ordered(destination(dock, "if-ne v2, v13,"), ".startReplaceGroup:", ".DockSearchPreference:", "goto ")
+    assert dock.count(".DockSearchPreference:") == 1
+    folders = method(screens, "ComposableSingletons$FolderPreferencesKt.lambda_912492455$lambda$0")
+    ordered(folders, ".VisualHelp:", ".folders:", "if-nez v3,", ".startReplaceGroup:",
+            ".general_label:I", ".PreferenceGroup-", "goto ")
+    layout = destination(folders.split(".folders:", 1)[1], "if-nez v3,")
+    ordered(layout, ".startReplaceGroup:", ".grid:I", ".PreferenceGroup-", ".getDockAdapter:",
+            ".icons:I", ".PreferenceGroup-", ".endReplaceGroup:")
+    ordered(method(screens, "PreferenceAdapterKt.folderColumnsAdapter"),
+            ".collectAsStateWithLifecycle:", ".getDockWriteScope$lawnchair:", ".updateRememberedValue:")
+    for name, flags, call in [("Row", "#3e", ".PrimaryTabRow-"), ("", "#1ec", ".Tab-"),
+                              ("Text", "#0003fffe", ".Text-")]:
+        ordered(method(screens, "DockPreferencesKt.preferenceTab" + name), flags, call)
+
+    ordered(method(read(16), "SurfaceEditor.redirectDock"),
+            ".createIntent:", ".fromEffects:", ".startActivity:")
+    helper = read(25)
+    ordered(method(helper, "PreferenceTabs.row"), ".rememberSaveable:", ".getIntValue:", ".preferenceTabRow:")
+    ordered(method(helper, "PreferenceTabs.dock"), ".getBooleanExtra:", ".SideEffect:", ".row:")
+    for label in ["Diseño", "Fondo", "Buscar", "Estilo", "Layout", "Search", "Style"]:
+        assert f'"{label}"' in method(helper, "PreferenceTabs.<clinit>")
+    assert ".getAdapter:(Lcom/patrykmichalik/opto/" not in method(
+        read(12), "DockSearchPreferencesKt.DockSearchPreference")
+
+
+if __name__ == "__main__":
+    with zipfile.ZipFile(sys.argv[1]) as source, tempfile.TemporaryDirectory() as tmp:
+        verify(source, tmp)
+    print("Dock, folders, search, tab persistence and effects entry verified in DEX 12/14/16/25")

@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.8
+# Actualización de prueba de Personal 6.9
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -17,6 +17,7 @@ out=$(mktemp -d)
 javac -d "$out" folders/java/app/lawnchair/personal/ShelfSize.java tests/folders/ShelfSizeTest.java
 java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
 python3 tests/large/check.py
+python3 tests/folders/check-session.py
 javac -d "$out" folders/java/app/lawnchair/personal/Orbit{Layout,Wheel}.java tests/folders/Orbit{Layout,Wheel}Test.java
 java -ea -cp "$out" app.lawnchair.personal.OrbitWheelTest
 java -ea -cp "$out" app.lawnchair.personal.OrbitLayoutTest
@@ -24,13 +25,30 @@ python3 tests/appearance/check.py
 python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.8.apk
-python3 tests/folders/check-apk.py /ruta/Personal-6.8.apk
-python3 tests/redirect/check.py /ruta/Personal-6.8.apk
-python3 tests/dock/check-picker.py /ruta/Personal-6.8.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.9.apk
+python3 tests/folders/check-apk.py /ruta/Personal-6.9.apk
+python3 tests/redirect/check.py /ruta/Personal-6.9.apk
+python3 tests/dock/check-picker.py /ruta/Personal-6.9.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-6.9.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Pestañas y pulsación larga en 6.9
+
+Mantén pulsada una carpeta del escritorio sin moverla y suéltala para ver los accesos. **Cambiar tamaño** abre los tiradores del escritorio. **Editar carpeta** abre el editor completo. **Widgets** va directamente a su última pestaña. La pulsación seguida de arrastre permite mover la carpeta. Si bloqueaste el escritorio, el menú permite desbloquearlo de forma explícita.
+
+El lápiz al pie de una carpeta abierta lleva al mismo editor. El nombre se puede editar desde cualquier pestaña. **Aplicar** guarda los cambios juntos, salvo las operaciones del selector de widgets, que tienen su propio guardado.
+
+| Pestaña | Controles |
+| --- | --- |
+| Tamaño | Nueve combinaciones de 1 × 1 a 3 × 3. Se atenúan las que no caben y se vuelve a comprobar el espacio al guardar. |
+| Estilo | Vista clásica o One UI 2 × 2 de esta carpeta. El fondo, el tinte y el desenfoque usan los ajustes compartidos de todas las carpetas. |
+| Apertura | Rueda de accesos y primera app como portada en 1 × 1. |
+| Adornos | Diseño, intensidad, separación, animación y color. Aplicar el adorno a todas las carpetas requiere confirmar la sustitución. |
+| Widgets | Hasta cuatro widgets por carpeta con el selector del launcher para añadir, cambiar o quitar cada uno. |
+
+Las carpetas del dock conservan una celda y ofrecen **Editar dock** y **Editar carpeta**. Se ocultan los controles exclusivos del escritorio. En **Ajustes → Dock** hay pestañas de **Diseño**, **Fondo** y **Buscar**. El acceso desde **Opacidad y desenfoque** abre **Fondo** directamente. Los ajustes generales de **Carpetas** se dividen en **Estilo** y **Diseño**.
 
 ## Giro de carpetas en 6.8
 
@@ -40,11 +58,11 @@ Se ven hasta ocho accesos a la vez. Si hay más, cada paso introduce otro entre 
 
 ## Carpetas del escritorio en 6.7
 
-Mantén pulsada una carpeta con el escritorio desbloqueado y elige **Estilo y apertura**. Los ajustes se guardan en cada carpeta. Las carpetas anteriores mantienen su aspecto al actualizar.
+Mantén pulsada una carpeta con el escritorio desbloqueado y elige **Editar carpeta**. Los ajustes se guardan en cada carpeta. Las carpetas anteriores mantienen su aspecto al actualizar.
 
 - **2 × 2 · Estilo One UI** ocupa cuatro celdas y distribuye las apps en una cuadrícula de 3 × 3. Toca una app para abrirla. Si hay más de nueve, el último espacio agrupa miniaturas. Desliza para cambiar de página. Toca las miniaturas, un hueco libre o el margen para abrir la carpeta. Los avisos por app siguen los permisos y el estilo de notificaciones de Lawnchair.
 - **Apertura circular** despliega hasta ocho accesos alrededor de un botón central. Toca ese botón para abrir la carpeta completa con los widgets, más apps y los pares de aplicaciones. Toca fuera o pulsa Atrás para cerrar. Puedes combinar esta opción con cualquier tamaño. En una carpeta 1 × 1 con portada, desliza hacia arriba para desplegarla y toca para abrir la app de portada.
-- **1 × 1 · Normal** y **2 × 2 · Clásica** usan el dibujo anterior. El editor de tamaño original sigue disponible para otros formatos. Si el nuevo tamaño no cabe, el diálogo conserva los ajustes y permite volver a elegir.
+- **1 × 1 · Normal** y **2 × 2 · Clásica** usan el dibujo anterior. En la pestaña Tamaño también puedes elegir formatos rectangulares. Si el nuevo tamaño no cabe, el diálogo conserva los ajustes y permite volver a elegir.
 
 El estilo grande adapta el fondo y los iconos de la versión instalada. Con el color predeterminado y sin efecto explícito, el fondo opaco recibe un tinte del 45 %. La apertura circular es una interpretación de la referencia visual de Home Up. Con exploración táctil, menos de dos accesos compatibles o espacio insuficiente para botones de 48 dp se abre la carpeta completa.
 
@@ -52,7 +70,7 @@ El kit guarda los indicadores de estilo y apertura en los bits `0x20` y `0x40` d
 
 ## Píldora de búsqueda en 6.6
 
-En **Editar dock → Buscar · Widgets del dock**, elige **Píldora de búsqueda**. El botón muestra una lupa y el texto Buscar, abre el proveedor configurado y admite pulsación larga para editar el dock. Si prefieres los accesos directos al micrófono y a Lens, vuelve a **Barra grande · Lawnchair**. El cambio conserva los ajustes de la barra y la selección de widgets.
+En **Editar dock → Buscar → Widgets del dock**, elige **Píldora de búsqueda**. El botón muestra una lupa y el texto Buscar, abre el proveedor configurado y admite pulsación larga para editar el dock. Si prefieres los accesos directos al micrófono y a Lens, vuelve a **Barra grande · Lawnchair**. El cambio conserva los ajustes de la barra y la selección de widgets.
 
 La píldora es un modo adicional del selector existente, identificado como `pill`. Se mantiene el modo guardado al actualizar. En teléfonos en vertical, el botón queda sobre las apps si hay sitio para una zona táctil de 48 dp y una separación de 4 dp. En un espacio más reducido se aprovecha la posición original del buscador. En pantallas estrechas el botón puede mostrar solo la lupa, conservando la etiqueta de accesibilidad. El color y el desenfoque de la zona del buscador usan el contorno de la píldora.
 
@@ -60,7 +78,7 @@ El kit compila `SearchPill.java` y `PillSlot.java` desde `lawnchair/src/app/lawn
 
 ## Fondo del dock en 6.5
 
-Abre **Ajustes → Dock → Fondo del dock** o **Opacidad y desenfoque → Dock ↗**. Activa **Mostrar fondo** y elige **Forma del dock**. Todas las entradas abren el mismo editor con guardado automático.
+Abre **Ajustes → Dock → Fondo** o **Opacidad y desenfoque → Dock ↗**. Activa **Mostrar fondo** y elige **Forma del dock**. Todas las entradas abren el mismo editor con guardado automático.
 
 - **Flotante** rodea la fila de apps y el buscador o los widgets. Deja espacio para la barra del sistema y redondea las cuatro esquinas.
 - **Desde abajo** llega al borde inferior con el margen inferior en cero. El radio se aplica a las esquinas superiores. Si das margen a la base, sus esquinas también se redondean.
@@ -130,3 +148,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 18. Elige el estilo grande para una carpeta con nueve apps. Toca la novena, añade una décima y comprueba las miniaturas, el gesto de página, las notificaciones y la etiqueta. Alterna entre ambos estilos 2 × 2. Intenta ampliar otra carpeta sin espacio y verifica que conserva sus ajustes.
 19. Prueba la apertura circular en el centro y las esquinas del escritorio. Abre una app y después el botón central para acceder a un widget. Prueba Atrás, un toque fuera, el gesto de portada, el modo horizontal y la exploración táctil. Reinicia el launcher y comprueba los ajustes de ambas carpetas.
 20. En una carpeta con doce apps, gira en ambos sentidos desde un icono y desde un hueco. Comprueba que todas aparecen, que se mantienen derechas y que al tocar cada una se abre la app visible. Frena durante la inercia, invierte el giro y repite con las animaciones de Android desactivadas. Prueba también un toque en el centro durante la apertura desde una esquina.
+21. Mantén pulsadas carpetas normales, ampliadas y con portada. Abre los tiradores desde Cambiar tamaño. Prueba los cuatro lados contra bordes y celdas ocupadas. Repite con el escritorio bloqueado y comprueba que el bloqueo se respeta. Revisa los accesos de una carpeta del dock.
+22. En el editor, escribe un nombre, cambia entre pestañas, configura una apertura y un adorno y cancela. Repite y guarda. Reabre desde el lápiz y desde Widgets, configura un widget y vuelve del selector. Comprueba los avisos de alcance global.
+23. Cambia de pestaña inmediatamente después de editar columnas, buscador y fondo. Confirma que se guardan y que el enlace de Opacidad y desenfoque abre Fondo una sola vez. Revisa la vista en horizontal y con letra grande.

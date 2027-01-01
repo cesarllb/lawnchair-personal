@@ -11,7 +11,9 @@ members = {
     'Motion': 'public static Motion STATIC, INTERACTIVE, DYNAMIC;',
     'ArtRendererKt': 'public static native float access$hue(Scene scene, Design design);',
     'StudioRuntime': 'public static StudioRuntime INSTANCE; public native void changed$lawnchair();',
-    'StudioStore': 'public static StudioStore INSTANCE; public native Design design(android.content.Context context);',
+    'StudioStore': 'public static StudioStore INSTANCE; public native Design design(android.content.Context context); '
+        'public native Decor decor(android.content.Context c,int id,Kind kind); '
+        'public native void setDecor(android.content.Context c,int id,Kind kind,Decor decor,boolean all);',
     'ArtRenderer': 'public static ArtRenderer INSTANCE; public native void draw(android.graphics.Canvas canvas, Scene scene, Design design, float t, Pulse pulse);'
 }
 for name, body in members.items():
@@ -27,6 +29,7 @@ stub('app.lawnchair.ui.popup', 'WallpaperScene', ' { public native android.graph
 stub('kotlin', 'Pair', '<A,B> { public Pair(A a,B b) {} public native A getFirst(); public native B getSecond(); }')
 stub('app.lawnchair.ui.preferences.visual', 'SurfaceEffects',
      ' { public static SurfaceEffects INSTANCE; public native android.graphics.Bitmap readSource(android.content.Context c,int edge); '
+     'public static native Finish style(android.content.Context c,String area); '
      'public static native int alpha(android.content.Context c, String area, int fallback); '
      'public static native void backdrop(android.view.View view, android.graphics.Canvas canvas, String area, android.graphics.Path clip); '
      'public native Finish current(String area,androidx.compose.runtime.Composer composer,int changed); '

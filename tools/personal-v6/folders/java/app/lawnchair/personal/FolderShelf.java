@@ -32,6 +32,7 @@ public final class FolderShelf {
     public interface Panel { void stepShelf(int delta); }
 
     private static final String PREFIX = "peek_v4:folder:";
+    static String widgetKey(int folderId, int slot) { return PREFIX + folderId + ":" + slot; }
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("folder_shelf_ui", 0);
     }

@@ -9,18 +9,24 @@ def define(package, name, body, kind='class'):
     file.write_text(f'package {package}; public {kind} {name} {{ {body} }}\n')
 
 base = 'com.android.launcher3'
-define(base, 'Launcher extends android.app.Activity', '''
+define(base + '.views', 'ActivityContext', '', 'interface')
+define(base, 'AbstractFloatingView', '''
+    public static native void closeAllOpenViews(com.android.launcher3.views.ActivityContext c, boolean animate);
+''')
+define(base, 'Launcher extends android.app.Activity implements com.android.launcher3.views.ActivityContext', '''
     public static native Launcher getLauncher(android.content.Context c);
+    public native boolean isWorkspaceLocked();
     public native com.android.launcher3.model.ModelWriter getModelWriter();
     public native Workspace getWorkspace();
 ''')
 define(base, 'Workspace', 'public native boolean isFinishedSwitchingState();')
 define(base + '.model', 'ModelWriter', '')
 define(base + '.model.data', 'ItemInfo', '''
-    public int spanX, spanY, container;
+    public int spanX, spanY, container, id;
     public CharSequence title, contentDescription;
 ''')
 define(base + '.model.data', 'FolderInfo extends ItemInfo', '''
+    public native void setTitle(CharSequence title, com.android.launcher3.model.ModelWriter writer);
     public native boolean hasOption(int flag);
     public native void setOption(int flag, boolean enabled, com.android.launcher3.model.ModelWriter writer);
     public native java.util.ArrayList<ItemInfo> getContents();
@@ -42,10 +48,12 @@ define(base + '.folder', 'Folder', '''
     public native boolean isOpen();
     public native boolean isDestroyed();
     public native void animateOpen();
+    public native void reapplyItemInfo();
 ''')
 define(base + '.folder', 'FolderIcon extends android.view.View', '''
     public FolderIcon(android.content.Context c) { super(c); }
     public com.android.launcher3.model.data.FolderInfo mInfo;
+    public native void onTitleChanged(CharSequence title);
     public native void onItemsChanged(boolean animate);
     public native Folder getFolder();
 ''')
@@ -53,7 +61,45 @@ define('app.lawnchair.gestures.folder', 'FolderResize', '''
     public static FolderResize INSTANCE;
     public native boolean canEdit(com.android.launcher3.Launcher launcher,
         com.android.launcher3.folder.FolderIcon icon);
-    public native boolean resizeSquare(com.android.launcher3.Launcher launcher,
-        com.android.launcher3.folder.FolderIcon icon, int side);
+    public native boolean resizeTo(com.android.launcher3.Launcher launcher,
+        com.android.launcher3.folder.FolderIcon icon, int width, int height);
+    public native boolean fits(com.android.launcher3.Launcher launcher,
+        com.android.launcher3.folder.FolderIcon icon, int width, int height);
     public native void noSpace(com.android.launcher3.Launcher launcher);
+''')
+
+hotseat = 'app.lawnchair.hotseat'
+define(hotseat, 'DockEditor', '''
+    public static DockEditor INSTANCE;
+    public native boolean canEdit$lawnchair(com.android.launcher3.Launcher launcher);
+''')
+define(hotseat, 'DockWidgets', '''
+    public static DockWidgets INSTANCE;
+    public native android.content.SharedPreferences prefs(android.content.Context context);
+    public native android.appwidget.AppWidgetProviderInfo info(android.content.Context context, String key);
+    public native CharSequence labelForProvider(android.content.Context context, android.appwidget.AppWidgetProviderInfo p);
+''')
+define(hotseat, 'DockWidgetPickerActivity', '''
+    public static Companion Companion;
+    public static class Companion {
+        public native void open$lawnchair(android.content.Context context, String key, String provider);
+    }
+''')
+studio = 'app.lawnchair.studio'
+define(studio, 'Kind', 'public static Kind FOLDER;')
+define(studio, 'Ornament', 'public static Ornament NONE, HALO, FLOWERS, FRAME, STARS, GEOMETRY, WAVES;')
+define(studio, 'Decor', '''
+    public Decor(Ornament type, int color, int intensity, int spacing, boolean animate) {}
+    public native Ornament getType();
+    public native int getColor();
+    public native int getIntensity();
+    public native int getSpacing();
+    public native boolean getAnimate();
+''')
+define(studio, 'Target', '''
+    public Target(int id, Kind kind, android.graphics.RectF rect, int color, boolean dock) {}
+''')
+define(studio, 'DecorRenderer', '''
+    public static DecorRenderer INSTANCE;
+    public native void draw(android.graphics.Canvas canvas, Target target, Decor decor, float progress);
 ''')

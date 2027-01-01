@@ -1,4 +1,4 @@
-"""Check that the v6.8 hooks survive DEX assembly, signing and packaging."""
+"""Check that the folder hooks survive DEX assembly, signing and packaging."""
 from pathlib import Path
 import os
 import shutil
@@ -33,14 +33,39 @@ def check(apk, tmp):
     ordered(code, "ExpandedFolderGrid.appAt", ".indexAt:", ".mLargeGrid:", "if-eqz", "return ")
     ordered(code, "FolderIcon.updateDotInfo", "LargeFolderPanel;.reset:", "LargeFolderPanel;.record:")
     code = dump(18)
-    ordered(code, "FolderLongPress.startLongPressAction", "FolderResize;.menuItem:",
-            "if-eqz", "FolderOptions;.title:", "FolderOptions;.<init>")
-    ordered(code, "FolderResize.resizeSquare", ".placement:", "if-eqz", ".resize:")
+    ordered(code, "FolderLongPress.startLongPressAction", "FolderResize;.dragItem:",
+            "if-eqz", ".action_resize:", ".clickListener:", ".editableDock:", ".dock_edit_title:",
+            "FolderOptions;.title:", "FolderOptions;.<init>", ".v5_widgets:", "#int 4 ",
+            "FolderOptions;.<init>", ".homeLocked:", ".home_screen_unlock:",
+            "OptionsPopupView;.show:", ".deep_shortcuts_start_drag_threshold:")
+    ordered(code, "FolderLongPress.editableDock", ".container:", ".isAttachedToWindow:",
+            ".isWorkspaceLocked:", "DockEditor;.canEdit$lawnchair:")
+    ordered(code, "FolderLongPress.onLongClick", ".homeLocked:", "if-eqz", "OptionsPopupView;.$r8$")
+    ordered(code, "FolderLongPress$startLongPressAction$1.onPreDragEnd", ".setIconVisible:",
+            "if-eqz", ".close:", ".setVisibility:")
+    for index, tab in enumerate((0, 4)):
+        ordered(code, f"FolderLongPress.bindFooter$lambda${index}", f"#int {tab} ",
+                "FolderOptions;.<init>", "FolderOptions;.onLongClick:")
+    ordered(code, "FolderResize.dragItem", ".canEdit:", "if-nez", "return-object")
+    ordered(code, "FolderResize.dragItem$lambda$0", ".post:")
+    ordered(code, "FolderResize.dragItem$lambda$0$0", ".canEdit:", "if-eqz",
+            "FolderResizeFrame;.<init>", "FolderResizeFrame;.show:")
+    ordered(code, "FolderResize.fits", ".canEdit:", "if-eqz", ".placement:", "if-eqz")
+    ordered(code, "FolderResize.resizeTo", ".canEdit:", "if-eqz", ".placement:", "if-eqz", ".resize:")
+    ordered(code, "FolderResize.resize", ".canEdit:", ".canPlace:", ".modifyItemInDatabase:",
+            ".markCellsAsOccupiedForView:", ".onItemsChanged:")
     ordered(code, "FolderCoverModeGestureListener.onSwipeTop", ".isDestroyed:",
             "RadialFolder;.tryOpen:", "if-nez", "Folder;.animateOpen:")
     code = dump(25)
-    ordered(code, "FolderOptions.apply", ".editable:", ".resizeSquare:", ".noSpace:",
-            ".setOption:", ".setOption:", ".onItemsChanged:")
+    ordered(code, "FolderOptions.onLongClick", ".closeAllOpenViews:", "FolderSession;.<init>",
+            "FolderSession;.editable:", "FolderOptions$Editor;.<init>", ".show:")
+    for page in ("size", "style", "opening", "decorations", "widgets"):
+        ordered(code, "FolderOptions$Editor.render", "FolderSample;.showTab:", f"Editor;.{page}:")
+    ordered(code, "FolderOptions$Editor.pick", "FolderSession;.editable:", ".available:",
+            "DockWidgetPickerActivity$Companion;.open$lawnchair:")
+    ordered(code, "FolderSession.apply", ".editable:", "FolderResize;.resizeTo:", ".setTitle:",
+            ".onTitleChanged:", ".reapplyItemInfo:", ".option:", "StudioStore;.setDecor:",
+            "SurfaceEffects;.save:", ".onItemsChanged:")
     ordered(code, "RadialFolder.tryOpen", "FolderLook;.circular:", ".isTouchExplorationEnabled:",
             ".getContents:", "OrbitLayout;.fit:", ".showAtLocation:")
     ordered(code, "RadialFolder.openFullFolder", ".dismiss:", ".current:", "Folder;.animateOpen:")

@@ -1,36 +1,53 @@
 package app.lawnchair.personal;
 
-import static app.lawnchair.personal.FolderLook.CIRCULAR;
-import static app.lawnchair.personal.FolderLook.ONE_UI;
+import static app.lawnchair.personal.FolderSession.*;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
-
-import app.lawnchair.gestures.folder.FolderResize;
+import android.widget.Toast;
+import app.lawnchair.hotseat.DockWidgetPickerActivity;
+import app.lawnchair.hotseat.DockWidgets;
+import app.lawnchair.studio.Ornament;
+import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.folder.FolderIcon;
-import com.android.launcher3.model.data.FolderInfo;
+import java.util.function.IntConsumer;
 
-/** The two flags belong to the folder's database row, including when it moves. */
+/** A single editor for the long-press menu and the open folder's footer. */
 public final class FolderOptions implements View.OnLongClickListener {
-    private static final int COVER = 0x10;
-
     private final Launcher launcher;
     private final FolderIcon icon;
-    private final FolderInfo info;
+    private final int first;
 
     public FolderOptions(Launcher launcher, FolderIcon icon) {
+        this(launcher, icon, SIZE);
+    }
+
+    public FolderOptions(Launcher launcher, FolderIcon icon, int first) {
         this.launcher = launcher;
         this.icon = icon;
-        info = icon.mInfo;
+        this.first = first;
     }
 
     private static boolean spanish(Context context) {
@@ -38,108 +55,401 @@ public final class FolderOptions implements View.OnLongClickListener {
     }
 
     public static String title(Context context) {
-        return spanish(context) ? "Estilo y apertura" : "Style and opening";
-    }
-
-    private boolean editable() {
-        return !launcher.isFinishing() && !launcher.isDestroyed() && icon.mInfo == info
-                && FolderResize.INSTANCE.canEdit(launcher, icon);
+        return spanish(context) ? "Editar carpeta" : "Edit folder";
     }
 
     @Override public boolean onLongClick(View view) {
-        if (!editable()) return true;
-        AlertDialog.Builder builder = new AlertDialog.Builder(launcher);
-        Context context = builder.getContext();
-        boolean es = spanish(context);
-        int margin = dp(context, 24);
-        ScrollView scroll = new ScrollView(context);
-        LinearLayout content = new LinearLayout(context);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(margin, margin / 2, margin, margin / 2);
-        scroll.addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-
-        RadioGroup sizes = new RadioGroup(context);
-        sizes.setOrientation(LinearLayout.VERTICAL);
-        content.addView(sizes);
-        boolean small = info.spanX == 1 && info.spanY == 1;
-        boolean large = info.spanX == 2 && info.spanY == 2;
-        boolean oneUi = info.hasOption(ONE_UI);
-        if (!small && !large) {
-            choice(sizes, (es ? "Conservar " : "Keep ") + info.spanX + " × " + info.spanY, true);
-        }
-        RadioButton normal = choice(sizes, es ? "1 × 1 · Normal" : "1 × 1 · Standard", small);
-        RadioButton classic = choice(sizes, es ? "2 × 2 · Clásica" : "2 × 2 · Classic", large && !oneUi);
-        RadioButton direct = choice(sizes, es ? "2 × 2 · Estilo One UI" : "2 × 2 · One UI style", large && oneUi);
-        note(content, es
-                ? "En el estilo One UI, toca un icono para abrir la app. Toca el fondo o las miniaturas para abrir la carpeta."
-                : "In One UI style, tap an icon to launch the app. Tap the background or thumbnails to open the folder.");
-
-        Switch circular = new Switch(context);
-        circular.setText(es ? "Apertura circular" : "Circular opening");
-        circular.setTextSize(16);
-        circular.setMinHeight(dp(context, 48));
-        circular.setSwitchPadding(dp(context, 12));
-        circular.setChecked(info.hasOption(CIRCULAR));
-        content.addView(circular);
-        note(content, es
-                ? "Gira con el dedo para recorrer las apps. Toca la rueda para frenarla o el centro para ver la carpeta completa y sus widgets."
-                : "Spin with your finger to browse apps. Tap the wheel to stop it or tap the center to open the full folder and its widgets.");
-        if (info.hasOption(COVER)) {
-            note(content, es
-                    ? "En 1 × 1 con portada, toca para abrir la primera app y desliza hacia arriba para abrir la carpeta."
-                    : "With a 1 × 1 cover, tap to launch the first app and swipe up to open the folder.");
-        }
-
-        AlertDialog dialog = builder.setTitle(title(context)).setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(es ? "Aplicar" : "Apply", null).show();
-        // Keep the dialog open if the new footprint is obstructed. This also
-        // lets the user choose the current size and only change how it opens.
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
-            int side = normal.isChecked() ? 1 : (classic.isChecked() || direct.isChecked() ? 2 : 0);
-            if (apply(side, direct.isChecked(), circular.isChecked())) dialog.dismiss();
-        });
+        if (icon.mInfo == null || !icon.isAttachedToWindow() || launcher.isFinishing()
+                || launcher.isDestroyed()) return true;
+        AbstractFloatingView.closeAllOpenViews(launcher, false);
+        FolderSession draft = new FolderSession(launcher, icon);
+        if (draft.editable()) new Editor(draft).show(first);
         return true;
     }
 
-    private boolean apply(int side, boolean oneUi, boolean circular) {
-        if (!editable()) return true;
-        if (side > 0 && (info.spanX != side || info.spanY != side)
-                && !FolderResize.INSTANCE.resizeSquare(launcher, icon, side)) {
-            FolderResize.INSTANCE.noSpace(launcher);
-            return false;
+    private static final class Editor {
+        private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+        private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+        private static final Ornament[] TYPES = {Ornament.HALO, Ornament.FRAME, Ornament.WAVES,
+                Ornament.STARS, Ornament.FLOWERS, Ornament.GEOMETRY};
+
+        private final FolderSession d;
+        private final Context c;
+        private final boolean es;
+        private final int accent;
+        private final AlertDialog dialog;
+        private final Button[] tabs = new Button[5];
+        private final String[] titles;
+        private final HorizontalScrollView rail;
+        private final ScrollView scroll;
+        private final LinearLayout page;
+        private final EditText name;
+        private final FolderSample sample;
+        private final float[] hsv = new float[3];
+        private int tab;
+        private boolean picking;
+
+        Editor(FolderSession draft) {
+            d = draft;
+            AlertDialog.Builder builder = new AlertDialog.Builder(d.launcher);
+            c = builder.getContext();
+            es = spanish(c);
+            titles = es ? new String[]{"Tamaño", "Estilo", "Apertura", "Adornos", "Widgets"}
+                    : new String[]{"Size", "Style", "Opening", "Decor", "Widgets"};
+            TypedValue color = new TypedValue();
+            accent = c.getTheme().resolveAttribute(android.R.attr.colorAccent, color, true)
+                    ? color.data : 0xff778cee;
+            Color.colorToHSV(d.color == 0 ? accent : d.color, hsv);
+            LinearLayout root = column();
+            root.setPadding(dp(16), dp(12), dp(16), 0);
+            root.setFocusableInTouchMode(true);
+            name = new EditText(c);
+            name.setSingleLine(true);
+            name.setTextSize(21);
+            name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            name.setHint(str("Nombre de la carpeta", "Folder name"));
+            name.setContentDescription(name.getHint());
+            name.setText(d.initialName);
+            name.setMinHeight(dp(48));
+            root.addView(name, MATCH, WRAP);
+
+            rail = new HorizontalScrollView(c);
+            rail.setHorizontalScrollBarEnabled(false);
+            LinearLayout row = new LinearLayout(c);
+            for (int i = 0; i < tabs.length; i++) {
+                if (!d.available(i)) continue;
+                final int index = i;
+                Button button = choice(titles[i], false, () -> select(index));
+                tabs[i] = button;
+                row.addView(button);
+            }
+            rail.addView(row);
+            root.addView(rail, MATCH, WRAP);
+            scroll = new ScrollView(c);
+            LinearLayout panel = column();
+            sample = new FolderSample(c, d, accent);
+            panel.addView(sample, MATCH, dp(150));
+            page = column();
+            panel.addView(page, MATCH, WRAP);
+            scroll.addView(panel);
+            int height = c.getResources().getConfiguration().screenHeightDp;
+            root.addView(scroll, new LinearLayout.LayoutParams(MATCH, dp(Math.min(415,
+                    Math.max(110, height - 282))), 1));
+            dialog = builder.setView(root).setPositiveButton(str("Aplicar", "Apply"), null)
+                    .setNegativeButton(android.R.string.cancel, null).create();
+            dialog.setTitle(title(c));
         }
-        // Other sizes remember their previous 2 × 2 style. Never change the
-        // cover bit, the folder ID, widget slots or the user's folder title.
-        boolean restyle = side == 2 && info.hasOption(ONE_UI) != oneUi;
-        if (restyle) info.setOption(ONE_UI, oneUi, launcher.getModelWriter());
-        info.setOption(CIRCULAR, circular, launcher.getModelWriter());
-        // Resizing already refreshes the preview. A switch between 2 × 2
-        // styles needs its own rebuild, a change to circular opening doesn't.
-        if (restyle) icon.onItemsChanged(false);
-        return true;
-    }
 
-    private static RadioButton choice(RadioGroup group, String name, boolean checked) {
-        RadioButton option = new RadioButton(group.getContext());
-        option.setId(View.generateViewId());
-        option.setText(name);
-        option.setTextSize(16);
-        option.setMinHeight(dp(group.getContext(), 48));
-        group.addView(option, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (checked) group.check(option.getId());
-        return option;
-    }
+        void show(int first) {
+            dialog.show();
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> apply());
+            dialog.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(focus -> {
+                if (focus && picking && dialog.isShowing()) {
+                    picking = false;
+                    if (d.editable()) select(WIDGETS);
+                    else dialog.dismiss();
+                }
+            });
+            select(d.available(first) ? first : STYLE);
+        }
 
-    private static void note(LinearLayout content, String text) {
-        TextView note = new TextView(content.getContext());
-        note.setText(text);
-        note.setTextSize(14);
-        note.setPadding(0, 0, 0, dp(content.getContext(), 12));
-        content.addView(note);
-    }
+        private void apply() {
+            if (d.all) {
+                new AlertDialog.Builder(c).setTitle(str("¿Cambiar los adornos de todas las carpetas?",
+                        "Change decorations on all folders?"))
+                        .setMessage(str("Se sustituirán los adornos individuales de las demás carpetas.",
+                                "This replaces individual decorations on other folders."))
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(str("Aplicar", "Apply"), (box, which) -> save()).show();
+            } else save();
+        }
 
-    private static int dp(Context context, int value) {
-        return Math.round(context.getResources().getDisplayMetrics().density * value);
+        private void save() {
+            Result result = d.apply(name.getText().toString());
+            if (result == Result.NO_SPACE) {
+                select(SIZE);
+                noSpace();
+                return;
+            }
+            if (result == Result.STALE) Toast.makeText(c, str("La carpeta ha cambiado. Vuelve a abrirla.",
+                    "The folder changed. Open it again."), Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
+        }
+
+        private void noSpace() {
+            app.lawnchair.gestures.folder.FolderResize.INSTANCE.noSpace(d.launcher);
+        }
+
+        private void select(int selected) {
+            tab = selected;
+            if (name.hasFocus()) {
+                name.clearFocus();
+                InputMethodManager keyboard = c.getSystemService(InputMethodManager.class);
+                if (keyboard != null) keyboard.hideSoftInputFromWindow(name.getWindowToken(), 0);
+            }
+            for (int i = 0; i < tabs.length; i++) if (tabs[i] != null) mark(tabs[i], i == tab);
+            rail.post(() -> {
+                Button button = tabs[tab];
+                rail.smoothScrollTo(button.getLeft() - (rail.getWidth() - button.getWidth()) / 2, 0);
+            });
+            render();
+            scroll.scrollTo(0, 0);
+        }
+
+        private void render() {
+            page.removeAllViews();
+            sample.setVisibility(tab == WIDGETS ? View.GONE : View.VISIBLE);
+            sample.showTab(tab);
+            switch (tab) {
+                case SIZE: size(); break;
+                case STYLE: style(); break;
+                case OPEN: opening(); break;
+                case DECOR: decorations(); break;
+                case WIDGETS: widgets(); break;
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(d.desktop
+                    ? str("Aplicar", "Apply") + " · " + d.width + " × " + d.height : str("Aplicar", "Apply"));
+        }
+
+        private void size() {
+            label(str("Ancho × alto", "Width × height"), true);
+            for (int h = 1; h <= 3; h++) {
+                LinearLayout row = row();
+                for (int w = 1; w <= 3; w++) {
+                    final int x = w, y = h;
+                    Button size = choice(w + " × " + h, d.width == w && d.height == h, () -> {
+                        d.width = x;
+                        d.height = y;
+                        render();
+                    });
+                    if (!d.fits(w, h)) {
+                        size.setEnabled(false);
+                        size.setAlpha(.38f);
+                    }
+                    cell(row, size);
+                }
+            }
+            label(str("Los tamaños atenuados no caben. Para arrastrar los bordes, mantén pulsada la carpeta y elige Cambiar tamaño.",
+                    "Dimmed sizes won't fit. To drag the edges, hold the folder and choose Resize."), false);
+        }
+
+        private void style() {
+            if (d.desktop) {
+                label(str("Vista de esta carpeta", "This folder"), true);
+                LinearLayout row = row();
+                cell(row, choice(str("Clásica", "Classic"), !d.large(), () -> { d.oneUI = false; render(); }));
+                cell(row, choice("One UI · 2 × 2", d.large(), () -> {
+                    if (!d.fits(2, 2)) { noSpace(); return; }
+                    d.width = d.height = 2;
+                    d.oneUI = true;
+                    render();
+                }));
+                label(str("One UI ocupa 2 × 2 celdas. Toca un icono para abrir la app o las miniaturas para ver la carpeta.",
+                        "One UI uses 2 × 2 cells. Tap an icon to launch an app or the thumbnails to open the folder."), false);
+            }
+            label(str("Fondo de todas las carpetas", "Background for all folders"), true);
+            String[] modes = es ? new String[]{"Original", "Tinte", "Desenfoque"}
+                    : new String[]{"Default", "Tint", "Blur"};
+            options(modes, d.mode, 3, mode -> { d.mode = mode; render(); });
+            if (d.mode != 0) slider(str("Opacidad", "Opacity"), d.opacity, 0, 100, v -> d.opacity = v);
+            if (d.mode == 2) {
+                slider(str("Desenfoque", "Blur strength"), d.blur, 1, 50, v -> d.blur = v);
+                label(str("Si Android no permite leer el fondo, se usa el tinte. La muestra solo representa el color.",
+                        "If Android blocks wallpaper access, the tint is used. The preview shows the tint only."), false);
+            }
+        }
+
+        private void opening() {
+            if (d.desktop) {
+                toggle(str("Apertura circular", "Circular opening"), d.circular, on -> {
+                    d.circular = on;
+                    sample.showTab(tab);
+                });
+                label(str("Gira para recorrer las apps y toca la rueda para frenarla. El centro abre la carpeta completa con sus widgets.",
+                        "Spin to browse apps and tap the wheel to stop it. The center opens the full folder with its widgets."), false);
+            }
+            Switch cover = toggle(str("Primera app como portada", "First app as cover"), d.cover, on -> {
+                d.cover = on;
+                sample.showTab(tab);
+            });
+            cover.setEnabled(d.canCover());
+            label(d.canCover() ? str("Toca para abrir la primera app. Desliza hacia arriba para abrir la carpeta.",
+                    "Tap to launch the first app. Swipe up to open the folder.")
+                    : str("La portada necesita una carpeta 1 × 1 con una app en primer lugar.",
+                    "Cover requires a 1 × 1 folder with an app in first position."), false);
+        }
+
+        private void decorations() {
+            String[] types = es ? new String[]{"Halo", "Marco", "Ondas", "Estrellas", "Flores", "Geometría"}
+                    : new String[]{"Halo", "Frame", "Waves", "Stars", "Flowers", "Geometry"};
+            int selected = -1;
+            for (int i = 0; i < TYPES.length; i++) if (TYPES[i] == d.ornament) selected = i;
+            options(types, selected, 3, i -> { d.ornament = TYPES[i]; render(); });
+            page.addView(choice(str("Sin adorno", "No decoration"), selected == -1, () -> {
+                d.ornament = Ornament.NONE;
+                render();
+            }), MATCH, WRAP);
+            if (selected != -1) {
+                slider(str("Intensidad", "Intensity"), d.intensity, 0, 100, v -> d.intensity = v);
+                slider(str("Separación", "Spacing"), d.spacing, 0, 100, v -> d.spacing = v);
+                toggle(str("Animar adorno", "Animate decoration"), d.animate, on -> {
+                    d.animate = on;
+                    sample.showTab(tab);
+                });
+                label(str("Color", "Color"), true);
+                options(es ? new String[]{"Automático", "Personalizado"} : new String[]{"Auto", "Custom"},
+                        d.color == 0 ? 0 : 1, 2, i -> {
+                            d.color = i == 0 ? 0 : Color.HSVToColor(hsv);
+                            render();
+                        });
+                if (d.color != 0) {
+                    slider(str("Tono", "Hue"), Math.round(hsv[0]), 0, 359, v -> tone(0, v));
+                    slider(str("Saturación", "Saturation"), Math.round(hsv[1] * 100), 0, 100, v -> tone(1, v / 100f));
+                    slider(str("Brillo", "Brightness"), Math.round(hsv[2] * 100), 0, 100, v -> tone(2, v / 100f));
+                }
+                page.addView(choice(str("Repetir vista previa", "Replay preview"), false,
+                        () -> { scroll.smoothScrollTo(0, 0); sample.showTab(tab); }), MATCH, WRAP);
+            }
+            toggle(str("Aplicar adorno a todas las carpetas", "Apply decoration to all folders"),
+                    d.all, on -> d.all = on);
+        }
+
+        private void tone(int index, float value) {
+            hsv[index] = value;
+            d.color = Color.HSVToColor(hsv);
+        }
+
+        private void widgets() {
+            DockWidgets widgets = DockWidgets.INSTANCE;
+            SharedPreferences prefs = widgets.prefs(d.launcher);
+            String current = FolderShelf.current(d.launcher, d.id);
+            label(str("Widgets de esta carpeta", "Widgets in this folder"), true);
+            String empty = null;
+            for (int i = 0; i < 4; i++) {
+                String key = FolderShelf.widgetKey(d.id, i);
+                if (prefs.getInt(key, 0) <= 0) {
+                    if (empty == null) empty = key;
+                    continue;
+                }
+                CharSequence provider = widgets.labelForProvider(d.launcher, widgets.info(d.launcher, key));
+                String text = provider == null ? str("Widget no disponible", "Unavailable widget") : provider.toString();
+                page.addView(choice((i + 1) + "   " + text, key.equals(current), () -> pick(key)), MATCH, WRAP);
+            }
+            if (empty != null) {
+                String slot = empty;
+                page.addView(choice(str("+  Añadir widget", "+  Add widget"), false, () -> pick(slot)), MATCH, WRAP);
+            }
+            label(str("Toca un widget para cambiarlo o quitarlo. El selector guarda estos cambios por separado. Puedes añadir hasta cuatro.",
+                    "Tap a widget to replace or remove it. The picker saves these changes separately. You can add up to four."), false);
+        }
+
+        private void pick(String key) {
+            if (!d.editable() || !d.available(WIDGETS)) return;
+            picking = true;
+            DockWidgetPickerActivity.Companion.open$lawnchair(d.launcher, key, null);
+        }
+
+        private void options(String[] names, int selected, int columns, IntConsumer select) {
+            LinearLayout row = null;
+            for (int i = 0; i < names.length; i++) {
+                if (i % columns == 0) row = row();
+                final int index = i;
+                cell(row, choice(names[i], i == selected, () -> select.accept(index)));
+            }
+        }
+
+        private void slider(String text, int value, int min, int max, IntConsumer changed) {
+            TextView caption = label(text + "   " + value, true);
+            SeekBar bar = new SeekBar(c);
+            bar.setContentDescription(text);
+            bar.setMin(min);
+            bar.setMax(max);
+            bar.setProgress(value);
+            bar.setMinimumHeight(dp(48));
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int v, boolean user) {
+                    if (!user) return;
+                    changed.accept(v);
+                    caption.setText(text + "   " + v);
+                    sample.showTab(tab);
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+            });
+            page.addView(bar, MATCH, WRAP);
+        }
+
+        private Switch toggle(String text, boolean state, java.util.function.Consumer<Boolean> listener) {
+            Switch toggle = new Switch(c);
+            toggle.setText(text);
+            toggle.setTextSize(16);
+            toggle.setMinHeight(dp(56));
+            toggle.setSwitchPadding(dp(14));
+            toggle.setChecked(state);
+            toggle.setOnCheckedChangeListener((v, checked) -> listener.accept(checked));
+            page.addView(toggle, MATCH, WRAP);
+            return toggle;
+        }
+
+        private TextView label(String title, boolean heading) {
+            TextView v = new TextView(c);
+            v.setText(title);
+            v.setTextSize(heading ? 16 : 14);
+            v.setTypeface(Typeface.DEFAULT, heading ? Typeface.BOLD : Typeface.NORMAL);
+            v.setPadding(dp(5), dp(heading ? 12 : 5), dp(5), dp(8));
+            if (!heading) v.setAlpha(.82f);
+            page.addView(v, MATCH, WRAP);
+            return v;
+        }
+
+        private Button choice(String text, boolean selected, Runnable listener) {
+            Button b = new Button(c, null, android.R.attr.borderlessButtonStyle);
+            b.setText(text);
+            b.setTextSize(14);
+            b.setAllCaps(false);
+            b.setGravity(Gravity.CENTER);
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setMinHeight(dp(48));
+            b.setPadding(dp(9), dp(6), dp(9), dp(6));
+            b.setOnClickListener(v -> listener.run());
+            mark(b, selected);
+            return b;
+        }
+
+        private void mark(Button b, boolean selected) {
+            GradientDrawable pill = new GradientDrawable();
+            pill.setCornerRadius(dp(15));
+            pill.setColor((selected ? 0x37000000 : 0x0c000000) | (accent & 0xffffff));
+            if (selected) pill.setStroke(Math.max(1, dp(1)), accent);
+            b.setSelected(selected);
+            b.setTypeface(Typeface.DEFAULT, selected ? Typeface.BOLD : Typeface.NORMAL);
+            b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000 | (accent & 0xffffff)), pill, null));
+            b.setTextColor(new TextView(c).getTextColors());
+        }
+
+        private void cell(LinearLayout parent, Button button) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+            lp.setMargins(dp(2), dp(2), dp(2), dp(2));
+            parent.addView(button, lp);
+        }
+
+        private LinearLayout row() {
+            LinearLayout row = new LinearLayout(c);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            page.addView(row, MATCH, WRAP);
+            return row;
+        }
+
+        private LinearLayout column() {
+            LinearLayout column = new LinearLayout(c);
+            column.setOrientation(LinearLayout.VERTICAL);
+            return column;
+        }
+
+        private String str(String spanish, String english) { return es ? spanish : english; }
+        private int dp(int value) { return Math.round(c.getResources().getDisplayMetrics().density * value); }
     }
 }

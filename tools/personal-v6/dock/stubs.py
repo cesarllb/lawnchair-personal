@@ -31,7 +31,24 @@ interface(runtime, 'Composer', '''
 ''')
 interface('androidx.compose.ui', 'Modifier')
 define('androidx.compose.ui.platform', 'AndroidCompositionLocals_androidKt',
-       'public static native androidx.compose.runtime.ProvidableCompositionLocal getLocalContext();')
+       'public static native androidx.compose.runtime.ProvidableCompositionLocal getLocalContext();'
+       'public static native androidx.compose.runtime.ProvidableCompositionLocal getLocalConfiguration();')
+interface(runtime, 'MutableIntState', 'int getIntValue(); void setIntValue(int value);')
+define(runtime, 'SnapshotIntStateKt', 'public static native MutableIntState mutableIntStateOf(int value);')
+define(runtime, 'EffectsKt', '''
+    public static native void SideEffect(kotlin.jvm.functions.Function0<kotlin.Unit> block, Composer composer, int changed);
+''')
+define(runtime + '.saveable', 'RememberSaveableKt', '''
+    public static native <T> T rememberSaveable(Object[] inputs, kotlin.jvm.functions.Function0<T> init,
+        androidx.compose.runtime.Composer composer, int changed);
+''')
+define('app.lawnchair.ui.preferences.destinations', 'DockPreferencesKt', '''
+    public static native void preferenceTabRow(int active, kotlin.jvm.functions.Function2<androidx.compose.runtime.Composer,Integer,kotlin.Unit> tabs,
+        androidx.compose.runtime.Composer composer);
+    public static native void preferenceTab(boolean active, kotlin.jvm.functions.Function0<kotlin.Unit> click,
+        kotlin.jvm.functions.Function2<androidx.compose.runtime.Composer,Integer,kotlin.Unit> text, androidx.compose.runtime.Composer composer);
+    public static native void preferenceTabText(String label, androidx.compose.runtime.Composer composer);
+''')
 prefs = 'app.lawnchair.preferences'
 define(prefs, 'BasePreferenceManager', 'public native android.content.SharedPreferences getSp();')
 define(prefs, 'PreferenceManager extends BasePreferenceManager',
@@ -42,7 +59,8 @@ define(prefs, 'PreferenceAdapterImpl<T> implements PreferenceAdapter<T>', '''
     public native androidx.compose.runtime.State<T> getState();
     public native void onChange(T value);
 ''')
-define('app.lawnchair.ui.preferences.visual', 'Finish', 'public Finish(int mode,int tint,int strength) {}')
+define('app.lawnchair.ui.preferences.visual', 'Finish', 'public Finish(int mode,int tint,int strength) {} '
+       'public native int getOpacity(); public native int getMode(); public native int getRadius();')
 
 controls = 'app.lawnchair.ui.preferences.components.controls'
 define(controls, 'ListPreferenceEntry<T>', '''
