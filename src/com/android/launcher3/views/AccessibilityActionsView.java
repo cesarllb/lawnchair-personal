@@ -63,6 +63,9 @@ public class AccessibilityActionsView extends View implements StateListener<Laun
     @Override
     public AccessibilityNodeInfo createAccessibilityNodeInfo() {
         AccessibilityNodeInfo info = super.createAccessibilityNodeInfo();
+        // Screen readers still need a direct alternative to swiping up on Home.
+        info.addAction(new AccessibilityAction(R.string.all_apps_button_label,
+                getContext().getText(R.string.all_apps_button_label)));
         for (OptionItem item : OptionsPopupView.getOptions(Launcher.getLauncher(getContext()))) {
             info.addAction(new AccessibilityAction(item.labelRes, item.label));
         }

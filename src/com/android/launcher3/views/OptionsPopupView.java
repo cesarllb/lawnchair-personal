@@ -16,11 +16,9 @@
 package com.android.launcher3.views;
 
 import static com.android.launcher3.BuildConfigs.WIDGETS_ENABLED;
-import static com.android.launcher3.LauncherState.ALL_APPS;
 import static com.android.launcher3.LauncherState.EDIT_MODE;
 import static com.android.launcher3.config.FeatureFlags.MULTI_SELECT_EDIT_MODE;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.IGNORE;
-import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_ALL_APPS_TAP_OR_LONGPRESS;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SETTINGS_BUTTON_TAP_OR_LONGPRESS;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS;
 
@@ -210,21 +208,10 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
             OptionsPopupView::toggleHomeScreenLock,
             OptionsPopupView::startSystemSettings,
             OptionsPopupView::enterHomeGardening,
-            OptionsPopupView::enterAllApps,
             OptionsPopupView::startWallpaperPicker,
             OptionsPopupView::onWidgetsClicked,
             OptionsPopupView::startSettings
         );
-    }
-
-    /**
-     * Used by the options to open All Apps.
-     */
-    public static boolean enterAllApps(View view) {
-        Launcher launcher = Launcher.getLauncher(view.getContext());
-        launcher.getStatsLogManager().keyboardStateManager().setLaunchedFromA11y(true);
-        launcher.getStateManager().goToState(ALL_APPS);
-        return true;
     }
 
     private static boolean enterHomeGardening(View view) {

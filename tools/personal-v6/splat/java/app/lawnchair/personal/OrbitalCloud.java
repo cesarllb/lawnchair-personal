@@ -23,8 +23,14 @@ final class OrbitalCloud {
     final int width, height, seed, density;
     final int[] palette = new int[256];
     private final Random rng;
+    final WallpaperField field;
 
     OrbitalCloud(int width, int height, int seed, int density, float hue) {
+        this(width, height, seed, density, hue, null);
+    }
+
+    OrbitalCloud(int width, int height, int seed, int density, float hue, WallpaperField field) {
+        this.field = field;
         this.width = width;
         this.height = height;
         this.seed = seed;
@@ -33,7 +39,10 @@ final class OrbitalCloud {
         roll = -.36f + (rng.nextFloat() - .5f) * .24f;
         inclination = .32f + .11f * rng.nextFloat();
         int rows = 23 + density * 19 / 100;
-        int capacity = 2 * rows * rows + 2600;
+        int count = 1150 + 24*density;
+        int cols = Math.max(1, (int)Math.sqrt((double)count*width/height));
+        int lines = Math.max(1, count/cols);
+        int capacity = field == null ? 2 * rows * rows + 2600 : cols*lines;
         cloud = new float[STRIDE * capacity];
         ellipses = new float[7 * capacity];
         order = new int[capacity];
@@ -51,6 +60,10 @@ final class OrbitalCloud {
             indices[t+4] = (short) (j+2);
             indices[t+5] = (short) (j+3);
         }
+        if (field != null) {
+            relief(cols, lines);
+            return;
+        }
         colors(hue);
         sky();
         background = size;
@@ -58,6 +71,27 @@ final class OrbitalCloud {
         rings();
         sphere(1.47, -.76, .67, .171, 11, true);
         sphere(-1.26, 1.23, -.64, .083, 8, true);
+    }
+
+    // Back-project a regular grid into a perspective camera at rest. A small
+    // overscan and edge clamping prevent holes at the screen boundary.
+    private void relief(int cols, int lines) {
+        System.arraycopy(field.palette, 0, palette, 0, field.palette.length);
+        float aspect = (float)width/height;
+        for (int i=0; i<3; i++) {
+            palette[229+i] = 0xff000000 | palette[field.tile(field.sample(.5f,i*.5f,aspect))];
+        }
+        double focal = Math.max(width,height)*1.4;
+        for (int j=0; j<lines; ++j) for (int i=0; i<cols; ++i) {
+            float u = ((i+.5f+((j&1)-.5f)*.45f)/cols-.5f)*1.19f+.5f;
+            float v = ((j+.5f)/lines-.5f)*1.19f+.5f;
+            int at = field.sample(u,v,aspect);
+            double z = field.depth(at);
+            double k = (6+z)/focal;
+            double x = (u-.5)*width*k, y = (v-.5)*height*k;
+            double sx = width*1.19*k/cols, sy = height*1.19*k/lines;
+            add(x,y,z,1,0,0,0,1,0, .66*sx,.65*sy,.19*(sx+sy), field.tile(at));
+        }
     }
 
     private static int mix(int a, int b, float t) {
@@ -224,13 +258,25 @@ final class OrbitalCloud {
         float cx = width*(.5f+.033f*motion*panX);
         float cy = height*(height>width ? .435f : .50f)+.032f*Math.min(width,height)*motion*panY;
         float focal = Math.min(width,height)*(1.03f+.66f*sizeControl);
+        float shiftX=0f, shiftY=0f;
+        if (field != null) {
+            // Parallel camera travel with the focus plane fixed at z=0.
+            // Different distances move by different amounts, even with no orbit.
+            float longSide = Math.max(width,height);
+            shiftX = (.58f*panX+.18f*(float)Math.sin(phase))*motion*width/longSide;
+            shiftY = (.55f*panY+.14f*(float)Math.sin(phase*1.34f))*motion*height/longSide;
+            focal = longSide*(1.4f+.14f*sizeControl);
+            cx = width*.5f - shiftX*focal/6;
+            cy = height*.5f - shiftY*focal/6;
+            yaw = pitch = 0;
+        }
         float[] r = rotation;
         r[0]=r[4]=r[8]=1; r[1]=r[2]=r[3]=r[5]=r[6]=r[7]=0;
         rotate(1,2,pitch);
         rotate(2,0,yaw);
         int count=0;
         for (int p=0; p<size; p++) {
-            if (p==background) {
+            if (field == null && p==background) {
                 rotate(0,1,roll);
                 rotate(1,2,inclination);
                 rotate(2,0,.46f*motion*(float)Math.sin(phase*.77f));
@@ -240,8 +286,8 @@ final class OrbitalCloud {
             float d=6+r[6]*x+r[7]*y+r[8]*z;
             if (d<=.1f) continue;
             float k=focal/d;
-            float u=(r[0]*x+r[1]*y+r[2]*z)/d;
-            float v=(r[3]*x+r[4]*y+r[5]*z)/d;
+            float u=(r[0]*x+r[1]*y+r[2]*z+shiftX)/d;
+            float v=(r[3]*x+r[4]*y+r[5]*z+shiftY)/d;
             float sx=cx+focal*u, sy=cy+focal*v;
 
             // A = J(camera point) * R. Screen covariance is A C A^T.

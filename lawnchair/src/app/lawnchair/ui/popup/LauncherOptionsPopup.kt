@@ -23,7 +23,6 @@ object LauncherOptionsPopup {
         LauncherOptionPopupItem("wallpaper", true),
         LauncherOptionPopupItem("widgets", true),
         LauncherOptionPopupItem("edit_dock", true),
-        LauncherOptionPopupItem("all_apps", true),
         LauncherOptionPopupItem("home_settings", true),
         LauncherOptionPopupItem("sys_settings", false),
         LauncherOptionPopupItem("default_page", false),
@@ -43,10 +42,9 @@ object LauncherOptionsPopup {
             defaultItem.identifier !in existingIds
         }
 
-        if (missingItems.isNotEmpty()) {
-            prefs2.launcherPopupOrder.set(
-                (currentOptions + missingItems).toOptionOrderString(),
-            )
+        val restoredOrder = (currentOptions + missingItems).toOptionOrderString()
+        if (restoredOrder != currentOrder) {
+            prefs2.launcherPopupOrder.set(restoredOrder)
         }
     }
 
@@ -58,7 +56,6 @@ object LauncherOptionsPopup {
         onLockToggle: (View) -> Boolean,
         onStartSystemSettings: (View) -> Boolean,
         onStartEditMode: (View) -> Boolean,
-        onStartAllApps: (View) -> Boolean,
         onStartWallpaperPicker: (View) -> Boolean,
         onStartWidgetsMenu: (View) -> Boolean,
         onStartHomeSettings: (View) -> Boolean,
@@ -104,13 +101,6 @@ object LauncherOptionsPopup {
                 LauncherEvent.LAUNCHER_SETTINGS_BUTTON_TAP_OR_LONGPRESS,
                 onStartEditMode,
             ),
-            "all_apps" to OptionItem(
-                launcher,
-                R.string.all_apps_button_label,
-                R.drawable.ic_apps,
-                LauncherEvent.LAUNCHER_ALL_APPS_TAP_OR_LONGPRESS,
-                onStartAllApps,
-            ),
             "wallpaper" to OptionItem(
                 launcher,
                 wallpaperResString,
@@ -124,13 +114,6 @@ object LauncherOptionsPopup {
                 SystemShortcut.Widgets.getDrawableId(),
                 LauncherEvent.LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS,
                 onStartWidgetsMenu,
-            ),
-            "enterAllApps" to OptionItem(
-                launcher,
-                R.string.all_apps_button_label,
-                R.drawable.ic_apps,
-                LauncherEvent.LAUNCHER_ALL_APPS_TAP_OR_LONGPRESS,
-                onStartAllApps,
             ),
             "home_settings" to OptionItem(
                 launcher,
@@ -213,11 +196,6 @@ object LauncherOptionsPopup {
                 icon = SystemShortcut.Widgets.getDrawableId(),
             )
 
-            "all_apps" -> LauncherOptionMetadata(
-                label = R.string.all_apps_button_label,
-                icon = R.drawable.ic_apps,
-            )
-
             "home_settings" -> LauncherOptionMetadata(
                 label = R.string.settings_button_text,
                 icon = R.drawable.ic_home_screen,
@@ -271,12 +249,14 @@ data class LauncherOptionMetadata(
 )
 
 fun String.toLauncherOptions(): List<LauncherOptionPopupItem> {
-    return this.split("|").map { item ->
+    return this.split("|").mapNotNull { item ->
         val (identifier, isEnabled) = when {
             item.startsWith("+") -> item.drop(1) to true
             item.startsWith("-") -> item.drop(1) to false
             else -> item to true // Default to enabled if no prefix
         }
+        // Ignore both saved forms before either the editor or the popup resolves metadata.
+        if (identifier == "all_apps" || identifier == "enterAllApps") return@mapNotNull null
         LauncherOptionPopupItem(identifier, isEnabled)
     }
 }

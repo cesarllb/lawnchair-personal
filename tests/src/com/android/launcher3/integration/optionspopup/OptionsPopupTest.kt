@@ -16,40 +16,49 @@
 
 package com.google.android.apps.nexuslauncher.integration.optionspopup
 
-import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry.getInstrumentation
+import app.lawnchair.ui.popup.LauncherOptionsPopup
+import app.lawnchair.ui.popup.toLauncherOptions
+import app.lawnchair.ui.popup.toOptionOrderString
 import com.android.launcher3.Launcher
-import com.android.launcher3.LauncherState
+import com.android.launcher3.R
 import com.android.launcher3.integration.util.LauncherActivityScenarioRule
-import com.android.launcher3.integration.util.events.ActivityTestEvents.createStateWaiter
+import com.android.launcher3.views.AccessibilityActionsView
 import com.android.launcher3.views.OptionsPopupView
-import com.google.common.truth.Truth.assertWithMessage
-import java.util.concurrent.TimeUnit
+import com.google.common.truth.Truth.assertThat
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @MediumTest
 @RunWith(AndroidJUnit4::class)
 class OptionsPopupTest {
-
-    companion object {
-        val APPS_OPTION_LABEL = "Apps list"
-    }
-
-    var targetContext: Context = getInstrumentation().targetContext
-
-    var launcherActivity = LauncherActivityScenarioRule<Launcher>(targetContext)
+    @get:Rule
+    val launcherActivity = LauncherActivityScenarioRule<Launcher>(getInstrumentation().targetContext)
 
     @Test
-    fun `test long press Apps option`() {
-        val allAppsStateWaiter = launcherActivity.createStateWaiter(LauncherState.ALL_APPS)
-        launcherActivity.executeOnLauncher {
-            val appsOption = OptionsPopupView.getOptions(it).find { it.label == APPS_OPTION_LABEL }
-            assertWithMessage("No option for apps found").that(appsOption).isNotNull()
-            appsOption!!.clickListener.onLongClick(it.rootView)
+    fun appListIsOnlyOfferedAsAnAccessibilityAction() {
+        launcherActivity.executeOnLauncher { launcher ->
+            val appList = R.string.all_apps_button_label
+            assertThat(OptionsPopupView.getOptions(launcher).map { it.labelRes })
+                .doesNotContain(appList)
+
+            val actions = requireNotNull(
+                launcher.findViewById<AccessibilityActionsView>(R.id.accessibility_action_view),
+            )
+            val node = actions.createAccessibilityNodeInfo()
+            assertThat(node.actionList.count { it.id == appList }).isEqualTo(1)
         }
-        allAppsStateWaiter.waitForSignal(TimeUnit.SECONDS.toMillis(10))
+    }
+
+    @Test
+    fun savedPopupOrdersKeepOtherSettingsAndDropBothAppListIdentifiers() {
+        val saved = "-lock|+all_apps|+widgets|-enterAllApps|all_apps|+home_settings"
+        assertThat(saved.toLauncherOptions().toOptionOrderString())
+            .isEqualTo("-lock|+widgets|+home_settings")
+        assertThat(LauncherOptionsPopup.DEFAULT_ORDER.map { it.identifier })
+            .containsNoneOf("all_apps", "enterAllApps")
     }
 }

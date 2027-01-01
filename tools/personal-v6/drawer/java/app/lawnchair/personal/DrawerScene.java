@@ -35,7 +35,7 @@ public final class DrawerScene implements Runnable, View.OnAttachStateChangeList
         if (!loaded) {
             Context context = view.getContext().getApplicationContext();
             SharedPreferences prefs = context.getSharedPreferences("home_effects_v5", 0);
-            enabled = prefs.getInt("drawer", 0) == 2 && prefs.getBoolean("drawer_3d", true);
+            enabled = prefs.getInt("drawer", 0) == 2 && prefs.getBoolean("drawer_3d", false);
             if (enabled) {
                 depth = normalize(prefs.getInt("drawer_radius", 20));
                 tint = (Math.min(100, Math.max(0, prefs.getInt("drawer_tint", 60))) * 255 + 50) / 100;

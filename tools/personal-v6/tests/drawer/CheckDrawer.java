@@ -51,7 +51,10 @@ public final class CheckDrawer {
         inactive("Gaussian mode honors an explicit 3D opt-out");
         context.prefs.values.remove("drawer_3d");
         setMode(2);
-        check(DrawerScene.enabled(scrim), "Existing Gaussian setting enables 3D without wallpaper access");
+        inactive("Gaussian blur alone never opts into a 3D scene");
+        context.prefs.values.put("drawer_3d", true);
+        setMode(2);
+        check(DrawerScene.enabled(scrim), "Explicit 3D works without wallpaper access");
     }
 
     private void rendering() {

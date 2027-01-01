@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 6.3
+# Actualización de prueba de Personal 6.4
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -11,24 +11,37 @@ python3 tests/test.py
 bash tests/check-splat.sh
 bash tests/check-search.sh
 bash tests/check-drawer.sh
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.3.apk
+bash tests/input/check.sh
+bash tests/personalize/check.sh
+out=$(mktemp -d)
+javac -d "$out" folders/java/app/lawnchair/personal/ShelfSize.java tests/folders/ShelfSizeTest.java
+java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-6.4.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
 
-## Cajón de aplicaciones en 6.3
+## Inicio, carpetas y Personalize en 6.4
 
-En **Opacidad y desenfoque → Cajón → Gaussiano**, activa **Gaussian Splatting 3D** y pulsa **Aplicar**. En inglés la ruta es **Opacity and blur → Drawer → Gaussian**. El interruptor está activado de forma predeterminada para el modo Gaussiano del cajón. Los modos Predeterminado y Transparencia conservan su comportamiento.
+El menú de Inicio y su editor omiten «App list» incluso al recuperar un orden guardado. El gesto de deslizar hacia arriba y la acción de accesibilidad para abrir el cajón siguen disponibles.
 
-El cajón dibuja su propio planeta aunque Android no facilite la imagen de fondo. Si el patrón 3D está activo en el Estudio se usan su semilla, color, forma y densidad. En los demás casos el cajón usa un diseño integrado. La perspectiva cambia al deslizar y al inclinar el teléfono. **Profundidad 3D** ajusta el encuadre y el movimiento. El control de opacidad tiñe la escena. Al 100 % se ve solo el color y se pausa la animación. El ahorro de batería y la desactivación de animaciones del sistema dejan una vista estática.
+La carpeta reserva espacio para las apps y el pie antes de calcular el alto del widget. El panel ajusta la escala con las dimensiones mínimas y el relleno del proveedor. Toca el título para ampliar el widget, usa la flecha para plegarlo y desliza sobre el título para cambiar de widget. La selección y el estado del panel se guardan por carpeta. Si solo cabe la cabecera, esta abre la vista ampliada. Si tampoco cabe, usa el acceso del pie.
 
-Al desactivar el interruptor se recupera el desenfoque gaussiano de la imagen de fondo. Ese modo depende de las imágenes que Android permita leer y puede mostrar el aviso de transparencia. El interruptor solo se guarda al aplicar cambios y no se copia a las demás zonas.
+Personalize prepara las cinco miniaturas en segundo plano y las reutiliza mientras el proceso siga activo. Si una falla, vuelve a intentarlo con menor resolución y conserva las demás. Al volver al menú se comprueban los elementos que faltan.
 
-El parche de `drawer/` coloca la escena entre el color del panel y el contenido de la lista, con el recorte de la hoja cuando corresponda. `tests/check-drawer.sh` usa dobles de Android para comprobar el ciclo de vida y la configuración. `tests/check-splat.sh` prueba la proyección geométrica y puede generar vistas de referencia, incluida una con un tinte oscuro del 60 % y profundidad 40.
+## Relieve 3D y Órbita 3D
 
-## Novedades de 6.2
+En **Opacidad y desenfoque → Cajón → Gaussiano**, activa **Gaussian Splatting 3D** y pulsa **Aplicar**. En inglés la ruta es **Opacity and blur → Drawer → Gaussian**. Gaussiano usa desenfoque 2D de forma predeterminada. Se conserva el valor guardado del interruptor 3D al actualizar. El interruptor solo afecta al cajón y se guarda al aplicar los cambios.
 
-En el **Estudio de fondos**, selecciona **Gaussian Splatting 3D** y pulsa **Aplicar**. La escena se genera a partir de una semilla e incluye un planeta, anillos, dos lunas y estrellas. El patrón activa el movimiento dinámico al seleccionarlo. La densidad regula el detalle y el control de forma ajusta el encuadre. También puedes cambiar el color, la opacidad y el movimiento. La escena está integrada en el launcher. La importación de modelos externos y la reconstrucción a partir de fotos quedan fuera de esta versión.
+El efecto 3D usa una muestra del fondo de hasta 192 píxeles de lado mayor. El color, el contraste y la altura en la imagen sugieren la distancia de cada punto. El relieve es una interpretación artística de una imagen plana. Si Android restringe el acceso, el launcher intenta obtener los colores del fondo a partir de Android 8.1 y, en último término, usa un degradado neutro. Para conservar el dibujo de la foto, aplícala desde la galería de Lawnchair. El proceso es local y no captura la pantalla.
+
+El **Estudio de fondos** ofrece **Gaussian Splatting 3D** para el relieve y **Órbita 3D** para la antigua escena de planeta, lunas y estrellas. Los diseños anteriores que usaban Gaussian Splatting 3D ahora muestran el relieve. Para recuperar el planeta, elige Órbita 3D. El cajón calcula su relieve por separado.
+
+La perspectiva del cajón cambia al deslizar y al inclinar el teléfono. **Profundidad 3D** ajusta el encuadre y el movimiento. Con un tinte del 100 % se ve solo el color y se pausa la animación. El ahorro de batería y la desactivación de animaciones del sistema dejan una vista estática.
+
+El parche de `drawer/` coloca la escena entre el color del panel y el contenido de la lista. `tests/check-drawer.sh` comprueba el ciclo de vida y la configuración con dobles de Android. `tests/input/check.sh` simula cambios de fondo, restricciones de acceso y resultados asíncronos que llegan tarde.
+
+## Proyección y búsqueda
 
 `OrbitalCloud.java` proyecta el centro y la covarianza de cada gaussiana 3D y ordena el resultado de atrás hacia delante. `SplatRenderer.java` reutiliza las texturas y envía las elipses en una sola llamada a Canvas en Android 10 y posteriores. En Android 8 y 9 con aceleración por hardware las dibuja individualmente. `Tilt.java` calibra la postura inicial al volver al escritorio y registra el sensor solo mientras el fondo dinámico puede animarse.
 
@@ -49,8 +62,11 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 2. Cambia a búsqueda, vuelve inmediatamente a Inicio y abre el editor de nuevo. Repite con etiquetas, filas y visibilidad. Cambia después las filas de la cuadrícula del escritorio. Comprueba que las columnas del dock se conservan.
 3. Elige un patrón del Estudio con degradado y movimiento dinámico. En Opacidad y desenfoque selecciona Escritorio, Gaussiano y opacidad del color del 15 %. Compara intensidades 1 y 50. Pulsa Aplicar en cada caso. Comprueba que los iconos y los widgets siguen nítidos. Repite con la zona Dock. El 100 % de opacidad del color tapa el fondo.
 4. Cambia de página, mueve un icono con adorno y desactiva el patrón. Comprueba que no quedan imágenes anteriores. Para una foto que Android no permita leer, aplícala desde la galería de Lawnchair.
-5. Aplica Gaussian Splatting 3D. Inclina el móvil en los dos ejes y observa cómo cambian la perspectiva de los anillos y la posición relativa de las lunas. Prueba el modo estático, vuelve a dinámico y activa el ahorro de batería. Guarda el diseño y vuelve a cargarlo. Comprueba también un diseño anterior.
+5. Aplica Gaussian Splatting 3D en el Estudio. Inclina el móvil en los dos ejes y comprueba el relieve sobre el fondo. Elige Órbita 3D y comprueba que aparece el planeta. Prueba el modo estático, vuelve a dinámico y activa el ahorro de batería. Guarda el diseño y vuelve a cargarlo. Comprueba también un diseño anterior.
 6. En el cajón, escribe un nombre y pulsa Enter de inmediato. Prueba con varias apps, una búsqueda sin coincidencias y una consulta vacía. Repite con el botón Buscar del teclado en pantalla. Solo debe abrirse una aplicación de la consulta actual.
-7. Con un fondo del sistema que Lawnchair no pueda leer, activa Gaussiano en el cajón y verifica que la vista previa muestre el planeta. Aplica un tinte del 60 % y profundidad 40. Abre el cajón despacio, invierte el gesto, ábrelo del todo e inclina el teléfono. Comprueba el recorte de las esquinas, la nitidez de las etiquetas y el comportamiento al abrir la búsqueda o las categorías. Repite con ahorro de batería, al girar la pantalla y al volver de otra aplicación.
+7. Activa Gaussian Splatting 3D en el cajón. Comprueba el resultado con una foto elegida en la galería de Lawnchair y con un fondo del sistema restringido. En el segundo caso espera un degradado. Aplica un tinte del 60 % y profundidad 40. Abre el cajón despacio, invierte el gesto, ábrelo del todo e inclina el teléfono. Comprueba el recorte de las esquinas, la nitidez de las etiquetas y el comportamiento al abrir la búsqueda o las categorías. Repite con ahorro de batería, al girar la pantalla y al volver de otra aplicación.
 8. Desactiva el interruptor y sal sin aplicar para verificar que el cambio se descarta. Después desactívalo, aplica y comprueba que vuelve el control de desenfoque. Comprueba que las demás zonas siguen usando su configuración anterior.
 9. Para comparar fluidez, usa el mismo diseño, densidad, movimiento y frecuencia de pantalla en ambas versiones. Restablece las estadísticas con `adb shell dumpsys gfxinfo app.lawnchair.debu6 reset`, repite los mismos gestos y captura `adb shell dumpsys gfxinfo app.lawnchair.debu6 framestats`. Las pruebas de JVM no miden tiempos del teléfono.
+10. Mantén pulsado Inicio. Revisa el menú, edita el orden y restablécelo. Comprueba que «App list» queda fuera en los tres casos y abre el cajón mediante el gesto y con TalkBack.
+11. Prueba un widget alto y otro ancho en una carpeta con pocas apps y en otra llena. Revisa las esquinas y la última fila de apps. Pliega el panel, abre el widget ampliado y comprueba la selección al volver a abrir la carpeta. Repite en horizontal y con el tamaño de pantalla aumentado.
+12. Abre y cierra Personalize varias veces seguidas desde el inicio del proceso. Comprueba que se completan las cinco miniaturas, que se conservan al volver al menú y que se pueden seleccionar.

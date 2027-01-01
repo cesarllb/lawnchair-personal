@@ -1,4 +1,4 @@
-"""Append Gaussian Splatting to Personal v6's Studio picker and LC1 designs."""
+"""Append Gaussian Splatting and Orbit to Personal v6's Studio picker and LC1 designs."""
 from pathlib import Path
 import sys
 
@@ -19,17 +19,19 @@ def once(text, old, new):
 
 def append_pattern(text):
     # Keep the ordinals of all saved patterns. The Kotlin metadata string
-    # table gains entry 11 (SPLATS) and moves the module name to index 12.
-    text = once(text, r"\u0008\n\u0008\u0086", r"\u0008\u000b\u0008\u0086")
+    # table gains entries 11 (SPLATS) and 12 (ORBIT). The module moves to 13.
+    text = once(text, r"\u0008\n\u0008\u0086", r"\u0008\u000c\u0008\u0086")
     text = once(text, r"j\u0002\u0008\n\u00a8\u0006\u000b",
-                r"j\u0002\u0008\nj\u0002\u0008\u000b\u00a8\u0006\u000c")
-    text = once(text, '        "DOODLE",', '        "DOODLE",\n        "SPLATS",')
+                r"j\u0002\u0008\nj\u0002\u0008\u000bj\u0002\u0008\u000c\u00a8\u0006\r")
+    text = once(text, '        "DOODLE",', '        "DOODLE",\n        "SPLATS",\n        "ORBIT",')
     text = once(text, "# direct methods",
-                f".field public static final enum SPLATS:{ART}\n\n# direct methods")
-    text = once(text, ".locals 7", ".locals 8")
+                f".field public static final enum SPLATS:{ART}\n\n"
+                f".field public static final enum ORBIT:{ART}\n\n# direct methods")
+    text = once(text, ".locals 7", ".locals 9")
     text = once(text, "filled-new-array/range {v0 .. v6}, [" + ART,
                 f"sget-object v7, {ART}->SPLATS:{ART}\n"
-                "    filled-new-array/range {v0 .. v7}, [" + ART)
+                f"    sget-object v8, {ART}->ORBIT:{ART}\n"
+                "    filled-new-array/range {v0 .. v8}, [" + ART)
     init = f"    sput-object v0, {ART}->DOODLE:{ART}"
     return once(text, init, init + f"""
 
@@ -37,7 +39,13 @@ def append_pattern(text):
     const-string v1, "SPLATS"
     const/4 v2, 0x7
     invoke-direct {{v0, v1, v2}}, {ART}-><init>(Ljava/lang/String;I)V
-    sput-object v0, {ART}->SPLATS:{ART}""")
+    sput-object v0, {ART}->SPLATS:{ART}
+
+    new-instance v0, {ART}
+    const-string v1, "ORBIT"
+    const/16 v2, 0x8
+    invoke-direct {{v0, v1, v2}}, {ART}-><init>(Ljava/lang/String;I)V
+    sput-object v0, {ART}->ORBIT:{ART}""")
 
 
 # The kit preserves the original binary resources. Negative IDs are local
@@ -59,12 +67,13 @@ LABELS = r"""
 .method public static studioLabel(ILandroidx/compose/runtime/Composer;I)Ljava/lang/String;
     .locals 2
     const/4 v0, -0x1
-    if-ne p0, v0, :note
+    if-ne p0, v0, :localized
     const-string v0, "Gaussian Splatting 3D"
     return-object v0
-    :note
-    const/4 v0, -0x2
-    if-ne p0, v0, :normal
+    :localized
+    if-gez p0, :normal
+    const/4 v0, -0x4
+    if-lt p0, v0, :normal
     invoke-static {}, Landroidx/compose/ui/platform/AndroidCompositionLocals_androidKt;->getLocalConfiguration()Landroidx/compose/runtime/ProvidableCompositionLocal;
     move-result-object v0
     invoke-interface {p1, v0}, Landroidx/compose/runtime/Composer;->consume(Landroidx/compose/runtime/CompositionLocal;)Ljava/lang/Object;
@@ -82,9 +91,29 @@ LABELS = r"""
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
     if-eqz v0, :english
+    const/4 v0, -0x2
+    if-ne p0, v0, :orbit_es
+    const-string v0, "Inclina el móvil para ver el relieve simulado a partir de tu foto o sus colores."
+    return-object v0
+    :orbit_es
+    const/4 v0, -0x3
+    if-ne p0, v0, :orbit_note_es
+    const-string v0, "Órbita 3D"
+    return-object v0
+    :orbit_note_es
     const-string v0, "Inclina el móvil para explorar un planeta con anillos en 3D."
     return-object v0
     :english
+    const/4 v0, -0x2
+    if-ne p0, v0, :orbit_en
+    const-string v0, "Tilt your phone to see simulated depth based on your photo or its colors."
+    return-object v0
+    :orbit_en
+    const/4 v0, -0x3
+    if-ne p0, v0, :orbit_note_en
+    const-string v0, "Orbit 3D"
+    return-object v0
+    :orbit_note_en
     const-string v0, "Tilt your phone to explore a ringed planet in 3D."
     return-object v0
     :normal
@@ -113,7 +142,10 @@ SELECT = """
     const/4 v9, 0x0
     const/16 v10, 0x1fe
     sget-object v11, Lapp/lawnchair/studio/Art;->SPLATS:Lapp/lawnchair/studio/Art;
+    if-eq v1, v11, :animated
+    sget-object v11, Lapp/lawnchair/studio/Art;->ORBIT:Lapp/lawnchair/studio/Art;
     if-ne v1, v11, :copy
+    :animated
     const/16 v10, 0x9e
     sget-object v7, Lapp/lawnchair/studio/Motion;->DYNAMIC:Lapp/lawnchair/studio/Motion;
     invoke-virtual {v0}, Lapp/lawnchair/studio/Design;->getMovement()I
@@ -146,8 +178,13 @@ def picker(text):
         marker = "    sget-object v0, Lapp/lawnchair/studio/StudioCanvasKt$WhenMappings;"
         i = text.index(marker, pos, text.index(".end method", pos))
         text = text[:i] + f"""    sget-object v0, {ART}->SPLATS:{ART}
-    if-ne p0, v0, :original_art
+    if-ne p0, v0, :orbit_art
     const/4 v0, {key:#x}
+    return v0
+    :orbit_art
+    sget-object v0, {ART}->ORBIT:{ART}
+    if-ne p0, v0, :original_art
+    const/4 v0, {key - 2:#x}
     return v0
     :original_art
 """ + text[i:]

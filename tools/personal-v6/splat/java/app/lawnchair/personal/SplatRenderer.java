@@ -25,6 +25,10 @@ import java.util.Collections;
 public final class SplatRenderer {
     private static final SplatRenderer desktop = new SplatRenderer();
     private static final SplatRenderer worker = new SplatRenderer();
+    // Studio can render both tiles in one pass. Keep their buffers separate
+    // instead of replacing the entire atlas when moving between thumbnails.
+    private static final SplatRenderer orbit = new SplatRenderer();
+    private static final SplatRenderer orbitWorker = new SplatRenderer();
     private static final SplatRenderer apps = new SplatRenderer();
     private static final SplatRenderer sample = new SplatRenderer();
     private Design preset;
@@ -42,6 +46,7 @@ public final class SplatRenderer {
     private Scene lastScene;
     private int lastTone;
     private float hue;
+    private int accent;
     private boolean useQuads = true;
     private long lastPan;
     private float panX, panY;
@@ -49,7 +54,8 @@ public final class SplatRenderer {
     private SplatRenderer() {}
 
     public static void sensors(Context context, Design design, boolean animate) {
-        boolean wanted = animate && design.getArt() == Art.SPLATS && design.getMotion() == Motion.DYNAMIC
+        boolean wanted = animate && (design.getArt() == Art.SPLATS || design.getArt() == Art.ORBIT)
+                && design.getMotion() == Motion.DYNAMIC
                 && design.getMovement() > 0 && design.getOpacity() > 0;
         if (wanted && !tracking) {
             tracking = true;
@@ -64,6 +70,8 @@ public final class SplatRenderer {
         tracking = false;
         desktop.panX = desktop.panY = 0;
         desktop.lastPan = 0;
+        orbit.panX = orbit.panY = 0;
+        orbit.lastPan = 0;
     }
 
     public static boolean isPanning() {
@@ -73,11 +81,13 @@ public final class SplatRenderer {
     public static void draw(Canvas canvas, Scene scene, Design design, float seconds, Pulse pulse) {
         if (scene.getWidth() < 1 || scene.getHeight() < 1) return;
         // Thumbnail and export jobs share a bounded cache independent of the main thread.
+        boolean planet = design.getArt() == Art.ORBIT;
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            desktop.frame(canvas, scene, design, seconds, pulse);
+            (planet ? orbit : desktop).frame(canvas, scene, design, seconds, pulse);
         } else {
-            synchronized (worker) {
-                worker.frame(canvas, scene, design, seconds, pulse);
+            SplatRenderer target = planet ? orbitWorker : worker;
+            synchronized (target) {
+                target.frame(canvas, scene, design, seconds, pulse);
             }
         }
     }
@@ -86,22 +96,34 @@ public final class SplatRenderer {
         int seed = design.getSeed() + 592019 * scene.getPage();
         int w = scene.getWidth(), h = scene.getHeight();
         int density = Math.max(0, Math.min(100, design.getDensity()));
-        float tone = hue;
-        if (scene != lastScene || design.getColor() != lastTone) {
-            tone = ArtRendererKt.access$hue(scene, design);
-            lastScene = scene;
-            lastTone = design.getColor();
+        if (design.getArt() == Art.ORBIT) {
+            float tone = hue;
+            if (scene != lastScene || design.getColor() != lastTone) {
+                tone = ArtRendererKt.access$hue(scene, design);
+                lastScene = scene;
+                lastTone = design.getColor();
+            }
+            prepare(w,h,seed,density,tone,null,0);
+        } else {
+            prepare(w,h,seed,density,0,WallpaperInput.get(),design.getColor());
         }
-        prepare(w, h, seed, density, tone);
     }
 
-    private void prepare(int w, int h, int seed, int density, float tone) {
+    private void prepare(int w, int h, int seed, int density, float tone, WallpaperField field, int color) {
         if (cloud != null && cloud.seed == seed && cloud.width == w && cloud.height == h
-                && cloud.density == density && hue == tone) return;
-        boolean recolor = atlas == null || hue != tone;
+                && cloud.density == density && hue == tone && cloud.field == field && accent == color) return;
+        boolean recolor = atlas == null || hue != tone || cloud.field != field || accent != color;
+        accent = color;
         boolean resize = cloud == null || cloud.width != w || cloud.height != h;
         hue = tone;
-        cloud = new OrbitalCloud(w, h, seed, density, hue);
+        cloud = new OrbitalCloud(w, h, seed, density, hue, field);
+        if (field != null && color != 0) {
+            for (int i=0; i<cloud.palette.length; ++i) {
+                int original = cloud.palette[i];
+                int tinted = WallpaperField.blend(original,color,.2f);
+                cloud.palette[i] = (original & 0xff000000) | (tinted & 0xffffff);
+            }
+        }
         if (recolor) {
             int side = OrbitalCloud.SIDE;
             atlas = Bitmap.createBitmap(cloud.atlas(), side, side, Bitmap.Config.ARGB_8888);
@@ -125,7 +147,7 @@ public final class SplatRenderer {
             boolean dynamic = design.getMotion() == Motion.DYNAMIC;
             float movement = design.getMotion() == Motion.STATIC ? 0 : design.getMovement() * .01f;
             float x = 0f, y = 0f;
-            if (this == desktop && dynamic && tracking) {
+            if ((this == desktop || this == orbit) && dynamic && tracking) {
                 smoothTilt();
                 x = panX;
                 y = panY;
@@ -162,12 +184,14 @@ public final class SplatRenderer {
     static void drawer(Canvas canvas, Context context, int w, int h, float time, float depth,
                        float progress, boolean animate, boolean preview) {
         SplatRenderer r = preview ? sample : apps;
-        if (r.preset == null || r.cloud == null || r.cloud.width != w || r.cloud.height != h) {
+        WallpaperField input = WallpaperInput.get();
+        if (r.preset == null || r.cloud == null || r.cloud.width != w || r.cloud.height != h
+                || r.cloud.field != input) {
             r.preset = StudioStore.INSTANCE.design(context);
             if (r.preset.getArt() == Art.SPLATS) {
                 r.prepare(new Scene(w, h, 0, Collections.emptyList()), r.preset);
             } else {
-                r.prepare(w, h, 73, 55, 206);
+                r.prepare(w,h,0,55,0,input,0);
             }
         }
         if (animate) r.smoothTilt();

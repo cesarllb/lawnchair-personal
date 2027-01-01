@@ -45,27 +45,69 @@ public class OrbitalCloudTest {
         assert (atlas[16*OrbitalCloud.SIDE+16]>>>24)>230;
         assert atlas[0]>>>24==0;
         System.out.println("PASS: ordered, bounded, positive Gaussian footprints across 15 profiles; visible="+n);
+        var source=landscape();
+        var relief=new OrbitalCloud(450,900,0,55,0,source);
+        assert source.fromPhoto;
+        assert !WallpaperField.colors(0,0xffffff,0x112233).fromPhoto;
+        int[] solid={0xff195543};
+        var one=new WallpaperField(1,1,solid);
+        assert (one.palette[one.tile(one.sample(2,-1,1))]&0xffffff)==0x195543;
+        assert source.depth(source.sample(.1f,.05f,1))>source.depth(source.sample(.6f,.98f,1));
+        check(relief,0,0,0);
+        check(relief,9,1,-1);
+        for (int i=0;i<51;i++) {
+            int seen=relief.projectDrawer(i*.1f,.8f,i*.02f,.5f,.8f,-.45f);
+            assert seen>1000;
+            for (int j=0;j<seen;j++) {
+                assert Float.isFinite(relief.depthAt(j));
+                if (j>0) assert relief.depthAt(j-1)>=relief.depthAt(j)-.00031f;
+            }
+        }
         // Reproduce the drawer setting of 40/50 at rest, with no Studio preset.
-        int open=cloud.projectDrawer(0,.8f,1,.5f,0,0);
-        float[] resting=Arrays.copyOf(cloud.xy,open*8);
+        int open=relief.projectDrawer(0,.8f,1,.5f,0,0);
+        float[] resting=Arrays.copyOf(relief.xy,open*8);
         assert open>700;
-        cloud.projectDrawer(0,.8f,.25f,.5f,0,0);
-        assert !Arrays.equals(resting,Arrays.copyOf(cloud.xy,open*8));
-        cloud.projectDrawer(0,.02f,1,.5f,0,0);
-        assert !Arrays.equals(resting,Arrays.copyOf(cloud.xy,open*8));
-        cloud.projectDrawer(0,.8f,1,.5f,-.75f,1);
-        assert !Arrays.equals(resting,Arrays.copyOf(cloud.xy,open*8));
-        assert open==cloud.projectDrawer(0,.8f,1,.5f,0,0);
-        assert Arrays.equals(resting,Arrays.copyOf(cloud.xy,open*8));
+        relief.projectDrawer(0,.8f,.25f,.5f,0,0);
+        assert !Arrays.equals(resting,Arrays.copyOf(relief.xy,open*8));
+        relief.projectDrawer(0,.02f,1,.5f,0,0);
+        assert !Arrays.equals(resting,Arrays.copyOf(relief.xy,open*8));
+        relief.projectDrawer(0,.8f,1,.5f,-.75f,1);
+        assert !Arrays.equals(resting,Arrays.copyOf(relief.xy,open*8));
+        assert open==relief.projectDrawer(0,.8f,1,.5f,0,0);
+        assert Arrays.equals(resting,Arrays.copyOf(relief.xy,open*8));
         System.out.println("PASS: opening, depth and tilt change drawer projection independently; visible="+open);
         if (args.length>0) {
-            renderMesh(cloud,open,1f,0x99191821,args[0]+"/drawer.png");
-            OrbitalCloud wide=new OrbitalCloud(960,540,73,55,206);
+            renderMesh(relief,open,1f,0x99191821,args[0]+"/drawer.png");
+            OrbitalCloud wide=new OrbitalCloud(960,540,0,55,0,source);
             renderMesh(wide,wide.projectDrawer(0,.8f,1,.5f,0,0),1f,0,args[0]+"/drawer-wide.png");
+            renderMesh(wide,wide.projectDrawer(0,.8f,1,.5f,1,-1),1f,0,args[0]+"/drawer-angle.png");
+            BufferedImage original=new BufferedImage(960,540,BufferedImage.TYPE_INT_RGB);
+            original.setRGB(0,0,960,540,landscapePixels(960,800),960*130,960);
+            ImageIO.write(original,"png",new File(args[0]+"/original-wide.png"));
             render(cloud,0,0,args[0]+"/orbit.png");
             render(cloud,2,1,args[0]+"/tilt.png");
             render(new OrbitalCloud(960,540,73,55,206),0,0,args[0]+"/wide.png");
         }
+    }
+
+    // An original, synthetic input for the camera and colour tests.
+    private static WallpaperField landscape() {
+        return new WallpaperField(192,160,landscapePixels(192,160));
+    }
+
+    private static int[] landscapePixels(int w, int h) {
+        int[] rgb=new int[w*h];
+        for (int j=0;j<h;j++) for (int i=0;i<w;i++) {
+            double x=(double)i/w,y=(double)j/h;
+            int c=mix(0x534791,0xffc080,(float)Math.min(1, y*1.95));
+            if (Math.hypot((x-.66)*w/h,y-.38)<.092) c=0xffedb5;
+            if (y>.47+.085*Math.cos(x*6-3)) c=0xe3675a;
+            if (y>.55+.09*Math.sin(x*5.7-2)) c=0xb23e61;
+            if (y>.61+.087*Math.cos(x*5.4-.2)) c=0x66295a;
+            if (y>.735+.086*Math.cos(x*7-5)) c=0x242247;
+            rgb[j*w+i]=c;
+        }
+        return rgb;
     }
 
     private static int mix(int a, int b, float f) {

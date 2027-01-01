@@ -84,7 +84,7 @@ public class Test {
    assert LiveBackdrop.preview(ctx,b)==b;
    log("preview scales and respects disabled Studio");
    p.clear();
-   p.put("drawer",2);
+   p.put("drawer",2); p.put("drawer_3d",1);
    LiveBackdrop.refresh();
    int allocated=RenderNode.created;
    expect(frame(true,true),"art","tint66334455");

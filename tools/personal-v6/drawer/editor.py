@@ -139,7 +139,7 @@ ROW = f""".class final {TOGGLE}
     invoke-static {{p1}}, {TOGGLE}->prefs({CONTEXT})Landroid/content/SharedPreferences;
     move-result-object v0
     const-string v1, "drawer_3d"
-    const/4 v2, 0x1
+    const/4 v2, 0x0
     invoke-interface {{v0, v1, v2}}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
     move-result v0
     invoke-static {{p0, v0}}, {TOGGLE}->copy([IZ)[I
@@ -169,7 +169,7 @@ ROW = f""".class final {TOGGLE}
     array-length v1, v0
     rem-int/lit8 v2, v1, 0x3
     if-nez v2, :has_flag
-    const/4 v2, 0x1
+    const/4 v2, 0x0
     return v2
     :has_flag
     add-int/lit8 v1, v1, -0x1
@@ -285,10 +285,10 @@ ROW = f""".class final {TOGGLE}
     invoke-static {{p0}}, {TOGGLE}->spanish({CONTEXT})Z
     move-result v4
     if-eqz v4, :en
-    const-string v4, "Al abrir el cajón, el planeta y sus anillos se mueven a distintas profundidades."
+    const-string v4, "Simula profundidad con tu fondo o con sus colores si Android oculta la imagen."
     goto :render
     :en
-    const-string v4, "The planet and its rings move at different depths as you open the drawer."
+    const-string v4, "Simulate depth using your wallpaper, or its colors if Android hides the image."
     :render
     const/4 v5, 0x1
     const/4 v6, 0x0
