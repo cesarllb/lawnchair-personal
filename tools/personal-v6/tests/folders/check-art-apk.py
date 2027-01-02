@@ -135,25 +135,11 @@ def check(apk, tmp):
     method(code, 'FolderOptions$Editor.tone', '.HSVToColor:', '.swatches:', 'OrnamentSwatch;.setPreviewColor:')
     method(code, 'OrnamentSwatch.setPreviewColor', 'iput ', '.color:', '.invalidateSelf:')
 
-    wheel = 'RadialFolder$WheelPlate.'
-    method(code, 'RadialFolder.dispatchTouchEvent', '.dragged:', '.position:', '.drawWheel:')
-    method(code, 'RadialFolder.drawWheel', '.setPosition:', '.artwork:', 'WheelPlate;.turned:')
-    method(code, wheel + '<init>', '.getAnimate:', '.getMotion:', 'Motion;.STATIC:', '.lastTurn:')
-    method(code, wheel + 'turned', 'Motion;.STATIC:', '.uptimeMillis:', 'iput-wide', '.lastTurn:',
-           '.moving:', 'if-eqz', '.invalidate:')
-    moving = method(code, wheel + 'moving', 'Motion;.STATIC:', 'if-eq ', 'Motion;.DYNAMIC:',
-                    'if-eq ', '.uptimeMillis:', '.lastTurn:', 'sub-long', '#int 1250 ', 'cmp-long',
-                    'if-gtz', '.isShowing:', '.hasWindowFocus:', '.areAnimatorsEnabled:', 'if-eqz',
-                    '.isPowerSaveMode:', 'if-nez')
-    # Static motion, an expired interactive window, disabled animations and
-    # battery saver must all reach the same false return.
-    off = re.search(r'\|([0-9a-f]+): const/4 v\d+, #int 0 ', moving)[1]
-    for gate in ('STATIC:', 'cmp-long', 'areAnimatorsEnabled:', 'isPowerSaveMode:'):
-        assert re.search(r'if-\w+ [^\n]+, ([0-9a-f]+)', moving.split(gate, 1)[1])[1] == off, gate
-    method(code, wheel + 'onDraw', '.moving:', '.angle:', '.rotation:', '.postOnAnimationDelayed:',
-           '.stop:', 'FolderArt;.draw:' + DRAW)
-    method(code, wheel + 'run', '.moving:', '.invalidate:')
-    method(code, wheel + 'stop', '.removeCallbacks:', '.pending:', '.last:')
+    method(code, 'LargeFolderPanel.clip', 'FolderTriangle;.path:', 'FolderSilhouette;.custom:',
+           'FolderSilhouette;.path:', 'Path;.addRoundRect:')
+    method(code, 'LargeFolderPanel.draw', 'FolderSilhouette;.custom:', '.drawPath:', '.rim:', '.hub:', 'RadialFolder;.draw:')
+    method(code, 'RadialFolder.draw', '.iconSize:', '.centerX:', '.centerY:', '.setBounds:', '.opacity:', '.draw:', '.badges:')
+    method(code, 'FolderSample.rotate', 'OrbitWheel;.begin:', 'OrbitWheel;.move:')
 
 
 if __name__ == '__main__':

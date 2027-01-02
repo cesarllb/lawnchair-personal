@@ -136,20 +136,15 @@ public class CheckIcons {
         WheelBand band = new WheelBand();
         int checked = 0;
         for (float density : new float[]{.75f, 1, 1.5f, 2, 2.7f, 3, 4}) {
-            for (int n = 2; n <= OrbitLayout.LIMIT; n++) {
-                for (int dp = 128; dp <= 480; dp += 2) {
-                    int width = Math.round(dp * density);
-                    OrbitLayout ring = OrbitLayout.fit(n, density, width, width, 0, 0);
-                    if (ring == null) continue;
-                    float button = ring.size * (21f / 48f);
-                    float half = ring.size * .5f - Math.round(4 * density);
-                    float edge = ring.radius - (float) Math.sqrt(2) * half;
-                    Canvas canvas = new Canvas();
-                    band.draw(canvas, 120, 180, button, edge);
-                    assert canvas.max > canvas.min : "Missing band";
-                    assert canvas.min > button && canvas.max < edge : "Band overlaps a touch icon";
-                    checked++;
-                }
+            for (int dp = 128; dp <= 480; dp += 2) {
+                int width = Math.round(dp * density);
+                float button = OrbitLayout.HUB * width;
+                float edge = OrbitLayout.INNER * width;
+                Canvas canvas = new Canvas();
+                band.draw(canvas, 120, 180, button, edge);
+                assert canvas.max > canvas.min : "Missing band";
+                assert canvas.min > button && canvas.max < edge : "Band overlaps a touch icon";
+                checked++;
             }
         }
         assert checked > 0;

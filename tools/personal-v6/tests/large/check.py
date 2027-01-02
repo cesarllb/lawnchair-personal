@@ -13,6 +13,16 @@ with TemporaryDirectory() as out:
         file.write_text('package ' + name.rsplit('.', 1)[0] + ';\n' + body)
 
     stub('android.view.View', 'public class View {}')
+    stub('app.lawnchair.personal.RadialFolder', '''
+import android.graphics.*;
+import com.android.launcher3.folder.FolderIcon;
+public class RadialFolder {
+    RadialFolder(FolderIcon icon,LargeFolderGrid grid){}
+    void draw(Canvas c,LargeFolderPanel panel){}
+    void layout(RectF r){}
+    int index(int i){return i;}
+    float opacity(int i){return 1;}
+}''')
     stub('com.android.launcher3.folder.FolderIcon', '''
 public class FolderIcon extends android.view.View {
     public com.android.launcher3.model.data.FolderInfo mInfo;
@@ -49,16 +59,21 @@ public class Rect {
     stub('android.graphics.Path', '''
 public class Path {
     public enum Direction {CW}
+    public final java.awt.geom.Path2D.Float geometry=new java.awt.geom.Path2D.Float();
     public int arcs, rects;
     public boolean closed;
     public float radius, sweep;
-    public void rewind() { arcs=rects=0; closed=false; sweep=0; }
+    public void rewind() { arcs=rects=0; closed=false; sweep=0; geometry.reset(); }
+    public void moveTo(float x,float y){geometry.moveTo(x,y);}
+    public void cubicTo(float x1,float y1,float x2,float y2,float x,float y){
+        geometry.curveTo(x1,y1,x2,y2,x,y);
+    }
     public void arcTo(RectF r,float angle,float amount,boolean move) {
         assert move == (arcs == 0) && r.width() > 0 && Math.abs(r.width()-r.height()) < .001;
         arcs++;
         sweep+=amount;
     }
-    public void close() { closed=true; }
+    public void close() { closed=true; if(arcs==0)geometry.closePath(); }
     public void addRoundRect(RectF r,float x,float y,Direction d) {
         assert x==y && x>0 && r.width()>0 && r.height()>0;
         radius=x;
@@ -123,6 +138,7 @@ public class DotRenderer {
 }''')
     run(['javac', '--release', '8', '-Xlint:-options', '-sourcepath', out, '-d', out,
          *[str(source / (name + '.java')) for name in (
-             'LargeFolderGrid', 'LargeFolderPanel', 'FolderPattern', 'FolderTriangle', 'FolderLook')],
+             'LargeFolderGrid', 'LargeFolderPanel', 'FolderPattern', 'FolderTriangle', 'FolderLook',
+             'FolderSilhouette', 'OrbitLayout', 'WheelBand')],
          str(here / 'CheckLarge.java')], check=True)
     run(['java', '-ea', '-cp', out, 'app.lawnchair.personal.CheckLarge'], check=True)

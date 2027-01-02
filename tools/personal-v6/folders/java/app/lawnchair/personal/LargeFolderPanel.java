@@ -21,6 +21,9 @@ public final class LargeFolderPanel {
     public float scale;
     private int kind = ONE_UI, w = 2, h = 2;
     private Path outline;
+    private final RectF shapeBounds = new RectF();
+    public RadialFolder wheel;
+    private static final ThreadLocal<WheelBand> BANDS = ThreadLocal.withInitial(WheelBand::new);
     private final FolderTriangle triangle = new FolderTriangle();
     private final Paint spot = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -28,28 +31,38 @@ public final class LargeFolderPanel {
         kind = FolderLook.format(icon.mInfo);
         w = icon.mInfo.spanX;
         h = icon.mInfo.spanY;
+        if (kind == RADIAL) wheel = new RadialFolder(icon, page(0));
     }
 
     public LargeFolderGrid page(int index) {
         return new LargeFolderGrid(kind, w, h, totals.length - 1, index);
     }
 
+    /** Studio ornaments and the close animation follow the outline, excluding page dots. */
+    public RectF visualBounds(RectF plate) {
+        return FolderSilhouette.custom(kind) ? shapeBounds : plate;
+    }
+
     public void clip(Path path, RectF plate, float radius) {
         outline = path;
         if (kind == TRIANGLE) triangle.path(path, plate.centerX(), plate.centerY(), plate.width());
+        else if (FolderSilhouette.custom(kind)) FolderSilhouette.path(path, shapeBounds, kind);
         else path.addRoundRect(plate, radius, radius, Path.Direction.CW);
     }
 
     public void draw(Canvas canvas, RectF plate, float radius, Paint fill) {
-        if (kind == TRIANGLE) canvas.drawPath(outline, fill);
+        if (kind == TRIANGLE || FolderSilhouette.custom(kind)) canvas.drawPath(outline, fill);
         else canvas.drawRoundRect(plate, radius, radius, fill);
         rim(canvas, plate, radius, fill.getColor());
-        if (trio(kind)) hub(canvas, cells, kind, spot);
+        if (trio(kind) || kind == RADIAL) hub(canvas, cells, kind, spot);
+        if (wheel != null) wheel.draw(canvas, this);
     }
 
     static void hub(Canvas canvas, RectF bounds, int type, Paint paint) {
         float x = bounds.centerX(), y = bounds.top + bounds.height() * LargeFolderGrid.hubY(type);
-        float radius = Math.min(bounds.width(), bounds.height()) * .077f;
+        float side = Math.min(bounds.width(), bounds.height());
+        float radius = side * OrbitLayout.HUB;
+        if (type == RADIAL) BANDS.get().draw(canvas, x, y, radius, side * OrbitLayout.INNER);
         paint.setColor(0x660b101e);
         canvas.drawCircle(x, y, radius, paint);
         paint.setColor(0x65ffffff);
@@ -72,22 +85,28 @@ public final class LargeFolderPanel {
         float shortSide = Math.min(plate.width(), plate.height());
         if (shortSide <= 0) return 0;
         float indicator = plate.bottom - content.bottom;
-        if (trio(kind) || kind == ONE_UI) {
-            float limit = trio(kind) ? shortSide : shortSide * 1.18f;
+        boolean shaped = FolderSilhouette.custom(kind);
+        boolean square = trio(kind) || kind == RADIAL || (shaped && w == h);
+        if (square || kind == ONE_UI) {
+            float limit = square ? shortSide : shortSide * 1.18f;
             plate.inset(Math.max(0, plate.width() - limit) / 2,
                     Math.max(0, plate.height() - limit) / 2);
         }
-        float padding = Math.min(9 * density, shortSide * .052f);
+        float padding = shaped || kind == RADIAL ? shortSide * .052f : Math.min(9 * density, shortSide * .052f);
         content.set(plate);
         content.bottom -= indicator;
         // Preserve the triangle's side tangents when making room for dots.
-        if (trio(kind)) {
+        if (square) {
             content.inset(indicator / 2, 0);
-            padding *= .48f;
+            if (trio(kind)) padding *= .48f;
         }
+        // Keep the full plate for the pager, including its indicator strip.
+        // The custom silhouette and wallpaper clip end just above that strip.
+        shapeBounds.set(content);
         content.inset(padding, padding);
         cells = content;
-        return shortSide * (kind == CAPSULE || kind == CIRCLE ? .5f : .215f);
+        if (wheel != null) wheel.layout(content);
+        return shortSide * (kind == CAPSULE || kind == CIRCLE || kind == RADIAL ? .5f : .215f);
     }
 
     public int color(int original) {
@@ -101,7 +120,7 @@ public final class LargeFolderPanel {
         int alpha = color >>> 24;
         if (alpha == 0) return;
         rim.setColor((Math.round(.22f * alpha) << 24) | 0x00ffffff);
-        if (kind == TRIANGLE) canvas.drawPath(outline, rim);
+        if (kind == TRIANGLE || FolderSilhouette.custom(kind)) canvas.drawPath(outline, rim);
         else canvas.drawRoundRect(plate, radius, radius, rim);
     }
 
@@ -124,19 +143,23 @@ public final class LargeFolderPanel {
                 || totals[recorded] == 0 || start >= recorded) return;
         grid.iconSize(cells.width(), cells.height());
         dot.leftAlign = rtl;
-        for (int i = 0; i < grid.slotCount() && start + i < recorded; i++) {
-            int end = i == grid.visibleCount() ? recorded : start + i + 1;
-            int count = totals[end] - totals[start + i];
+        for (int order = 0; order < grid.slotCount(); order++) {
+            int i = grid.drawSlot(order);
+            int index = wheel == null ? start + i : wheel.index(i);
+            if (index >= recorded) continue;
+            int end = i == grid.visibleCount() ? recorded : index + 1;
+            int count = totals[end] - totals[index];
             if (count <= 0) continue;
             float size = grid.sizeAt(i);
             int side = Math.round(size);
             if (side < 1) continue;
             dot.scale = scale * Math.min(size / iconSize, 1.25f);
+            if (wheel != null) dot.scale *= wheel.opacity(i);
             int l = Math.round(cells.left + shift + grid.centerX(i, rtl) * cells.width() - side * .5f);
             int t = Math.round(cells.top + grid.centerY(i) * cells.height() - side * .5f);
-            // The outermost notification must also fit inside the capsule's
-            // rounded end. Move its anchor inward without shrinking the count.
-            int inset = kind == CAPSULE ? Math.round(side * .16f) : 0;
+            // Pull the badge anchor in from the outer edge of irregular silhouettes.
+            int inset = kind == CAPSULE || kind == RADIAL || FolderSilhouette.custom(kind)
+                    ? Math.round(side * .16f) : 0;
             dot.iconBounds.set(l + inset, t + inset, l + side - inset, t + side - inset);
             renderer.draw(canvas, dot, count);
         }

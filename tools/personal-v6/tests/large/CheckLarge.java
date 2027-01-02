@@ -21,27 +21,36 @@ public final class CheckLarge {
         FolderInfo info = icon.mInfo = new FolderInfo();
         info.spanX = w;
         info.spanY = h;
-        info.options = kind | FolderLook.CIRCULAR | 0x10;
+        info.options = kind | 0x10;
         for (int i = 0; i < count; ++i) info.getContents().add(new WorkspaceItemInfo());
         return icon;
     }
 
     private static void compatibility() {
         assert !FolderLook.large(null);
+        assert java.util.Arrays.equals(CHOICES, new int[]{ONE_UI,RADIAL,HONEYCOMB,HEART,ARC,
+                DIAMOND,FEATURE,STACK,HERO,CIRCLE,TRIANGLE,CAPSULE,CLASSIC});
+        FolderIcon old = folder(HERO,2,2,6);
+        old.mInfo.options |= RADIAL;
+        assert FolderLook.format(old.mInfo)==HERO;
+        old.mInfo.options = RADIAL;
+        assert FolderLook.format(old.mInfo)==RADIAL;
         for (int w = 1; w <= 3; ++w) for (int h = 1; h <= 3; ++h) {
             for (int kind : CHOICES) for (int count = 1; count <= 4; ++count) {
                 FolderIcon icon = folder(kind, w, h, count);
-                boolean expected = kind == ONE_UI ? w == 2 && h == 2
+                boolean expected = kind == ONE_UI ? w == h && (w == 2 || w == 3)
                         : kind == CAPSULE ? count >= 2 && (w == 1 ^ h == 1)
                         : kind == HERO ? count >= 2 && w >= 2 && h >= 2
                         : kind == TRIANGLE || kind == CIRCLE ? count >= 3 && w == h && w > 1
-                        : false;
-                assert FolderLook.large(icon) == expected;
+                        : kind != CLASSIC && count>=2 && w>=2 &&
+                          (w==h || ((kind==ARC || kind==STACK) && h==1));
+                assert FolderLook.large(icon) == expected : kind + " " + w + "x" + h + " " + count;
                 assert FolderLook.format(icon.mInfo) == (expected ? kind : CLASSIC);
-                assert FolderLook.circular(icon.mInfo);
                 icon.mInfo.container = -101;
-                assert !FolderLook.large(icon) && !FolderLook.circular(icon.mInfo);
+                assert !FolderLook.large(icon);
                 icon.mInfo.container = -100;
+                icon.mInfo.getContents().set(0, new FolderInfo());
+                assert FolderLook.large(icon) == expected;
                 icon.mInfo.getContents().set(0, new Object());
                 if (kind != ONE_UI) assert !FolderLook.large(icon);
             }
@@ -53,7 +62,7 @@ public final class CheckLarge {
         assert grid.indexAt(-.01f, .2f, rtl) == -1;
         assert grid.indexAt(.5f, 1, rtl) == -1;
         assert grid.indexAt(Float.NaN, .1f, rtl) == -1;
-        if (trio(kind)) {
+        if (trio(kind) || kind == RADIAL) {
             float y = LargeFolderGrid.hubY(kind);
             for (float dx : new float[]{-.075f, 0, .075f}) assert grid.indexAt(.5f + dx, y, rtl) == -1;
         }
@@ -69,16 +78,21 @@ public final class CheckLarge {
         for (int i = 0; i < n; ++i) {
             int expected = i < grid.visibleCount() ? i : -1;
             float x = grid.centerX(i, rtl), y = grid.centerY(i), r = grid.sizeAt(i) * .5f;
-            close(x + grid.centerX(i, !rtl), 1);
+            if (kind == STACK || kind == RADIAL) close(x,grid.centerX(i,!rtl));
+            else close(x + grid.centerX(i, !rtl), 1);
+            boolean layered = kind==STACK || kind==FEATURE;
+            assert grid.drawSlot(i)==(layered?n-i-1:i);
             assert r > 0 && r <= Math.min(x, 1 - x) * w && r <= Math.min(y, 1 - y) * h;
-            float dx = kind == ONE_UI ? .16f : .85f * r / w;
-            float dy = kind == ONE_UI ? .16f : .85f * r / h;
-            assert grid.indexAt(x - dx, y + dy, rtl) == expected;
-            assert grid.indexAt(x + dx, y - dy, rtl) == expected;
+            float f = layered ? .12f : .85f;
+            float dx = kind == ONE_UI ? .16f : f * r / w;
+            float dy = kind == ONE_UI ? .16f : f * r / h;
+            assert grid.indexAt(x - dx, y + dy, rtl) == expected : kind+" "+i+" "+grid.start()+" "+w+" "+h;
+            assert grid.indexAt(x + dx, y - dy, rtl) == expected : kind+" "+i+" "+grid.start()+" "+w+" "+h;
             for (int j = 0; j < i; ++j) {
                 float gapX = Math.abs(x - grid.centerX(j, rtl)) * w;
                 float gapY = Math.abs(y - grid.centerY(j)) * h;
-                assert Math.max(gapX, gapY) >= r + grid.sizeAt(j) * .5f : "Overlap " + i + "/" + j;
+                if (!layered) assert Math.hypot(gapX, gapY) >= r + grid.sizeAt(j) * .5f
+                        : "Overlap " + kind + " " + i + "/" + j;
             }
         }
     }
@@ -96,21 +110,22 @@ public final class CheckLarge {
         float shift = rtl ? 44 : -44;
         panel.badges(canvas, grid, grid.start(), shift, rtl);
         assert renderer.values.size() == grid.slotCount();
-        for (int i = 0; i < grid.slotCount(); ++i) {
+        for (int order = 0; order < grid.slotCount(); ++order) {
+            int i = grid.drawSlot(order);
             int first = grid.start() + i;
             int expected = first + 1;
             if (i == grid.visibleCount()) {
                 for (int j = first + 1; j < count; ++j) expected += j + 1;
             }
-            assert renderer.values.get(i) == expected;
-            assert renderer.rtl.get(i) == rtl;
+            assert renderer.values.get(order) == expected;
+            assert renderer.rtl.get(order) == rtl;
             int side = Math.round(grid.sizeAt(i));
-            // Shift badge anchors inward on the capsule's curved ends.
-            int inset = kind == CAPSULE ? Math.round(side * .16f) : 0;
-            assert renderer.sides.get(i) == side - 2 * inset;
+            // Keep badges on the inside of custom outlines.
+            int inset = kind == CAPSULE || kind == RADIAL || FolderSilhouette.custom(kind) ? Math.round(side * .16f) : 0;
+            assert renderer.sides.get(order) == side - 2 * inset;
             float x = cells.left + shift + grid.centerX(i, rtl) * cells.width();
             float y = cells.top + grid.centerY(i) * cells.height();
-            assert Math.abs(renderer.x.get(i) - x) <= 1 && Math.abs(renderer.y.get(i) - y) <= 1;
+            assert Math.abs(renderer.x.get(order) - x) <= 1 && Math.abs(renderer.y.get(order) - y) <= 1;
         }
         panel.reset(renderer, 144);
         for (int i = 0; i < count; ++i) panel.record(0);
@@ -130,7 +145,7 @@ public final class CheckLarge {
             close(plate.width(), w);
             close(plate.height(), h);
         }
-        close(radius, Math.min(w, h) * (kind == CAPSULE || kind == CIRCLE ? .5f : .215f));
+        close(radius, Math.min(w, h) * (kind == CAPSULE || kind == CIRCLE || kind == RADIAL ? .5f : .215f));
         Path clip = new Path();
         panel.clip(clip, plate, radius);
         Canvas canvas = new Canvas();
@@ -143,12 +158,15 @@ public final class CheckLarge {
             assert clip.closed && clip.arcs == 3 && canvas.outline == clip;
             close(clip.sweep, 360);
             assert canvas.paths == 2 && canvas.rects == 0;
+        } else if (FolderSilhouette.custom(kind)) {
+            assert clip.closed && !clip.geometry.getBounds2D().isEmpty() && canvas.outline == clip;
+            assert canvas.paths == 2 && canvas.rects == 0;
         } else {
             assert clip.rects == 1 && canvas.rects == 2 && canvas.paths == 0;
             close(clip.radius, canvas.radius);
         }
-        if (trio(kind)) {
-            assert canvas.circles == 3;
+        if (trio(kind) || kind==RADIAL) {
+            assert canvas.circles == (kind==RADIAL?6:3);
             close(canvas.x, cells.centerX());
             close(canvas.y, cells.top + cells.height() * LargeFolderGrid.hubY(kind));
         } else assert canvas.circles == 0;
@@ -158,7 +176,7 @@ public final class CheckLarge {
     private static void pages(int kind, int w, int h, int count) {
         LargeFolderPanel panel = new LargeFolderPanel(count, 3, true);
         panel.configure(folder(kind, w, h, count));
-        int capacity = kind == ONE_UI ? 9 : kind == HERO ? 5 : kind == CAPSULE ? Math.max(w, h) + 1 : 3;
+        int capacity = FolderPattern.capacity(kind,w,h);
         int total = panel.page(0).pageCount();
         assert total >= 1 && total <= Math.max(1, count);
         assert panel.page(-1).start() == 0;
@@ -178,11 +196,80 @@ public final class CheckLarge {
             }
             next += grid.visibleCount();
         }
-        assert next == count;
+        assert next == (kind==RADIAL?Math.min(7,count):count);
+    }
+
+    private static void radial() {
+        for (int count=2; count<=14; ++count) {
+            LargeFolderGrid grid = new LargeFolderGrid(RADIAL,2,2,count,3);
+            int n = Math.min(count,7);
+            assert grid.pageCount()==1 && grid.start()==0 && grid.visibleCount()==n;
+            grid.iconSize(256,256);
+            for (int tick=-360; tick<=360; tick+=3) {
+                float rotation = (float) Math.toRadians(tick);
+                grid.setRotation(rotation);
+                for (int i=0; i<n; ++i) {
+                    double a=rotation+2*Math.PI*i/n;
+                    float x=(float)Math.sin(a), y=-(float)Math.cos(a);
+                    close(grid.centerX(i,false),.5f+OrbitLayout.ORBIT*x);
+                    close(grid.centerY(i),.5f+OrbitLayout.ORBIT*y);
+                    for (boolean rtl : new boolean[]{false,true}) {
+                        assert grid.indexAt(grid.centerX(i,rtl),grid.centerY(i),rtl)==i;
+                        assert grid.indexAt(.5f+x*.179f,.5f+y*.179f,rtl)==-1;
+                    }
+                }
+            }
+        }
+    }
+
+    private static void silhouette(int kind,int w,int h,boolean dots) {
+        int count=FolderPattern.capacity(kind,w,h)+(dots?1:0);
+        LargeFolderPanel panel=new LargeFolderPanel(count,3,true);
+        panel.configure(folder(kind,w,h,count));
+        RectF plate=new RectF(w*180,h*212-30);
+        RectF cells=new RectF(plate.width(),plate.height()-(dots?24:0));
+        float radius=panel.layout(plate,cells);
+        Path clip=new Path();
+        panel.clip(clip,plate,radius);
+        LargeFolderGrid grid=panel.page(0);
+        grid.iconSize(cells.width(),cells.height());
+        for (int i=0;i<grid.visibleCount();++i) {
+            float size=grid.sizeAt(i);
+            double x=cells.left+grid.centerX(i,false)*cells.width();
+            double y=cells.top+grid.centerY(i)*cells.height();
+            // Sample the rounded launcher icon, including the side nearest each cutout.
+            for (int tick=0;tick<64;tick++) {
+                double a=tick*Math.PI/32, u=Math.cos(a), v=Math.sin(a);
+                double px=x+size*(Math.copySign(.25,u)+u*.25);
+                double py=y+size*(Math.copySign(.25,v)+v*.25);
+                assert clip.geometry.contains(px,py) : kind+" "+w+"x"+h+" "+i+" "+tick+" "+px+","+py;
+            }
+        }
+        if (kind==FEATURE || kind==STACK) {
+            // Shared pixels belong to the topmost layer, a visible edge to the card beneath.
+            float x=kind==FEATURE?.5f:grid.centerX(0,false)-.38f*grid.sizeAt(0)/cells.width();
+            float y=kind==FEATURE?.61f:(w==h?.64f:.60f);
+            assert grid.indexAt(x,y,false)==0 : kind+" "+w+"x"+h;
+            assert grid.indexAt(.13f,kind==FEATURE?.59f:.26f,false)==(kind==FEATURE?1:2);
+        }
+        float[] point=new float[2];
+        if (dots) {
+            plate.bottom -= 24;
+            if (w==h) plate.inset(12,0);
+        }
+        RectF actual=panel.visualBounds(plate);
+        assert actual.width()==plate.width() && actual.height()==plate.height();
+        for (int i=-32;i<=512;i++) {
+            FolderSilhouette.at(kind,i/512f,plate.width()/2,plate.height()/2,point);
+            double px=plate.centerX()+point[0], py=plate.centerY()+point[1];
+            assert clip.geometry.intersects(px-1,py-1,2,2) : kind+" "+w+"x"+h+" "+i;
+            assert !clip.geometry.contains(px-1,py-1,2,2);
+        }
     }
 
     public static void main(String[] args) {
         compatibility();
+        radial();
         LargeFolderPanel panel = new LargeFolderPanel(12, 3, true);
         assert panel.color(0xff123456) == 0x72123456;
         assert panel.color(0x00123456) == 0x00123456;
@@ -193,6 +280,10 @@ public final class CheckLarge {
         }
         for (int kind : CHOICES) if (kind != CLASSIC) {
             for (int w = 1; w <= 3; ++w) for (int h = 1; h <= 3; ++h) {
+                if (FolderSilhouette.custom(kind) && compatible(kind,w,h,6)) {
+                    silhouette(kind,w,h,false);
+                    silhouette(kind,w,h,true);
+                }
                 for (int count = 0; count <= 250; ++count) {
                     if (compatible(kind, w, h, count)) pages(kind, w, h, count);
                 }

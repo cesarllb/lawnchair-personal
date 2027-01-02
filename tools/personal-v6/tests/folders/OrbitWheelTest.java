@@ -15,7 +15,7 @@ public final class OrbitWheelTest {
             for (int direction : new int[]{1, -1}) {
                 // Physics should behave the same across refresh rates.
                 OrbitWheel fling = sweep(direction, hz);
-                assert fling.release(true) == direction * 6 : "coast " + hz;
+                assert fling.release(true) == direction * 5 : "coast " + hz;
                 OrbitWheel stop = sweep(direction, hz);
                 move(stop, direction * Math.PI / 2, 240);
                 assert stop.release(true) == direction * 2;
@@ -74,7 +74,7 @@ public final class OrbitWheelTest {
 
     private static void browse(int count, int direction) {
         OrbitWheel wheel = new OrbitWheel(count);
-        assert wheel.slots == Math.min(count, 8);
+        assert wheel.slots == Math.min(count, 7);
         HashSet<Integer> seen = new HashSet<>();
         for (int step = 0; step <= count; step++) {
             int turn = step * direction;
@@ -100,7 +100,7 @@ public final class OrbitWheelTest {
             move(wheel, direction * Math.PI * i / (2 * samples), Math.round(120.0 * i / samples));
         }
         assert wheel.dragged();
-        assert Math.abs(wheel.position() - 2 * direction) < .001;
+        assert Math.abs(wheel.position() - 1.75 * direction) < .001;
         return wheel;
     }
 

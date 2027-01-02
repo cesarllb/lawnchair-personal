@@ -16,6 +16,7 @@ import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -43,7 +44,7 @@ public final class FolderOptions implements View.OnLongClickListener {
     private final int first;
 
     public FolderOptions(Launcher launcher, FolderIcon icon) {
-        this(launcher, icon, SIZE);
+        this(launcher, icon, STYLE);
     }
 
     public FolderOptions(Launcher launcher, FolderIcon icon, int first) {
@@ -90,6 +91,9 @@ public final class FolderOptions implements View.OnLongClickListener {
         private final int height;
         private final EditText name;
         private final FolderSample sample;
+        private final TextView badge;
+        private final ImageButton spin;
+        private final int badgeWidth;
         private final OrnamentSwatch[] swatches = new OrnamentSwatch[TYPES.length];
         private final float[] hsv = new float[3];
         private int tab;
@@ -106,7 +110,7 @@ public final class FolderOptions implements View.OnLongClickListener {
             Color.colorToHSV(d.color == 0 ? accent : d.color, hsv);
             int available = c.getResources().getConfiguration().screenHeightDp;
             compact = available < 520 || c.getResources().getConfiguration().fontScale > 1.45f;
-            height = dp(Math.min(636, Math.max(216, available - (compact ? 18 : 60))));
+            height = dp(Math.min(760, Math.max(216, available - (compact ? 18 : 44))));
             root = column();
             root.setFocusableInTouchMode(true);
             GradientDrawable sheet = theme.box(theme.surface, 0);
@@ -145,6 +149,31 @@ public final class FolderOptions implements View.OnLongClickListener {
             preview.setBackground(theme.box(0xff39364d, 23));
             preview.setClipToOutline(true);
             preview.addView(sample, MATCH, MATCH);
+            int hero = dp(compact ? 168 : Math.min(242, Math.max(164, available * 29 / 100)));
+            int screen = dp(Math.min(560, c.getResources().getConfiguration().screenWidthDp) - 32);
+            int plate = Math.min((int) (screen * .54f), Math.round((hero - dp(46)) * .9f));
+            badgeWidth = Math.max(dp(46), (screen - plate) / 2 - dp(13));
+            badge = theme.text("", 12, Color.WHITE, true);
+            badge.setBackground(theme.box(0xae100c25, 14));
+            badge.setPadding(dp(9), dp(6), dp(9), dp(6));
+            badge.setGravity(Gravity.CENTER);
+            badge.setMaxWidth(badgeWidth);
+            badge.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            FrameLayout.LayoutParams badgePosition = new FrameLayout.LayoutParams(WRAP, WRAP,
+                    Gravity.TOP | Gravity.START);
+            badgePosition.topMargin = dp(10);
+            badgePosition.setMarginStart(dp(10));
+            preview.addView(badge, badgePosition);
+            spin = new ImageButton(c);
+            spin.setImageDrawable(theme.symbol(FolderTheme.SPIN, Color.WHITE, 22));
+            spin.setBackground(new InsetDrawable(theme.touch(0xae100c25, 24), dp(5)));
+            spin.setContentDescription(str("Girar vista previa", "Rotate preview"));
+            spin.setOnClickListener(v -> sample.advance());
+            FrameLayout.LayoutParams spinPosition = new FrameLayout.LayoutParams(dp(48), dp(48),
+                    Gravity.TOP | Gravity.END);
+            spinPosition.topMargin = dp(4);
+            spinPosition.setMarginEnd(dp(4));
+            preview.addView(spin, spinPosition);
             name = new EditText(c);
             name.setSingleLine(true);
             name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -172,15 +201,14 @@ public final class FolderOptions implements View.OnLongClickListener {
             });
             preview.addView(name, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
-            String[] titles = es ? new String[]{"Tamaño", "Estilo", "Apertura", "Adornos", "Widgets"}
-                    : new String[]{"Size", "Style", "Opening", "Decor", "Widgets"};
+            String[] titles = es ? new String[]{"Tamaño", "Estilos", "Fondo", "Adornos", "Widgets"}
+                    : new String[]{"Size", "Styles", "Background", "Decor", "Widgets"};
             rail = new FolderTabs(theme, d, titles, this::select);
             scroll = new FolderTabs.Pages(rail);
-            if (!compact) sample.setOnTouchListener((view, event) -> scroll.preview(event));
+            sample.setOnTouchListener((view, event) -> sample.rotate(event) || (!compact && scroll.preview(event)));
             page = column();
             page.setPadding(dp(16), dp(6), dp(16), dp(16));
             LinearLayout panel = column();
-            int hero = dp(compact ? 150 : Math.min(198, Math.max(145, available / 4)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, hero);
             lp.setMargins(dp(16), 0, dp(16), dp(6));
             // On wide or short screens scroll the preview with the content.
@@ -258,7 +286,8 @@ public final class FolderOptions implements View.OnLongClickListener {
             render();
             scroll.scrollTo(0, 0);
             if (page.isLaidOut() && from != tab && ValueAnimator.areAnimatorsEnabled()) {
-                boolean forward = (tab > from) != (page.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL);
+                boolean forward = (FolderTabs.position(tab) > FolderTabs.position(from))
+                        != (page.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL);
                 page.setTranslationX(dp(forward ? 15 : -15));
                 page.setAlpha(.55f);
                 page.animate().translationX(0).alpha(1).setDuration(160).start();
@@ -270,13 +299,23 @@ public final class FolderOptions implements View.OnLongClickListener {
             // Keep the name field and tabs in one stable position on every page.
             save.setContentDescription(save.getText() + (d.desktop ? " · " + d.width + " × " + d.height : ""));
             sample.showTab(tab);
+            updateBadge();
             switch (tab) {
                 case SIZE: size(); break;
                 case STYLE: style(); break;
-                case OPEN: opening(); break;
+                case BACKGROUND: background(); break;
                 case DECOR: decorations(); break;
                 case WIDGETS: widgets(); break;
             }
+        }
+
+        private void updateBadge() {
+            String style = d.cover && d.canCover() ? str("Portada", "Cover") : formatName(d.format());
+            String size = d.width + " × " + d.height;
+            boolean fits = badge.getPaint().measureText(style) + dp(18) <= badgeWidth;
+            badge.setText(fits ? style + "\n" + size : size);
+            badge.setContentDescription(style + ", " + size);
+            spin.setVisibility(d.format() == FolderPattern.RADIAL ? View.VISIBLE : View.GONE);
         }
 
         private void size() {
@@ -291,9 +330,12 @@ public final class FolderOptions implements View.OnLongClickListener {
             page.addView(axes, MATCH, WRAP);
             axis(axes, sizes, true);
             axis(axes, sizes, false);
-            if (mask != 511) label(str("Las medidas atenuadas no caben aquí.",
-                    "Dimmed sizes won’t fit here."), false);
-            link(str("Forma", "Layout"), formatName(d.format()), () -> select(STYLE));
+            if (mask != 511) label(str("Para usar las medidas atenuadas, deja libres las casillas junto a la carpeta o muévela a otra zona.",
+                    "For dimmed sizes, clear adjacent cells or move this folder to a free area."), false);
+            link(str("Estilo", "Style"), formatName(d.format()), () -> select(STYLE));
+            if (!d.supports(d.pattern)) label(str("Se usará Clásica. Se recordará el estilo ",
+                    "Classic will be used. Your saved layout is ") + formatName(d.pattern) + ".", false);
+            cover();
         }
 
         private void axis(LinearLayout axes, FolderSizes sizes, boolean width) {
@@ -354,7 +396,14 @@ public final class FolderOptions implements View.OnLongClickListener {
 
         private String formatName(int kind) {
             switch (kind) {
-                case FolderPattern.ONE_UI: return "One UI";
+                case FolderPattern.ONE_UI: return str("Cuadrícula", "Grid");
+                case FolderPattern.RADIAL: return "Radial";
+                case FolderPattern.HONEYCOMB: return str("Panal", "Honeycomb");
+                case FolderPattern.HEART: return str("Corazón", "Heart");
+                case FolderPattern.ARC: return str("Arco", "Arc");
+                case FolderPattern.DIAMOND: return str("Diamante", "Diamond");
+                case FolderPattern.FEATURE: return str("Protagonista", "Hero");
+                case FolderPattern.STACK: return str("Pila", "Stack");
                 case FolderPattern.HERO: return str("Destacada", "Featured");
                 case FolderPattern.CIRCLE: return str("Círculo", "Circle");
                 case FolderPattern.TRIANGLE: return str("Triángulo", "Triangle");
@@ -363,63 +412,146 @@ public final class FolderOptions implements View.OnLongClickListener {
             }
         }
 
-        private void patterns() {
-            int active = d.format();
-            int count = FolderLook.apps(d.info);
+        private void style() {
+            if (!d.desktop) {
+                label(str("Carpeta del dock", "Dock folder"), true);
+                cover();
+                return;
+            }
+            int active = d.format(), count = FolderLook.apps(d.info);
             String size = d.width + " × " + d.height;
-            caption(str("Forma de esta carpeta", "Folder layout"), size);
-            LinearLayout row = null;
-            int options = 0;
-            for (int kind : FolderPattern.CHOICES) {
-                if (!d.supports(kind)) continue;
-                if (options++ % (c.getResources().getConfiguration().fontScale > 1.2f ? 2 : 3) == 0) row = row();
-                Button card = choice(formatName(kind), active == kind, () -> {
-                    d.pattern = kind;
-                    render();
-                });
-                int shape = kind == FolderPattern.CLASSIC && d.width == 1 && d.height == 1
-                        ? sample.shape() : FolderArt.expandedShape(kind);
-                card.setTextSize(13);
-                card.setPadding(dp(2), dp(7), dp(2), dp(7));
-                card.setCompoundDrawables(null, new OrnamentSwatch(shape, accent, Ornament.NONE,
-                        d.width, d.height, dp(54)), null, null);
-                cell(row, card);
+            LinearLayout heading = row();
+            heading.addView(theme.text(str("Forma de la carpeta", "Folder layout"), 16, theme.ink, true),
+                    new LinearLayout.LayoutParams(0, WRAP, 1f));
+            Button resize = theme.button(size, () -> select(SIZE));
+            resize.setContentDescription(str("Cambiar tamaño", "Change size") + ", " + size);
+            resize.setCompoundDrawablesRelative(null, null, theme.symbol(FolderTheme.NEXT, accent, 17), null);
+            resize.setTextColor(accent);
+            resize.setBackground(new InsetDrawable(theme.touch(theme.selected, 19), 0, dp(6), 0, dp(6)));
+            resize.setPadding(dp(12), 0, dp(7), 0);
+            heading.addView(resize);
+            int mask = 0;
+            for (int h = 1; h <= 3; ++h) for (int w = 1; w <= 3; ++w)
+                if (d.fits(w,h)) mask |= FolderSizes.bit(w,h);
+
+            float scale = c.getResources().getConfiguration().fontScale;
+            int screen = c.getResources().getConfiguration().screenWidthDp;
+            int columns = screen < 340 || scale > 1.18f ? 2 : 3;
+            int length = FolderPattern.CHOICES.length;
+            for (int index = 0; index < length; index += columns) {
+                LinearLayout line = row();
+                line.setBaselineAligned(false);
+                for (int column = 0; column < columns; ++column) {
+                    int position = index + column;
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MATCH, 1);
+                    lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+                    if (position < length) {
+                        int kind = FolderPattern.CHOICES[position];
+                        FolderFit fit = new FolderFit(kind, d.width, d.height, count, mask);
+                        line.addView(tile(kind, fit, count, active == kind), lp);
+                    } else {
+                        line.addView(new View(c), lp);
+                    }
+                }
             }
-            if (!d.supports(d.pattern)) {
-                label(str("Se usará Clásica hasta que puedas volver a usar ",
-                        "Classic is used until you can switch back to ") + formatName(d.pattern), false);
-            }
+            if (!d.supports(d.pattern)) label(str("Tu estilo guardado es ", "Your saved layout is ")
+                    + formatName(d.pattern) + str(". Se recuperará cuando vuelva a ser compatible.",
+                    ". It will return when the folder supports it again."), false);
             if (count < 0) {
-                label(str("Las formas nuevas requieren una carpeta que solo contenga apps.",
-                        "The new layouts require a folder containing only apps."), false);
+                label(str("Algunos elementos de esta carpeta no admiten acceso directo.",
+                        "Some items in this folder don’t support direct launch."), false);
             } else if (active == FolderPattern.CLASSIC) {
-                if (d.width == 1 && d.height == 1) {
-                    label(str("Elige 2 × 2 para ver más formas o amplía una sola fila o columna para usar Cápsula.",
-                            "Choose 2 × 2 for more layouts or expand one row or column to use Capsule."), false);
-                } else if (!d.supports(FolderPattern.TRIANGLE)) {
-                    label(str("Círculo y Triángulo necesitan 2 × 2 o 3 × 3 y al menos tres apps.",
-                            "Circle and Triangle require 2 × 2 or 3 × 3 and at least three apps."), false);
-                }
-            } else if (active == FolderPattern.ONE_UI) {
-                label(str("Toca un icono para abrir la app o las miniaturas para abrir la carpeta.",
-                        "Tap an icon to launch its app or the thumbnails for the whole folder."), false);
+                label(str("La medida bajo cada estilo indica el tamaño que se usará al elegirlo.",
+                        "The dimensions under a layout show the size it will use."), false);
+            } else if (active == FolderPattern.RADIAL) {
+                label(str("Arrastra los iconos para girar. En el escritorio, toca el centro para abrir la carpeta.",
+                        "Drag the icons to rotate. On your home screen, tap the center to open the folder."), false);
             } else {
-                if (FolderPattern.trio(active)) {
-                    label(str("Toca una app para abrirla o el punto central para abrir la carpeta.",
-                            "Tap an app to launch it or the center dot to open the folder."), false);
-                } else if (active == FolderPattern.HERO) {
-                    label(str("La primera app de cada página ocupa más espacio. Reordena las apps en la carpeta para elegirla.",
-                            "The first app on each page is larger. Reorder apps inside the folder to choose it."), false);
-                }
-                LargeFolderGrid grid = new LargeFolderGrid(active, d.width, d.height, count, 0);
-                if (grid.pageCount() > 1) label(str("Desliza sobre la carpeta para cambiar de página.",
-                        "Swipe on the folder to turn the page.") + "  ·  " + grid.pageCount(), false);
+                label(str("Toca una app para abrirla o el fondo para ver toda la carpeta.",
+                        "Tap an app to launch it, or the background to open the whole folder."), false);
             }
-            link(str("Cambiar tamaño", "Resize"), size, () -> select(SIZE));
         }
 
-        private void style() {
-            if (d.desktop) patterns();
+        private FrameLayout tile(int kind, FolderFit fit, int apps, boolean selected) {
+            FrameLayout frame = new FrameLayout(c);
+            String title = formatName(kind);
+            String reason = null;
+            if (!fit.compatible) {
+                if (apps < 0) reason = str("No compatible", "Unavailable");
+                else reason = (FolderPattern.trio(kind) ? "3" : "2") + " apps";
+            } else if (!fit.fits) reason = str("Sin espacio", "No space");
+            String extra = reason == null ? fit.label() : reason;
+            TextView card = theme.text(title, 13, selected ? accent : theme.ink, true);
+            card.setGravity(Gravity.CENTER);
+            card.setPadding(dp(3), dp(8), dp(3), dp(7));
+            card.setCompoundDrawablePadding(dp(3));
+            FolderFit previewSize = fit.compatible ? fit : new FolderFit(kind, 2, 2, 9, 511);
+            int shape = kind == FolderPattern.CLASSIC ? FolderArt.CLASSIC : FolderArt.expandedShape(kind);
+            card.setCompoundDrawables(null, new OrnamentSwatch(shape, accent, Ornament.NONE,
+                    previewSize.width, previewSize.height, dp(66)), null, null);
+            // The compound drawable and detail share a single ripple and accessibility node.
+            LinearLayout contents = column();
+            contents.setGravity(Gravity.CENTER);
+            contents.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            contents.addView(card, MATCH, WRAP);
+            TextView note = theme.text(extra, 12, selected ? accent : theme.quiet, false);
+            note.setGravity(Gravity.CENTER);
+            note.setPadding(dp(3), 0, dp(3), dp(8));
+            contents.addView(note, MATCH, WRAP);
+            if (!fit.fits) card.setAlpha(.58f);
+            frame.setBackground(selection(selected, 18));
+            frame.setSelected(selected);
+            frame.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View host,
+                        android.view.accessibility.AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.setClassName(android.widget.RadioButton.class.getName());
+                    info.setCheckable(true);
+                    info.setChecked(selected);
+                }
+            });
+            frame.setFocusable(true);
+            frame.setContentDescription(title + ", " + extra);
+            frame.setOnClickListener(v -> choose(kind, fit, apps));
+            frame.addView(contents, MATCH, MATCH);
+            if (selected) {
+                ImageView check = new ImageView(c);
+                check.setImageDrawable(theme.symbol(FolderTheme.CHECK, theme.onAccent, 15));
+                check.setBackground(theme.box(accent, 12));
+                check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(20), dp(20),
+                        Gravity.TOP | Gravity.END);
+                lp.topMargin = dp(6);
+                lp.setMarginEnd(dp(6));
+                frame.addView(check, lp);
+            }
+            return frame;
+        }
+
+        private void choose(int kind, FolderFit fit, int apps) {
+            if (!fit.compatible) {
+                String hint = apps < 0 ? str("Reúne apps o subcarpetas para usar este diseño.",
+                        "Use apps or subfolders for this layout.")
+                        : FolderPattern.trio(kind) ? str("Añade al menos tres apps.", "Add at least three apps.")
+                        : str("Añade al menos dos apps.", "Add at least two apps.");
+                Toast.makeText(c, hint, Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (!fit.fits || !d.fits(fit.width, fit.height)) {
+                PersonalPopup.confirm(c, str("Falta espacio para ", "Not enough space for ") + formatName(kind),
+                        str("Deja libre un área de ", "Clear an area of ") + fit.label()
+                                + str(" o mueve la carpeta a otro lugar.", " or move the folder to a free spot."),
+                        str("Ver tamaños", "View sizes"), () -> select(SIZE));
+                return;
+            }
+            d.width = fit.width;
+            d.height = fit.height;
+            d.pattern = kind;
+            render();
+            if (compact) scroll.smoothScrollTo(0, 0);
+        }
+
+        private void background() {
             label(str("Fondo de todas las carpetas", "Background for all folders"), true);
             String[] modes = es ? new String[]{"Original", "Tinte", "Desenfoque"}
                     : new String[]{"Default", "Tint", "Blur"};
@@ -432,18 +564,11 @@ public final class FolderOptions implements View.OnLongClickListener {
             }
         }
 
-        private void opening() {
-            if (d.desktop) {
-                toggle(str("Apertura circular", "Circular opening"), d.circular, on -> {
-                    d.circular = on;
-                    sample.showTab(tab);
-                });
-                label(str("Gira para recorrer las apps y toca la rueda para frenarla. El centro abre la carpeta completa con sus widgets.",
-                        "Spin to browse apps and tap the wheel to stop it. The center opens the full folder with its widgets."), false);
-            }
+        private void cover() {
             Switch cover = toggle(str("Primera app como portada", "First app as cover"), d.cover, on -> {
                 d.cover = on;
                 sample.showTab(tab);
+                updateBadge();
             });
             cover.setEnabled(d.canCover());
             cover.setAlpha(d.canCover() ? 1 : .65f);
@@ -456,11 +581,6 @@ public final class FolderOptions implements View.OnLongClickListener {
         private void decorations() {
             String[] types = es ? new String[]{"Halo", "Marco", "Ondas", "Estrellas", "Flores", "Geometría"}
                     : new String[]{"Halo", "Frame", "Waves", "Stars", "Flowers", "Geometry"};
-            if (d.desktop && d.circular) {
-                label(str("Vista previa del mismo adorno", "Preview the same decoration"), true);
-                options(es ? new String[]{"Carpeta", "Rueda"} : new String[]{"Folder", "Wheel"},
-                        sample.showWheel ? 1 : 0, 2, i -> { sample.showWheel = i == 1; render(); });
-            }
             int shape = sample.shape();
             LinearLayout line = null;
             for (int i = 0; i < TYPES.length; ++i) {
@@ -611,13 +731,17 @@ public final class FolderOptions implements View.OnLongClickListener {
             return v;
         }
 
+        private android.graphics.drawable.RippleDrawable selection(boolean selected, int radius) {
+            GradientDrawable pill = theme.box(selected ? theme.selected : theme.card, radius);
+            if (selected) pill.setStroke(Math.max(1, dp(2)), accent);
+            return new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(theme.ripple), pill, null);
+        }
+
         private Button choice(String text, boolean selected, Runnable listener) {
             Button b = theme.button(text, listener);
-            GradientDrawable pill = theme.box(selected ? theme.selected : theme.card, 16);
-            if (selected) pill.setStroke(Math.max(1, dp(1.5f)), accent);
             b.setSelected(selected);
-            b.setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(theme.ripple), pill, null));
+            b.setBackground(selection(selected, 16));
             b.setTextColor(selected ? accent : theme.ink);
             b.setPadding(dp(7), dp(9), dp(7), dp(9));
             return b;

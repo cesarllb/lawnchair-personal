@@ -40,11 +40,11 @@ def check(native, personal):
            'AnimatorSet;.play:', '.addListener:')
     method(personal, 'FolderMotion$1.onAnimationEnd', '.setScaleX:', '.setScaleY:', '.setTranslationX:',
            '.setTranslationY:', '.setPivotX:', '.setPivotY:', '.setAlpha:', '.previewFade:', '.setIconVisible:')
-    method(personal, 'RadialFolder.returnToIcon', '.exit:', '.isShowing:', '.areAnimatorsEnabled:',
-           '.stopMotion:', '.getStudioBounds:', '.getLocationOnScreen:', '.getLocationOnScreen:',
-           '.setPivotX:', '.setPivotY:', '.setDuration:', '.addUpdateListener:', '.addListener:', '.start:')
-    for event in ('onViewDetachedFromWindow', 'onActivityPaused', 'onActivityDestroyed'):
-        method(personal, 'RadialFolder.' + event, '.finishNow:')
+    method(native, 'ExpandedFolderPreview.dispose', 'RadialFolder;.dispose:', '.releaseGesture:')
+    method(personal, 'RadialFolder.dispose', '.removeOnAttachStateChangeListener:', '.onViewDetachedFromWindow:')
+    method(personal, 'RadialFolder.onViewDetachedFromWindow', '.stop:', '.release:', 'RadialFolder$Slot;.clear:')
+    method(personal, 'RadialFolder$Slot.clear', 'FolderIcons;.clear:', '.setCallback:')
+    assert 'RadialFolder;.returnToIcon:' not in personal
 
 
 if __name__ == '__main__':

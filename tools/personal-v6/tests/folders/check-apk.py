@@ -26,7 +26,8 @@ def check(apk, tmp):
 
     code = dump(5)
     ordered(code, "ItemClickHandler.onClickFolderIcon", ".isDestroyed:", ".launchCoverApp:",
-            "RadialFolder;.tryOpen:", "if-nez", "Folder;.animateOpen:")
+            "Folder;.animateOpen:")
+    assert "RadialFolder;.tryOpen:" not in code
     code = dump(7)
     ordered(code, "Workspace.addToExistingFolderIfNecessary", ".getFolderCreationRadius:",
             ".mAddToExistingFolderOnDrop:", "NestedFolders;.drop:", ".deferDragViewCleanupPostAnimation:", ".acceptDrop:")
@@ -44,7 +45,15 @@ def check(apk, tmp):
     ordered(code, "PreviewItemManager.setDrawable", "NestedFolders;.badge:", ".drawable:", ".setBounds:", ".setCallback:")
     ordered(code, "Folder.replaceFolderWithFinalItem", "NestedFolders;.containsFolder:", "return-void", ".isInAppDrawer:")
     ordered(code, "ExpandedFolderPreview.<init>", "FolderLook;.large:", "if-eqz", "LargeFolderPanel;.<init>")
-    ordered(code, "ExpandedFolderPreview$Page.draw", "LargeFolderPanel;.badges:")
+    ordered(code, "ExpandedFolderPreview$Page.draw", "LargeFolderGrid;.drawSlot:", ".sizeAt:", "LargeFolderPanel;.badges:")
+    ordered(code, "ExpandedFolderPreview.trackTouch", "RadialFolder;.intercept:", ".clearPress:", ".itemAt:")
+    ordered(code, "ExpandedFolderPreview.itemAt", "RadialFolder;.itemAt:", ".appAt:")
+    ordered(code, "ExpandedFolderPreview.dispose", "RadialFolder;.dispose:", ".releaseGesture:")
+    ordered(code, "ExpandedFolderPreview.updateDrawables", "RadialFolder;.update:", ".update:")
+    ordered(code, "ExpandedFolderPreview.owns", "RadialFolder;.owns:", ".owns:")
+    ordered(code, "ExpandedFolderPreview.releaseGesture", "RadialFolder;.release:", ".mTracking:")
+    ordered(code, "ExpandedFolderPreview.draw", "LargeFolderPanel;.draw:", "LargeFolderPanel;.wheel:",
+            "return-void", "ExpandedFolderPreview$Page;.draw:")
     ordered(code, "ExpandedFolderGrid.appAt", ".indexAt:", ".mLargeGrid:", "if-eqz", "return ")
     ordered(code, "FolderIcon.updateDotInfo", "LargeFolderPanel;.reset:", "LargeFolderPanel;.record:")
     code = dump(18)
@@ -71,7 +80,8 @@ def check(apk, tmp):
     ordered(code, "FolderResize.resize", ".canEdit:", ".canPlace:", ".modifyItemInDatabase:",
             ".markCellsAsOccupiedForView:", ".onItemsChanged:")
     ordered(code, "FolderCoverModeGestureListener.onSwipeTop", ".isDestroyed:",
-            "RadialFolder;.tryOpen:", "if-nez", "Folder;.animateOpen:")
+            "Folder;.animateOpen:")
+    assert "RadialFolder;.tryOpen:" not in code
     code = dump(25)
     ordered(code, "NestedFolders.drop", "NestedModel;.canNest:", ".removeWorkspaceItem:",
             ".modifyItemInDatabase:", ".notifyItemModified:", ".onItemsChanged:")
@@ -80,25 +90,25 @@ def check(apk, tmp):
     ordered(code, "NestedPanel.goBack", ".dismiss:", ".remove:", ".render:")
     ordered(code, "FolderOptions.onLongClick", ".closeAllOpenViews:", "FolderSession;.<init>",
             "FolderSession;.editable:", "FolderOptions$Editor;.<init>", ".show:")
-    for page in ("size", "style", "opening", "decorations", "widgets"):
+    for page in ("size", "style", "background", "decorations", "widgets"):
         ordered(code, "FolderOptions$Editor.render", "FolderSample;.showTab:", f"Editor;.{page}:")
     ordered(code, "FolderOptions$Editor.pick", "FolderSession;.editable:", ".available:",
             "DockWidgetPickerActivity$Companion;.open$lawnchair:")
     ordered(code, "FolderSession.apply", ".editable:", "FolderResize;.resizeTo:", ".setTitle:",
             ".onTitleChanged:", ".reapplyItemInfo:", ".option:", "StudioStore;.setDecor:",
             "SurfaceEffects;.save:", ".onItemsChanged:")
-    ordered(code, "RadialFolder.tryOpen", "FolderLook;.circular:", ".isTouchExplorationEnabled:",
-            ".getContents:", "OrbitLayout;.fit:", ".showAtLocation:")
-    ordered(code, "RadialFolder.openFullFolder", ".dismiss:", ".current:", "Folder;.animateOpen:")
-    ordered(code, "RadialFolder.dispatchTouchEvent", ".finishEntry:", ".isRunning:", ".stopMotion:",
-            "OrbitWheel;.begin:", "OrbitWheel;.move:", "OrbitWheel;.dragged:", "OrbitWheel;.release:",
-            ".performClick:", ".settle:")
-    ordered(code, "RadialFolder.drawWheel", "OrbitWheel;.item:", ".bind:", "OrbitWheel;.angle:",
-            ".setTranslationX:", ".setTranslationY:", "OrbitWheel;.opacity:")
+    assert "RadialFolder;.tryOpen:" not in code and "RadialFolder$WheelPlate" not in code
+    assert "Apertura circular" not in code and "Circular opening" not in code
+    ordered(code, "RadialFolder.intercept", ".isTouchExplorationEnabled:", "OrbitLayout;.onRing:",
+            "OrbitWheel;.begin:", ".disallow:", "OrbitWheel;.move:", "OrbitWheel;.dragged:",
+            ".turn:", "OrbitWheel;.release:", ".settle:")
+    ordered(code, "RadialFolder.itemAt", ".slotAt:", "OrbitWheel;.item:", ".get:", "WorkspaceItemInfo;")
+    ordered(code, "RadialFolder.turn", ".setPosition:", "OrbitWheel;.angle:", ".setRotation:", ".bind:", ".invalidate:")
     ordered(code, "RadialFolder.settle", ".areAnimatorsEnabled:", "OrbitWheel;.duration:",
             ".addUpdateListener:", "ValueAnimator;.start:")
-    ordered(code, "RadialFolder.stopMotion", "ValueAnimator;.cancel:")
-    assert "ItemClickHandler;.onClickAppShortcut:" in code
+    ordered(code, "RadialFolder.stop", "ValueAnimator;.cancel:")
+    ordered(code, "LargeFolderPanel.draw", ".hub:", "RadialFolder;.draw:")
+    ordered(code, "LargeFolderPanel.badges", ".drawSlot:", "RadialFolder;.index:", ".opacity:", "DotRenderer;.draw:")
 
 
 if __name__ == "__main__":

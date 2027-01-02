@@ -26,6 +26,14 @@ final class FolderTabs extends HorizontalScrollView {
     private final IntConsumer change;
     private int selected = -1;
 
+    // Preserve the native shortcut ids, including direct links to Widgets.
+    // Swipes, keyboard focus and accessibility all follow the visual order.
+    static int position(int tab) {
+        if (tab == FolderSession.STYLE) return FolderSession.SIZE;
+        if (tab == FolderSession.SIZE) return FolderSession.STYLE;
+        return tab;
+    }
+
     FolderTabs(FolderTheme theme, FolderSession session, String[] names, IntConsumer listener) {
         super(theme.context);
         this.theme = theme;
@@ -35,7 +43,8 @@ final class FolderTabs extends HorizontalScrollView {
         setOverScrollMode(OVER_SCROLL_NEVER);
         strip = new Strip();
         buttons = new Button[names.length];
-        for (int i = 0; i < names.length; ++i) {
+        for (int n = 0; n < names.length; ++n) {
+            int i = position(n);
             if (!session.available(i)) continue;
             final int index = i;
             Button tab = theme.button(names[i], () -> {
@@ -46,9 +55,9 @@ final class FolderTabs extends HorizontalScrollView {
             tab.setEllipsize(null);
             tab.setMinWidth(theme.dp(48));
             tab.setMinimumWidth(theme.dp(48));
-            tab.setTextSize(14);
-            tab.setBackground(theme.touch(Color.TRANSPARENT, 12));
-            tab.setPadding(theme.dp(9), theme.dp(12), theme.dp(9), theme.dp(13));
+            tab.setTextSize(13);
+            tab.setBackground(theme.touch(Color.TRANSPARENT, 24));
+            tab.setPadding(theme.dp(10), theme.dp(10), theme.dp(10), theme.dp(10));
             final int column = strip.getChildCount();
             tab.setAccessibilityDelegate(new AccessibilityDelegate() {
                 @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
@@ -65,8 +74,10 @@ final class FolderTabs extends HorizontalScrollView {
 
     void move(int step) {
         if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) step *= -1;
-        for (int i = selected + step; i >= 0 && i < buttons.length; i += step) {
-            if (buttons[i] != null) { change.accept(i); return; }
+        if (selected < 0 || step == 0) return;
+        for (int i = position(selected) + step; i >= 0 && i < buttons.length; i += step) {
+            int next = position(i);
+            if (buttons[next] != null) { change.accept(next); return; }
         }
     }
 
@@ -95,7 +106,7 @@ final class FolderTabs extends HorizontalScrollView {
         Strip() {
             super(FolderTabs.this.getContext());
             setGravity(Gravity.CENTER_VERTICAL);
-            setPadding(theme.dp(6), 0, theme.dp(6), 0);
+            setPadding(theme.dp(12), 0, theme.dp(12), 0);
         }
 
         @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
@@ -106,7 +117,7 @@ final class FolderTabs extends HorizontalScrollView {
 
         private float center(int i) { return (buttons[i].getLeft() + buttons[i].getRight()) * .5f; }
         private float span(int i) {
-            return Math.max(theme.dp(24), buttons[i].getPaint().measureText(buttons[i].getText().toString()));
+            return buttons[i].getWidth() - theme.dp(2);
         }
 
         void show(int old, int current) {
@@ -134,15 +145,13 @@ final class FolderTabs extends HorizontalScrollView {
         }
 
         @Override protected void dispatchDraw(Canvas canvas) {
+            if (selected >= 0 && width > 0) {
+                pen.setColor(theme.selected);
+                float margin = theme.dp(5), radius = getHeight() / 2f;
+                canvas.drawRoundRect(start - width / 2, margin, start + width / 2,
+                        getHeight() - margin, radius, radius, pen);
+            }
             super.dispatchDraw(canvas);
-            int bottom = getHeight();
-            pen.setColor(theme.line);
-            canvas.drawRect(0, bottom - theme.dp(1), getWidth(), bottom, pen);
-            if (selected < 0) return;
-            pen.setColor(theme.accent);
-            int h = theme.dp(3);
-            canvas.drawRoundRect(start - width/2, bottom - h, start + width/2,
-                    bottom + h, h, h, pen);
         }
 
         @Override protected void onDetachedFromWindow() {

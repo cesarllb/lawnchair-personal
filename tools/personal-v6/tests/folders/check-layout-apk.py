@@ -71,7 +71,7 @@ def check_hooks(code):
 def check_links(native, personal):
     # Verify exact method descriptors and access across the DEX boundary.
     calls = re.findall(r'invoke-(\w+)(?:/range)? .*?Lapp/lawnchair/personal/'
-                       r'(LargeFolderGrid|LargeFolderPanel|FolderLook);\.([^: ]+):(\S+)', native)
+                       r'(LargeFolderGrid|LargeFolderPanel|FolderLook|RadialFolder);\.([^: ]+):(\S+)', native)
     assert calls
     for opcode, owner, name, descriptor in set(calls):
         key = 'app.lawnchair.personal.' + owner + '.' + name + ':' + descriptor

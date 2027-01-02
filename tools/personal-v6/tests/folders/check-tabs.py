@@ -159,7 +159,7 @@ public class ScrollView extends android.view.ViewGroup {
 import android.widget.Button;
 class FolderTheme {
     final android.content.Context context=new android.content.Context();
-    final int accent=0xaabbcc,quiet=0x887766,line=0;
+    final int accent=0xaabbcc,quiet=0x887766,line=0,selected=0x554477;
     int dp(int px){return px;}
     Button button(String text,Runnable click){return new Button(context,text,click);}
     Object touch(int color,int radius){return null;}
@@ -181,44 +181,49 @@ import static android.view.MotionEvent.*;
 import static app.lawnchair.personal.FolderSession.*;
 
 public class CheckTabs {
-    final String[] labels={"Size","Style","Opening","Decor","Widgets"};
+    final String[] labels={"Size","Styles","Background","Decor","Widgets"};
     final FolderTheme theme = new FolderTheme();
     final FolderTabs rail;
     final FolderTabs.Pages pages;
     final ViewGroup strip;
+    final int[] order;
     final int first,last;
     int chosen,changes;
     CheckTabs(boolean desktop, int id, boolean rtl) {
-        first=desktop ? SIZE : STYLE;
-        last=id<0 ? OPEN : desktop ? WIDGETS : DECOR;
+        order=desktop ? (id<0 ? new int[]{STYLE,SIZE,BACKGROUND} : new int[]{STYLE,SIZE,BACKGROUND,DECOR,WIDGETS})
+                : (id<0 ? new int[]{STYLE,BACKGROUND} : new int[]{STYLE,BACKGROUND,DECOR});
+        first=order[0];last=order[order.length-1];
         rail=new FolderTabs(theme,new FolderSession(desktop,id),labels,this::change);
         rail.direction=rtl ? View.LAYOUT_DIRECTION_RTL : 0;
         pages=new FolderTabs.Pages(rail);
         strip=(ViewGroup)rail.getChildAt(0);
-        assert strip.getChildCount()==last-first+1;
+        assert strip.getChildCount()==order.length;
         AccessibilityNodeInfo node=new AccessibilityNodeInfo();
         strip.onInitializeAccessibilityNodeInfo(node);
-        assert node.count==last-first+1;
-        for(int i=first;i<=last;i++){
-            Button tab=button(i); assert tab.getText().equals(labels[i]);
-            tab.l=115*(rtl?last-i:i-first);tab.r=tab.l+115;
+        assert node.count==order.length;
+        for(int i=0;i<order.length;i++){
+            Button tab=button(order[i]); assert tab.getText().equals(labels[order[i]]);
+            tab.l=115*(rtl?order.length-1-i:i);tab.r=tab.l+115;
         }
         change(first);changes=0;
     }
     void change(int index) {
-        assert index>=first&&index<=last;
+        assert button(index)!=null;
         chosen=index; changes++;
         rail.select(chosen);
-        for(int i=first;i<=last;i++){
-            Button tab=button(i);
-            assert tab.isSelected()==(i==index);
-            assert tab.ink==(i==index?theme.accent:theme.quiet);
+        for(int i=0;i<order.length;i++){
+            Button tab=button(order[i]);
+            assert tab.isSelected()==(order[i]==index);
+            assert tab.ink==(order[i]==index?theme.accent:theme.quiet);
             AccessibilityNodeInfo node=new AccessibilityNodeInfo();
             tab.delegate.onInitializeAccessibilityNodeInfo(tab,node);
-            assert node.column==i-first && node.selected==(i==index);
+            assert node.column==i && node.selected==(order[i]==index);
         }
     }
-    Button button(int i){return (Button)strip.getChildAt(i-first);}
+    Button button(int key) {
+        for(int i=0;i<order.length;i++) if(order[i]==key) return (Button)strip.getChildAt(i);
+        throw new AssertionError("Unknown tab: "+key);
+    }
     void intercept(int action,int x,int y,int count,boolean expected) {
         boolean got=pages.onInterceptTouchEvent(new MotionEvent(action,x,y,count));
         assert got==expected : "intercept action="+action+" x="+x+" expected "+expected;
@@ -239,9 +244,9 @@ public class CheckTabs {
     void navigate(boolean rtl,boolean direct){
         int dx=rtl?144:-144;
         swipe(-dx,direct);assert chosen==first&&changes==0;
-        for(int i=first+1;i<=last;i++){swipe(dx,direct);assert chosen==i;}
+        for(int i=1;i<order.length;i++){swipe(dx,direct);assert chosen==order[i];}
         int count=changes;swipe(dx,direct);assert chosen==last && count==changes;
-        for(int i=last-1;i>=first;i--){swipe(-dx,direct);assert chosen==i;}
+        for(int i=order.length-2;i>=0;i--){swipe(-dx,direct);assert chosen==order[i];}
         count=changes;button(first).performClick();assert changes==count;
         button(last).performClick();assert changes==count+1&&chosen==last;
     }
@@ -257,8 +262,8 @@ public class CheckTabs {
         assert changes==0;
         // Just below a reserved row swiping must still be possible.
         down(100,175,true);send(ACTION_MOVE,-36,175,1);send(ACTION_UP,-36,175,1);
-        assert chosen==STYLE && changes==1;
-        control.visible=View.GONE;swipe(-120,true);assert chosen==OPEN;
+        assert chosen==SIZE && changes==1;
+        control.visible=View.GONE;swipe(-120,true);assert chosen==BACKGROUND;
     }
     void reject(){
         down(200,120,true);send(ACTION_MOVE,198,121,1);send(ACTION_UP,198,121,1);
@@ -267,7 +272,7 @@ public class CheckTabs {
         down(200,120,true);send(ACTION_MOVE,80,120,1);send(ACTION_UP,80,238,1);
         down(200,120,true);send(ACTION_MOVE,60,120,1);send(ACTION_CANCEL,60,120,1);
         assert changes==0;
-        swipe(-150,true);assert chosen==STYLE;
+        swipe(-150,true);assert chosen==SIZE;
     }
     void multi(int when) {
         boolean direct=when!=1;
@@ -279,21 +284,49 @@ public class CheckTabs {
         send(ACTION_MOVE,50,120,1);
         send(ACTION_UP,50,120,1);
         assert changes==0 : "pointer interruption, path="+when;
-        swipe(-120,true);assert chosen==STYLE : "new down did not reset";
+        swipe(-120,true);assert chosen==SIZE : "new down did not reset";
     }
     void hero(boolean rtl) {
         int dx = rtl ? 144 : -144;
         pages.preview(new MotionEvent(ACTION_DOWN,200,55,1));
         pages.preview(new MotionEvent(ACTION_MOVE,200+dx,58,1));
         pages.preview(new MotionEvent(ACTION_UP,200+dx,58,1));
-        assert chosen==STYLE;
+        assert chosen==SIZE;
         pages.preview(new MotionEvent(ACTION_DOWN,200,55,1));
         pages.preview(new MotionEvent(ACTION_POINTER_DOWN,180,56,2));
         pages.preview(new MotionEvent(ACTION_MOVE,200+dx,55,1));
         pages.preview(new MotionEvent(ACTION_UP,200+dx,55,1));
-        assert chosen==STYLE;
+        assert chosen==SIZE;
+    }
+    static void footprints() {
+        for(int kind:FolderPattern.CHOICES)
+            for(int w=1;w<=3;w++)for(int h=1;h<=3;h++)
+                for(int apps=-1;apps<=3;apps++)for(int mask=0;mask<512;mask++) {
+                    FolderFit fit=new FolderFit(kind,w,h,apps,mask);
+                    int distance=Integer.MAX_VALUE;
+                    boolean compatible=false;
+                    for(int x=1;x<=3;x++)for(int y=1;y<=3;y++) {
+                        if(!FolderPattern.compatible(kind,x,y,apps)) continue;
+                        compatible=true;
+                        if((FolderSizes.bit(x,y)&mask)!=0)
+                            distance=Math.min(distance,Math.abs(x-w)+Math.abs(y-h));
+                    }
+                    assert fit.compatible==compatible;
+                    assert fit.fits==(distance<Integer.MAX_VALUE);
+                    if(fit.compatible) assert FolderPattern.compatible(kind,fit.width,fit.height,apps);
+                    if(fit.fits) {
+                        assert (FolderSizes.bit(fit.width,fit.height)&mask)!=0;
+                        assert Math.abs(fit.width-w)+Math.abs(fit.height-h)==distance;
+                    }
+                }
+        assert new FolderFit(FolderPattern.RADIAL,1,1,2,511).label().equals("2 × 2");
+        assert new FolderFit(FolderPattern.STACK,1,1,2,511).label().equals("2 × 1");
+        assert !new FolderFit(FolderPattern.TRIANGLE,1,1,2,511).compatible;
+        assert !new FolderFit(FolderPattern.RADIAL,1,1,3,1).fits;
+        System.out.println("PASS closest supported footprints across all occupancy masks and dimensions");
     }
     public static void main(String[] args){
+        footprints();
         new CheckTabs(true,42,false).hero(false);
         new CheckTabs(true,42,true).hero(true);
         System.out.println("PASS swipe on the preview and multi-touch recovery");
@@ -318,5 +351,6 @@ public class CheckTabs {
     }
 }''')
     run(['javac','--release','8','-Xlint:-options','-encoding','UTF-8','-d',out,
-        *Path(out).rglob('*.java'),source/'FolderTabs.java'],check=True)
+        *Path(out).rglob('*.java'),source/'FolderTabs.java',source/'FolderFit.java',
+        source/'FolderPattern.java',source/'FolderSizes.java'],check=True)
     run(['java','-ea','-cp',out,studio+'CheckTabs'],check=True)

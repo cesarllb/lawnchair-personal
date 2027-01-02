@@ -15,7 +15,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 
 /** One draft for all pages. Only the native picker owns Android widget IDs. */
 final class FolderSession {
-    static final int SIZE = 0, STYLE = 1, OPEN = 2, DECOR = 3, WIDGETS = 4;
+    static final int SIZE = 0, STYLE = 1, BACKGROUND = 2, DECOR = 3, WIDGETS = 4;
     private static final int COVER = 0x10;
     private static final String AREA = "folders";
     final Launcher launcher;
@@ -29,7 +29,7 @@ final class FolderSession {
 
     int width, height, mode, opacity, blur;
     int pattern;
-    boolean cover, circular, all;
+    boolean cover, all;
     Ornament ornament;
     int color, intensity, spacing;
     boolean animate;
@@ -44,7 +44,6 @@ final class FolderSession {
         width = info.spanX;
         height = info.spanY;
         pattern = FolderLook.selected(info);
-        circular = info.hasOption(FolderLook.CIRCULAR);
         cover = info.hasOption(COVER);
 
         initialFinish = SurfaceEffects.style(launcher, AREA);
@@ -71,7 +70,7 @@ final class FolderSession {
         switch (tab) {
             case SIZE: return desktop;
             case STYLE:
-            case OPEN: return true;
+            case BACKGROUND: return true;
             case DECOR: return id >= 0;
             case WIDGETS: return desktop && id >= 0;
             default: return false;
@@ -128,7 +127,6 @@ final class FolderSession {
             // Retain the choice so resizing back restores the user's layout.
             for (int kind : FolderPattern.CHOICES)
                 if (kind != FolderPattern.CLASSIC) option(kind, kind == pattern);
-            option(FolderLook.CIRCULAR, circular);
         }
         option(COVER, cover);
         if (id >= 0) {

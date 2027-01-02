@@ -26,6 +26,7 @@ final class OrnamentSwatch extends Drawable {
         glyph = FolderGlyph.supports(shape) ? new FolderGlyph(shape, width, height) : null;
         float side = size * (shape == FolderArt.WHEEL ? .98f : type == Ornament.NONE ? .88f : .69f);
         float ratio = shape == FolderArt.EXPANDED || shape == FolderArt.CAPSULE || shape == FolderArt.HERO
+                || shape == FolderArt.ARC || shape == FolderArt.STACK
                 ? Math.max(.42f, Math.min(2.38f, width / (float) height)) : 1;
         float dx = side * .5f * Math.min(1, ratio), dy = side * .5f / Math.max(1, ratio);
         float mid = size * .5f;

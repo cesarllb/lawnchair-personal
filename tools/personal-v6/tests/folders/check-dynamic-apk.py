@@ -46,8 +46,8 @@ def check(dump):
     for name, descriptor in [('watch', '(Landroid/view/View;)V'), ('revision', '()I'),
                              ('rebind', '()V'), ('refresh', '()V')]:
         public_static(code, 'LiveBackdrop.' + name, descriptor)
-    method(code, 'RadialFolder$WheelPlate.onDraw', 'FolderGlass;.draw:', 'WheelBand;.draw:')
-    method(code, 'FolderGlass.draw', 'SurfaceEffects;.backdrop:', 'LiveBackdrop;.popup:', '.draw:')
+    method(code, 'LargeFolderPanel.hub', 'WheelBand;.draw:', '.drawCircle:')
+    method(code, 'LargeFolderPanel.draw', '.drawPath:', '.rim:', '.hub:', 'RadialFolder;.draw:')
     method(code, 'FolderSample.onDraw', 'FolderScene;.background:', 'FolderGlass;.tint:',
            'FolderScene;.inside:', '.drawPath:', 'FolderArt;.draw:')
     method(code, 'FolderOptions$Editor.select', '.finishName:', 'FolderTabs;.select:', '.render:')

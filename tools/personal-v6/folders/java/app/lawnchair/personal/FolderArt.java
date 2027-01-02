@@ -14,6 +14,9 @@ public final class FolderArt {
     static final int CLASSIC = 0, COVER = 1, EXPANDED = 2, ONE_UI = 3;
     static final int DOCK = 4, WHEEL = 5, DOCK_COVER = 6;
     static final int HERO = 7, CIRCLE = 8, TRIANGLE = 9, CAPSULE = 10;
+    // Bit 0x10 is a mask modifier on compact folders, not a style id.
+    static final int RADIAL = 11, HONEYCOMB = 12, HEART = 13, ARC = 14, DIAMOND = 15;
+    static final int FEATURE = 32, STACK = 33;
 
     static int expandedShape(int kind) {
         switch (kind) {
@@ -22,7 +25,26 @@ public final class FolderArt {
             case FolderPattern.CIRCLE: return CIRCLE;
             case FolderPattern.TRIANGLE: return TRIANGLE;
             case FolderPattern.CAPSULE: return CAPSULE;
+            case FolderPattern.RADIAL: return RADIAL;
+            case FolderPattern.HONEYCOMB: return HONEYCOMB;
+            case FolderPattern.HEART: return HEART;
+            case FolderPattern.ARC: return ARC;
+            case FolderPattern.DIAMOND: return DIAMOND;
+            case FolderPattern.FEATURE: return FEATURE;
+            case FolderPattern.STACK: return STACK;
             default: return EXPANDED;
+        }
+    }
+
+    private static int silhouette(int shape) {
+        switch (shape) {
+            case HONEYCOMB: return FolderPattern.HONEYCOMB;
+            case HEART: return FolderPattern.HEART;
+            case ARC: return FolderPattern.ARC;
+            case DIAMOND: return FolderPattern.DIAMOND;
+            case FEATURE: return FolderPattern.FEATURE;
+            case STACK: return FolderPattern.STACK;
+            default: return 0;
         }
     }
 
@@ -46,8 +68,15 @@ public final class FolderArt {
         switch (shape) {
             case CIRCLE:
             case CAPSULE:
+            case RADIAL:
             case WHEEL: return .5f;
             case EXPANDED: return .17f;
+            case HONEYCOMB:
+            case HEART:
+            case ARC:
+            case DIAMOND:
+            case FEATURE:
+            case STACK:
             case HERO:
             case TRIANGLE:
             case ONE_UI: return .215f;
@@ -80,7 +109,8 @@ public final class FolderArt {
     private final RectF frame = new RectF();
     private final FolderContour edge = new FolderContour();
     private float unit, strength, pulse, time, spread;
-    private int tint, light, shade, shape;
+    private int tint, light, shade, shape, pattern;
+    private final float[] sample = new float[2];
     private boolean dock, wheel, expanded;
 
     private FolderArt() {
@@ -108,8 +138,9 @@ public final class FolderArt {
 
     private void paint(Canvas c, RectF b, int kind, int color, Decor d, float seconds) {
         float radius = rounding(kind);
-        kind &= 15;
+        kind &= ~16;
         shape = kind;
+        pattern = silhouette(kind);
         dock = kind == DOCK || kind == DOCK_COVER;
         wheel = kind == WHEEL;
         expanded = kind == EXPANDED || kind == ONE_UI || kind >= HERO;
@@ -153,6 +184,12 @@ public final class FolderArt {
 
     private void line(Canvas c, float offset, int color, float alpha, float thickness) {
         float x = edge.halfWidth + offset * unit, y = edge.halfHeight + offset * unit;
+        if (pattern != 0) {
+            frame.set(-x, -y, x, y);
+            FolderSilhouette.path(outline, frame, pattern);
+            c.drawPath(outline, ink(color, alpha, thickness));
+            return;
+        }
         if (shape == TRIANGLE) {
             triangle.path(outline, 0, 0, 2 * Math.min(x, y));
             c.drawPath(outline, ink(color, alpha, thickness));
@@ -173,6 +210,12 @@ public final class FolderArt {
     }
 
     private void point(float t) {
+        if (pattern != 0) {
+            FolderSilhouette.at(pattern, t, edge.halfWidth, edge.halfHeight, sample);
+            edge.x = sample[0];
+            edge.y = sample[1];
+            return;
+        }
         if (shape != TRIANGLE) {
             edge.at(t);
             return;
@@ -196,7 +239,7 @@ public final class FolderArt {
         line(c, 0, tint, 1, 2.55f);
         line(c, -.42f, light, .9f, .77f);
         if (!dock) line(c, wheel ? -1.85f : 1.76f, light, .39f + .12f * pulse, .62f);
-        if (shape == TRIANGLE) {
+        if (shape == TRIANGLE || pattern != 0) {
             comet(c, .08f + time * .05f, 5);
             return;
         }
@@ -228,11 +271,13 @@ public final class FolderArt {
     private void garland(Canvas c, Ornament type) {
         line(c, 0, tint, .61f, 1.36f);
         line(c, -.22f, light, .66f, .61f);
-        int count = shape == TRIANGLE ? 3 : dock || shape == COVER || shape == CAPSULE ? 2 : wheel ? 8 : 4;
+        int count = shape == TRIANGLE ? 3 : dock || shape == COVER || shape == CAPSULE ? 2
+                : shape == HONEYCOMB ? 6 : wheel ? 8 : 4;
         float size = (wheel ? 3.6f : dock ? 3.85f : expanded ? 4.25f : 4.55f) * unit;
         for (int i = 0; i < count; ++i) {
             float progress;
             if (shape == TRIANGLE) progress = i == 0 ? 0 : i == 1 ? FolderTriangle.CORNER : 1 - FolderTriangle.CORNER;
+            else if (pattern != 0) progress = (i + .5f) / count;
             else if (wheel) progress = (i + .5f) / count + time * .012f;
             else if (count == 2) progress = .88f - i * .5f;
             else if (shape == EXPANDED) progress = i * .25f;

@@ -101,7 +101,7 @@ final class FolderTheme {
     }
 
     /** Icons are strokes in a 24-unit square. Keep them independent of OEM resources. */
-    static final int CLOSE = 0, EDIT = 1, NEXT = 2, WIDE = 3, TALL = 4;
+    static final int CLOSE = 0, EDIT = 1, NEXT = 2, WIDE = 3, TALL = 4, CHECK = 5, SPIN = 6;
     Drawable symbol(int kind, int color, int size) {
         return new Symbol(kind, color, dp(size));
     }
@@ -122,6 +122,12 @@ final class FolderTheme {
             if (kind == CLOSE) {
                 path.moveTo(6,6); path.lineTo(18,18);
                 path.moveTo(18,6); path.lineTo(6,18);
+            } else if (kind == CHECK) {
+                paint.setStrokeWidth(2.7f);
+                path.moveTo(5,12); path.lineTo(9.5f,16.5f); path.lineTo(19,7);
+            } else if (kind == SPIN) {
+                path.arcTo(3, 4, 21, 20, -56, 308, false);
+                path.moveTo(7,4); path.lineTo(11,4); path.lineTo(9,8);
             } else if (kind == EDIT) {
                 path.moveTo(4,20); path.lineTo(5,15); path.lineTo(16,4);
                 path.lineTo(20,8); path.lineTo(9,19); path.close();

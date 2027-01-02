@@ -8,23 +8,26 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 /** Additional flags in the existing FolderInfo.options column. */
 public final class FolderLook {
     static final int ONE_UI = FolderPattern.ONE_UI;
-    static final int CIRCULAR = 0x40;
     private static final int DESKTOP = -100;
 
     private FolderLook() {}
 
     static int selected(FolderInfo info) {
+        // Older builds stored a popup preference in the Radial bit alongside a
+        // separate desktop style. Preserve that style until the next edit.
         for (int kind : FolderPattern.CHOICES) {
-            if (kind != 0 && info.hasOption(kind)) return kind;
+            if (kind != 0 && kind != FolderPattern.RADIAL && info.hasOption(kind)) return kind;
         }
-        return FolderPattern.CLASSIC;
+        return info.hasOption(FolderPattern.RADIAL) ? FolderPattern.RADIAL : FolderPattern.CLASSIC;
     }
 
     // A pair or a custom item cannot be launched as an individual app.
     static int apps(FolderInfo info) {
         java.util.List<?> contents = info.getContents();
-        for (int i = 0; i < contents.size(); ++i)
-            if (!(contents.get(i) instanceof WorkspaceItemInfo)) return -1;
+        for (int i = 0; i < contents.size(); ++i) {
+            Object item = contents.get(i);
+            if (!(item instanceof WorkspaceItemInfo) && !(item instanceof FolderInfo)) return -1;
+        }
         return contents.size();
     }
 
@@ -37,9 +40,5 @@ public final class FolderLook {
 
     public static boolean large(View view) {
         return view instanceof FolderIcon && format(((FolderIcon) view).mInfo) != FolderPattern.CLASSIC;
-    }
-
-    static boolean circular(FolderInfo info) {
-        return info != null && info.container == DESKTOP && info.hasOption(CIRCULAR);
     }
 }

@@ -148,7 +148,7 @@ public class CheckArt {
     static void shapes() {
         FolderInfo f = new FolderInfo();
         assert shape(null) == CLASSIC && shape(f) == CLASSIC;
-        f.options = 0x10 | FolderLook.CIRCULAR;
+        f.options = 0x10 | FolderPattern.RADIAL;
         assert shape(f) == CLASSIC;
         f.getContents().add(new Object());
         f.getContents().add(new WorkspaceItemInfo());
@@ -167,9 +167,19 @@ public class CheckArt {
             int expected = (w == 1 && h == 1) ? COVER : EXPANDED;
             assert shape(f) == expected;
             f.options |= FolderLook.ONE_UI;
-            assert shape(f) == ((w == 2 && h == 2) ? ONE_UI : expected);
+            assert shape(f) == ((w == h && (w == 2 || w == 3)) ? ONE_UI : expected);
         }
         close(rounding(WHEEL), .5);
+        f.spanX=f.spanY=2;
+        f.getContents().add(new FolderInfo());
+        int[] layouts = {FolderPattern.RADIAL,FolderPattern.HONEYCOMB,FolderPattern.HEART,
+                FolderPattern.ARC,FolderPattern.DIAMOND,FolderPattern.FEATURE,FolderPattern.STACK};
+        int[] styles = {RADIAL,HONEYCOMB,HEART,ARC,DIAMOND,FEATURE,STACK};
+        for (int i=0;i<layouts.length;i++) {
+            f.options=layouts[i];
+            assert shape(f)==styles[i] && (styles[i] & 16)==0;
+            close(rounding(styles[i]),i==0?.5f:.215f);
+        }
         assert rounding(EXPANDED) < rounding(ONE_UI) && rounding(COVER) < rounding(CLASSIC);
         for (int s : new int[]{CLASSIC,COVER,DOCK,DOCK_COVER}) {
             assert rounding(s) < .5f;
@@ -209,6 +219,8 @@ public class CheckArt {
         int w = shape == EXPANDED ? 240 : 120;
         bounds.set(8,12,8+w,132);
         draw(c,bounds,shape,0xff998877,new Decor(style,80,animate),time,rotation);
+        if (shape>=HONEYCOMB && (shape&16)==0)
+            assert c.log.get(1).startsWith("pathMC") : shape;
         assert c.draws > 0 && c.depth == 3 && c.saves == c.restores;
         assert c.log.get(0).equals("translate[" + (8+w/2f) + ", 72.0]");
         assert bounds.left == 8 && bounds.top == 12 && bounds.right == 8+w && bounds.bottom == 132;
@@ -258,6 +270,7 @@ public class CheckArt {
         contour(192,192,96);
         guards();
         for (int s : new int[]{CLASSIC,COVER,EXPANDED,ONE_UI,DOCK,WHEEL,DOCK_COVER,HERO,TRIANGLE,CIRCLE,CAPSULE,
+                RADIAL,HONEYCOMB,HEART,ARC,DIAMOND,FEATURE,STACK,
                 CLASSIC|16,COVER|16,DOCK|16,DOCK_COVER|16}) {
             Set<List<String>> styles = new HashSet<>();
             for (Ornament style : Ornament.values()) {
@@ -276,5 +289,6 @@ public class CheckArt {
 }''')
     run(['javac', '--release', '8', '-Xlint:-options', '-encoding', 'UTF-8', '-d', out,
          *Path(out).rglob('*.java'), source / 'FolderLook.java', source / 'FolderArt.java',
-         source / 'FolderContour.java', source / 'FolderTriangle.java', source / 'FolderPattern.java'], check=True)
+         source / 'FolderContour.java', source / 'FolderTriangle.java', source / 'FolderPattern.java',
+         source / 'FolderSilhouette.java'], check=True)
     run(['java', '-ea', '-cp', out, 'app.lawnchair.personal.CheckArt'], check=True)

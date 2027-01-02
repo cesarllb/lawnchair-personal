@@ -184,7 +184,7 @@ public class CheckSession {
 
     void dimensions(int w, int h) {
         FolderSession s = open();
-        assert s.editable() && s.available(SIZE) && s.available(STYLE) && s.available(OPEN);
+        assert s.editable() && s.available(SIZE) && s.available(STYLE) && s.available(BACKGROUND);
         assert s.available(DECOR) && s.available(WIDGETS) && !s.available(-1);
         assert s.fits(w,h) && !s.fits(0,h) && !s.fits(w,4);
         assert !s.canCover();
@@ -192,27 +192,27 @@ public class CheckSession {
         assert s.canCover();
         s.width = w;
         s.height = h;
-        s.pattern = FolderPattern.ONE_UI; s.circular = true;
-        boolean large = w == 2 && h == 2;
+        s.pattern = FolderPattern.ONE_UI;
+        boolean large = w == h && (w == 2 || w == 3);
         assert s.large() == large && s.canCover() == (w == 1 && h == 1);
         pristine();
         assert s.apply(s.initialName) == SAVED;
         assert info.spanX == w && info.spanY == h;
         assert l.resizes == (w == 1 && h == 1 ? 0 : 1);
-        assert FolderLook.large(icon) == large && FolderLook.circular(info);
+        assert FolderLook.large(icon) == large;
         assert (info.options & ~0x60) == 0x193 && l.writer.names == 0 && "Mapas".equals(info.title);
         assert l.ornaments == 0 && l.effects == 0;
         s = open();
-        s.pattern = FolderPattern.CLASSIC; s.circular = false;
+        s.pattern = FolderPattern.CLASSIC;
         assert s.apply(s.initialName) == SAVED;
-        assert info.options == 0x193 && !FolderLook.large(icon) && !FolderLook.circular(info);
+        assert info.options == 0x193 && !FolderLook.large(icon);
     }
 
     void reject(int reason) {
         FolderSession s = open();
         s.width = 2;
         s.height = 3;
-        s.circular = true;
+        s.pattern = FolderPattern.RADIAL;
         s.cover = false;
         s.mode = 2;
         s.ornament = Ornament.HALO;
@@ -271,7 +271,7 @@ public class CheckSession {
         info.container = -101;
         FolderSession s = open();
         assert s.editable() && !s.available(SIZE) && !s.available(WIDGETS);
-        assert s.available(STYLE) && s.available(OPEN) && s.available(DECOR);
+        assert s.available(STYLE) && s.available(BACKGROUND) && s.available(DECOR);
         assert !s.fits(1,1);
         l.locked = true;
         assert s.apply("Dock") == STALE;
@@ -283,10 +283,10 @@ public class CheckSession {
         l.loading = false;
         s.cover = false;
         s.width = s.height = 2;
-        s.pattern = FolderPattern.ONE_UI; s.circular = true;
+        s.pattern = FolderPattern.ONE_UI;
         assert !s.large() && s.apply("Dock") == SAVED;
         assert info.options == 0x183 && l.resizes == 0 && info.spanX == 1 && info.spanY == 1;
-        assert "Dock".equals(info.title) && !FolderLook.large(icon) && !FolderLook.circular(info);
+        assert "Dock".equals(info.title) && !FolderLook.large(icon);
         info.container = -100;
         assert s.apply("Otro") == STALE;
         info.id = -1;
@@ -308,9 +308,13 @@ public class CheckSession {
                 s.pattern = kind;
                 s.width = w;
                 s.height = h;
-                boolean fits = kind == 0 || (kind == FolderPattern.ONE_UI && w == 2 && h == 2)
+                boolean fits = kind == 0 || (kind == FolderPattern.ONE_UI && w == h && (w == 2 || w == 3))
                         || (kind == FolderPattern.HERO && w >= 2 && h >= 2)
                         || (kind == FolderPattern.CAPSULE && Math.min(w,h)==1 && w!=h)
+                        || ((kind == FolderPattern.ARC || kind == FolderPattern.STACK) && w>=2 && (w==h || h==1))
+                        || ((kind == FolderPattern.RADIAL || kind == FolderPattern.HONEYCOMB ||
+                              kind == FolderPattern.HEART || kind == FolderPattern.DIAMOND ||
+                              kind == FolderPattern.FEATURE) && w == h && w >= 2)
                         || ((kind == FolderPattern.TRIANGLE || kind == FolderPattern.CIRCLE) && w==h && w>1);
                 assert s.supports(kind) == fits;
                 assert s.apply(s.initialName) == SAVED;
@@ -337,7 +341,24 @@ public class CheckSession {
         assert FolderLook.format(info) == 0;
     }
 
+    void migrate() {
+        info.options |= 0x40;
+        info.getContents().add(new WorkspaceItemInfo());
+        info.getContents().add(new FolderInfo());
+        assert open().pattern == FolderPattern.RADIAL && FolderLook.format(info) == FolderPattern.CLASSIC;
+        info.spanX = info.spanY = 2;
+        assert FolderLook.format(info) == FolderPattern.RADIAL;
+        info.options |= FolderPattern.HEART;
+        assert FolderLook.format(info) == FolderPattern.HEART;
+        assert open().apply("Mapas") == SAVED && !info.hasOption(0x40);
+        FolderSession s = open();
+        s.pattern = FolderPattern.RADIAL;
+        assert s.apply("Mapas") == SAVED && info.options == (0x193 | 0x40);
+        assert FolderLook.format(info) == FolderPattern.RADIAL;
+    }
+
     public static void main(String[] args) {
+        new CheckSession().migrate();
         new CheckSession().patterns();
         for (int w=1; w<=3; w++) for (int h=1; h<=3; h++) new CheckSession().dimensions(w,h);
         for (int reason=0; reason<10; reason++) new CheckSession().reject(reason);

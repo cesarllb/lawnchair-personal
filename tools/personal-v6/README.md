@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.9
+# Actualización de prueba de Personal 8.0
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -31,6 +31,7 @@ python3 tests/large/check.py
 python3 tests/folders/check-session.py
 python3 tests/folders/check-art.py
 python3 tests/folders/check-icons.py
+python3 tests/folders/check-radial.py
 python3 tests/folders/check-tabs.py
 javac -d "$out" folders/java/app/lawnchair/personal/FolderSizes.java tests/folders/FolderSizesTest.java
 java -ea -cp "$out" app.lawnchair.personal.FolderSizesTest
@@ -46,26 +47,47 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.9.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-7.9.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-7.9.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-7.9.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-7.9.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.9.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-7.9.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-7.9.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.9.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.9.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-7.9.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.9.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.9.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.9.apk
-python3 tests/redirect/check.py /ruta/Personal-7.9.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.9.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.9.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.0.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.0.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.0.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.0.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.0.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.0.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.0.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.0.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.0.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.0.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.0.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.0.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.0.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.0.apk
+python3 tests/redirect/check.py /ruta/Personal-8.0.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.0.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.0.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Carpetas en el escritorio en 8.0
+
+Mantén pulsada una carpeta del escritorio y abre **Editar carpeta → Estilos**. Cada tarjeta indica el tamaño más próximo disponible. La selección actualiza la muestra y el tamaño del borrador. **Aplicar** comprueba otra vez el espacio antes de guardar. Si la distribución no cabe, el editor ofrece consultar los tamaños. **Tamaño**, **Fondo**, **Adornos** y **Widgets** conservan los controles de portada, opacidad, desenfoque y contenido. El fondo es común a las carpetas. El dock conserva las carpetas compactas.
+
+| Diseño | Espacio en el escritorio | Comportamiento |
+| --- | --- | --- |
+| Cuadrícula | 2 × 2 o 3 × 3 | Nueve posiciones con acceso al resto en la última casilla |
+| Radial | 2 × 2 o 3 × 3 | Hasta siete iconos en una rueda continua |
+| Panal | 2 × 2 o 3 × 3 | Seis posiciones en celdas hexagonales |
+| Corazón | 2 × 2 o 3 × 3 | Dos lóbulos y cinco posiciones |
+| Arco | 2 × 2, 3 × 3, 2 × 1 o 3 × 1 | Cinco iconos en semicírculo |
+| Diamante | 2 × 2 o 3 × 3 | Cuatro puntas redondeadas |
+| Protagonista | 2 × 2 o 3 × 3 | La primera app queda delante de las otras tres |
+| Pila | 2 × 2, 3 × 3, 2 × 1 o 3 × 1 | Tres iconos en diagonal, con el primero delante |
+
+Se mantienen Destacada, Círculo, Triángulo, Cápsula y Clásica. Los estilos con acceso directo admiten subcarpetas. Una pareja de aplicaciones u otro tipo de elemento que no pueda lanzarse por separado requiere Cuadrícula o Clásica. El resto de páginas se recorre deslizando sobre la carpeta.
+
+**Radial** sustituye la antigua apertura circular. Gira arrastrando por el anillo del icono expandido. Al soltar, la rueda se alinea con la posición más cercana tras una inercia breve. Un toque mientras gira la detiene. Toca una app en reposo para lanzarla. El centro y las subcarpetas abren la vista completa de la carpeta, donde puedes usar los widgets y navegar entre niveles. Mantener el dedo quieto conserva el menú de edición, el cambio de tamaño y el arrastre. El gesto también puede probarse en el editor. El giro conserva el orden de las apps y no escribe en la base de datos.
+
+En el modelo se reutiliza el bit 0x40 para la distribución Radial. Si una carpeta anterior tenía además otro estilo de escritorio, se conserva ese estilo hasta que elijas uno. Cuando el tamaño o el contenido es incompatible se muestra el diseño normal. El launcher no ocupa celdas adicionales hasta que apliques una selección. En los apartados históricos de versiones anteriores, las referencias a abrir la rueda como ventana solo se aplican a esas versiones.
 
 ## Doble toque, subcarpetas y widgets en 7.9
 
@@ -75,7 +97,7 @@ Mantén pulsada una aplicación en el escritorio o en la fila de apps del dock y
 - **Widget** abre el selector de proveedores del launcher. Solo se cambia el ajuste cuando se completa la selección y, si corresponde, la configuración. El panel muestra una instancia interactiva, con escucha limitada al tiempo visible. Desactivar el gesto o cambiar a ventana libera esa instancia. Los grupos de la barra y el widget de deslizamiento conservan sus propios identificadores.
 - **Ventana flotante** pide a Android que abra esa actividad en un rectángulo centrado mediante `LauncherApps` y `ActivityOptions.setLaunchBounds`. Android puede ignorar el tamaño o reutilizar una tarea existente. No se solicita permiso de superposición.
 
-Para crear una **subcarpeta**, arrastra una carpeta del escritorio sobre otra cerrada o mantén pulsada la primera y elige **Mover a otra carpeta**. Abre la subcarpeta para navegar, lanzar una app o **Sacar al inicio**. Esta última opción requiere una celda libre y crea un acceso de 1 × 1 que puedes redimensionar. La carpeta conserva su identificador y sus aplicaciones. La rueda usa la cuadrícula mientras haya subcarpetas. Antes de eliminar una carpeta contenedora hay que sacar las subcarpetas. La exportación XML para desarrolladores agrupa los elementos en un solo nivel porque ese formato no representa la jerarquía.
+Para crear una **subcarpeta**, arrastra una carpeta del escritorio sobre otra cerrada o mantén pulsada la primera y elige **Mover a otra carpeta**. Abre la subcarpeta para navegar, lanzar una app o **Sacar al inicio**. Esta última opción requiere una celda libre y crea un acceso de 1 × 1 que puedes redimensionar. La carpeta conserva su identificador y sus aplicaciones. Antes de eliminar una carpeta contenedora hay que sacar las subcarpetas. La exportación XML para desarrolladores agrupa los elementos en un solo nivel porque ese formato no representa la jerarquía.
 
 El host de **widgets del escritorio** vuelve a comprobar si necesita escuchar al ejecutar cada cambio de estado. Así evita que una parada tardía desconecte el escritorio ya visible. Si una transición deja una actualización pendiente, el host la procesa al vencer el plazo o al volver a estar visible. Esto requiere que la app proveedora haya enviado contenido.
 
@@ -305,21 +327,21 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 16. Desde la barra grande cambia a la píldora y vuelve al escritorio. Prueba los dos fondos del dock. Comprueba que los toques fuera del botón no abren la búsqueda y que al mantenerlo pulsado se respeta el bloqueo de Inicio. Cambia de proveedor y comprueba su apertura. Con búsqueda de apps, escribe el nombre de una app y pulsa Enter.
 17. Alterna entre píldora, widgets y barra grande. Verifica que se conservan el proveedor, las opciones de la barra, los widgets y el modo al reiniciar. Prueba un teléfono con etiquetas, dos filas, páginas y navegación por gestos o botones. En pantalla grande comprueba la disposición lateral en ambos sentidos de lectura.
 18. Elige el estilo grande para una carpeta con nueve apps. Toca la novena, añade una décima y comprueba las miniaturas, el gesto de página, las notificaciones y la etiqueta. Alterna entre ambos estilos 2 × 2. Intenta ampliar otra carpeta sin espacio y verifica que conserva sus ajustes.
-19. Prueba la apertura circular en el centro y las esquinas del escritorio. Abre una app y después el botón central para acceder a un widget. Prueba Atrás, un toque fuera, el gesto de portada, el modo horizontal y la exploración táctil. Reinicia el launcher y comprueba los ajustes de ambas carpetas.
-20. En una carpeta con doce apps, gira en ambos sentidos desde un icono y desde un hueco. Comprueba que todas aparecen, que se mantienen derechas y que al tocar cada una se abre la app visible. Frena durante la inercia, invierte el giro y repite con las animaciones de Android desactivadas. Prueba también un toque en el centro durante la apertura desde una esquina.
+19. Prueba la carpeta Radial en el centro y las esquinas del escritorio. Abre una app y después el botón central para acceder a un widget. Prueba Atrás, un toque fuera, el gesto de portada, el modo horizontal y la exploración táctil. Reinicia el launcher y comprueba los ajustes de ambas carpetas.
+20. En una carpeta con doce apps, gira en ambos sentidos desde un icono y desde un hueco. Comprueba que todas aparecen, que se mantienen derechas y que al tocar cada una se abre la app visible. Frena durante la inercia, invierte el giro y repite con las animaciones de Android desactivadas. Prueba también un toque en el centro cuando la carpeta esté en una esquina.
 21. Mantén pulsadas carpetas normales, ampliadas y con portada. Abre los tiradores desde Cambiar tamaño. Prueba los cuatro lados contra bordes y celdas ocupadas. Repite con el escritorio bloqueado y comprueba que el bloqueo se respeta. Revisa los accesos de una carpeta del dock.
-22. En el editor, escribe un nombre, cambia entre pestañas, configura una apertura y un adorno y cancela. Repite y guarda. Reabre desde el lápiz y desde Widgets, configura un widget y vuelve del selector. Comprueba los avisos de alcance global.
+22. En el editor, escribe un nombre, cambia entre pestañas, configura un estilo y un adorno y cancela. Repite y guarda. Reabre desde el lápiz y desde Widgets, configura un widget y vuelve del selector. Comprueba los avisos de alcance global.
 23. Cambia de pestaña inmediatamente después de editar columnas, buscador y fondo. Confirma que se guardan y que el enlace de Opacidad y desenfoque abre Fondo una sola vez. Revisa la vista en horizontal y con letra grande.
 24. Abre una carpeta con un color propio de la versión anterior. Prueba las seis muestras, cambia el tono y comprueba que la intensidad y la separación se mantienen. Cancela y comprueba que se conserva la configuración inicial. Repite y aplica a una sola carpeta.
 25. Prueba 1 × 3, 3 × 1, One UI, portada y dock con separación mínima y máxima. Comprueba que se ven los iconos, las insignias y el nombre. Cambia entre un tema circular y uno redondeado y arrastra la carpeta.
-26. Activa la apertura circular, compara ambas vistas y gira en los dos sentidos. Comprueba la pausa en modo interactivo y repite con ahorro de batería, animación desactivada y Sin adorno. Verifica que se pueden abrir las apps y el botón central.
-27. Abre una rueda de siete apps después de reiniciar el launcher. Gira, invierte el sentido y ciérrala antes de que terminen las cargas. Comprueba que cada icono actualizado abre la app correcta, incluidos los de perfil de trabajo. Prueba el anillo con y sin adornos.
-28. En Estilo, comprueba las opciones de los nueve tamaños con dos, tres y más de nueve apps. Prueba Destacada en vertical y horizontal, la última página de Cápsula y el punto central de Círculo y Triángulo. Verifica los gestos y los avisos en ambas direcciones de escritura.
-29. Elige Triángulo, vuelve a 1 × 1 con los tiradores y después recupera el tamaño anterior. Quita la tercera app y vuelve a añadirla. Comprueba la restauración del formato, los adornos y la apertura circular tras reiniciar el launcher.
-30. Con Estudio activo, cambia el tinte de 0 % a 100 % desde Estilo y comprueba otras carpetas, el dock y la rueda sin reiniciar. Repite con desenfoque y vuelve al modo Original. Comprueba el cajón 2D con el tinte al 0 %.
+26. Selecciona Radial, compara la vista previa y el escritorio y gira en los dos sentidos. Comprueba la pausa en modo interactivo y repite con ahorro de batería, animación desactivada y Sin adorno. Verifica que se pueden abrir las apps y el botón central.
+27. Localiza una rueda de siete apps después de reiniciar el launcher. Gira, invierte el sentido y cambia de página antes de que terminen las cargas. Comprueba que cada icono actualizado abre la app correcta, incluidos los de perfil de trabajo. Prueba el anillo con y sin adornos.
+28. En Estilos, comprueba las opciones de los nueve tamaños con dos, tres y más de nueve apps. Prueba Destacada en vertical y horizontal, la última página de Cápsula y el punto central de Círculo y Triángulo. Verifica los gestos y los avisos en ambas direcciones de escritura.
+29. Elige Triángulo, vuelve a 1 × 1 con los tiradores y después recupera el tamaño anterior. Quita la tercera app y vuelve a añadirla. Comprueba la restauración del formato y los adornos tras reiniciar el launcher.
+30. Con Estudio activo, cambia el tinte de 0 % a 100 % desde Fondo y comprueba otras carpetas, el dock y la rueda sin reiniciar. Repite con desenfoque y vuelve al modo Original. Comprueba el cajón 2D con el tinte al 0 %.
 31. En el editor, desliza sobre la vista previa y el contenido, ajusta un deslizador y alterna pestañas. Prueba ancho y alto frente a celdas ocupadas. Renombra, cancela con la X, repite y guarda. Revisa texto grande, escritura de derecha a izquierda, tema claro y oscuro, apertura del teclado y modo horizontal.
 32. Desplaza el editor del dock con el desenfoque activado. Alterna forma, tamaño de iconos, número de filas, etiquetas y buscador. Comprueba que el fondo se mantiene alineado y que no se ven apps del escritorio en la vista previa.
-33. Abre una carpeta 2 × 2 y una 1 × 3, con y sin widget. Pulsa Atrás durante la apertura y vuelve a abrirla. Comprueba la posición final, el recorte y las insignias. En la rueda, cierra tocando fuera durante el giro.
+33. Abre una carpeta 2 × 2 y una 1 × 3, con y sin widget. Pulsa Atrás durante la apertura y vuelve a abrirla. Comprueba la posición final, el recorte y las insignias. En Radial, toca para detener el giro y pulsa el centro para abrir la vista completa.
 34. Carga un código antiguo de Liquid Glass. Comprueba que se abre en Flow y mantiene la paleta. Cambia de página, prueba la respuesta al toque y exporta una imagen. Añade y quita un adorno y comprueba que la vista previa se actualiza.
 35. Selecciona los nueve fondos, desplaza la colección y pulsa Repetir. Ajusta el color, cancela y vuelve a abrir. Después aplica una variante nueva, reinicia y verifica que conserva su forma. Repite con ahorro de batería.
 36. En Marea, mantén el dedo apoyado cinco segundos y muévelo ligeramente. Comprueba que el pulso se agota y solo vuelve al tocar de nuevo. Arrastra un icono y prueba el cajón y la rueda. Compara con el movimiento ambiental de Iris.
@@ -343,3 +365,7 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 54. Mueve una carpeta grande sobre otra cerrada. Repite con el menú y otra página. Reinicia el launcher, abre los niveles, lanza una app y saca una subcarpeta. Comprueba que un escritorio lleno conserva la subcarpeta y que el botón Atrás vuelve al nivel anterior.
 55. Configura Doble toque para una app con dos iconos en el mismo perfil y una copia de trabajo. Selecciona un widget, cancela su sustitución, vuelve a abrirlo y prueba sus botones. Comprueba los temas, texto grande, el gesto de deslizar y la pulsación larga.
 56. Cambia a Ventana flotante y prueba tanto en modo de ventanas libres como en un móvil sin soporte. Verifica una única apertura por gesto, el toque simple y la respuesta inmediata al desactivar. Prueba teclado, TalkBack y arrastre.
+57. Prueba los ocho estilos con 2, 7 y 12 apps. Comprueba el ajuste sugerido, el caso sin espacio, Cancelar, Aplicar y el reinicio del launcher. Compara las formas en tema claro y oscuro con adornos y desenfoque.
+58. En Radial, gira en ambos sentidos y comprueba las notificaciones y los accesos después de soltar. Toca para frenar, arrastra cruzando el centro y cancela con otro dedo. Abre la carpeta desde el centro, entra en una subcarpeta y verifica los widgets. Repite con animaciones desactivadas.
+59. Mantén pulsada la rueda para cambiar de tamaño o moverla. En una carpeta de 1 × 1 prueba el gesto de portada. Verifica la exploración táctil y que una carpeta previamente configurada con apertura circular se abra de forma normal.
+60. Prueba Pila y Protagonista en los puntos de solapamiento y las zonas visibles de las apps posteriores. Prueba Arco y Pila en horizontal. Compara los indicadores de página con la silueta y la vista del Estudio.
