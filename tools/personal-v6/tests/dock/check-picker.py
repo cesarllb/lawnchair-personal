@@ -117,6 +117,11 @@ def check_shortcuts(code):
     assert ".activateQuick:" in dispatch and "QuickWidgets;.show:" in dispatch
     assert "QuickIntents;.open:" in dispatch and "QuickSystem;.launch:" in dispatch
     assert "QuickShortcuts;.edit:" in dispatch
+    assert "QuickPanels;.controls:" in dispatch
+    assert "QuickPanels;.icons:" in method(code, "QuickEditor.chooseIcon")
+    controls = method(code, "QuickControl.resolve")
+    assert controls.index(".queryIntentActivities:") < controls.index(".setClassName:") < controls.index(".startActivity:")
+    assert "QuickControl;.open:" in code and "QuickControl;.available:" in code
     listing = method(code, "QuickSystem.list")
     assert listing.index(".hasShortcutHostPermission:") < listing.index(".getProfiles:")
     assert listing.index(".active:") < listing.index(".getShortcuts:") < listing.index(".isEnabled:")
@@ -132,10 +137,19 @@ def check_shortcuts(code):
     save = method(code, "QuickShortcuts.save")
     assert save.index(".editable:") < save.index(".unchangedSinceOpen:") < save.index(".putString:") < save.index(".apply:")
     assert save.count(".apply:") == 1 and "QuickDraft;.group:" in save
+    assert "QuickDraft;.iconKey:" in save and "QuickDraft;.icon:" in save
     assert ".canEdit$lawnchair:" in method(code, "QuickShortcuts.editable")
     assert ".getBadgedIcon:" in code
     binding = method(code, "QuickBar$Shortcut.bind")
     assert "QuickWidgets;.count:" in binding and "QuickShortcuts;.resolveGroup:" in binding
+    assert "QuickShortcuts;.icon:" in binding and "QuickBar$Glyph;.display:" in binding
+    assert "QuickDraft;.icon:" in method(code, "QuickEditor.refresh")
+    assert "QuickMark;.path:" in method(code, "QuickBar$Glyph.mark")
+    assert "QuickDeck;.load:" in code
+    provider = method(code, "QuickDeck.load")
+    assert provider.index("QuickSystem;.active:") < provider.index(".getApplicationInfo:") < provider.index(".getUserBadgedIcon:")
+    assert "QuickDeck;.stack:" in provider and ".startListening:" not in provider
+    assert "Canvas;.rotate:" in method(code, "QuickDeck.stack")
     assert "QuickBar$Glyph;.count:" in method(code, "QuickBar$Glyph.onDraw")
     assert "QuickSystem;.active:" in code and ".loadIcon:" in code
     for callback in ["register", "unregister"]:

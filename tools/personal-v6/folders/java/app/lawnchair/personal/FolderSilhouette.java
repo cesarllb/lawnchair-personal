@@ -22,14 +22,36 @@ final class FolderSilhouette {
             0,.116f, .11f,0, .258f,0,
             .435f,0, .46f,.135f, .5f,.135f);
 
-    private static final Outline ARCH = new Outline(
-            .5f,.079f,
-            .793f,.079f, 1,.339f, 1,.696f,
-            1,.966f, .666f,.966f, .666f,.696f,
-            .666f,.559f, .604f,.472f, .5f,.472f,
-            .396f,.472f, .334f,.559f, .334f,.696f,
-            .334f,.966f, 0,.966f, 0,.696f,
-            0,.339f, .207f,.079f, .5f,.079f);
+    // Keep measured outlines for concurrent desktop, popup and editor sizes.
+    private static final Outline[] ARCHES = new Outline[4];
+    private static int nextArch;
+
+    private static Outline arch(float width, float height) {
+        float aspect = height > 0 && width > 0 ? width / height : 1;
+        for (Outline cached : ARCHES) {
+            if (cached != null && cached.aspect == aspect) return cached;
+        }
+        float r = archRadius(aspect, 1), rise = archRise(aspect, 1);
+        float rx = r / aspect, y = .5f + rise * .5f;
+        float top = y - rise - r, inner = top + 2 * r;
+        // Quarter ellipses with circular end caps in screen pixels. All eight
+        // segments have matching tangents, including the inner return curve.
+        float k = .55228475f, dx = k * (.5f - 2 * rx);
+        float outerY = y - k * (rise + r), innerY = y - k * (rise - r);
+        float edge = rx * (1 - k), back = rx * (1 + k);
+        Outline outline = new Outline(aspect, new float[]{
+                .5f,top,
+                .5f+.5f*k,top, 1,outerY, 1,y,
+                1,y+k*r, 1-edge,y+r, 1-rx,y+r,
+                1-back,y+r, 1-2*rx,y+k*r, 1-2*rx,y,
+                1-2*rx,innerY, .5f+dx,inner, .5f,inner,
+                .5f-dx,inner, 2*rx,innerY, 2*rx,y,
+                2*rx,y+k*r, back,y+r, rx,y+r,
+                edge,y+r, 0,y+k*r, 0,y,
+                0,outerY, .5f-.5f*k,top, .5f,top});
+        ARCHES[nextArch++ & 3] = outline;
+        return outline;
+    }
 
     // The rounding trims a little off each vertex. Extend the control polygon
     // so the actual curve still reaches the four edges of its bounds.
@@ -57,24 +79,24 @@ final class FolderSilhouette {
     }
 
     static boolean custom(int kind) {
-        return outline(kind, false) != null;
+        return outline(kind, 1, 1) != null;
     }
 
-    private static Outline outline(int kind, boolean wide) {
+    private static Outline outline(int kind, float w, float h) {
         switch (kind) {
             case HONEYCOMB: return COMB;
             case HEART: return LOBES;
-            case ARC: return ARCH;
+            case ARC: return arch(w, h);
             case DIAMOND: return RHOMBUS;
             case FEATURE: return LEAD;
-            case STACK: return wide ? WIDE_CARDS : CARDS;
+            case STACK: return w > h * 1.25f ? WIDE_CARDS : CARDS;
             default: return null;
         }
     }
 
     static void path(Path target, RectF plate, int kind) {
         float w = plate.width(), h = plate.height(), x = plate.left, y = plate.top;
-        float[] p = outline(kind, w > h * 1.25f).curves;
+        float[] p = outline(kind, w, h).curves;
         target.rewind();
         target.moveTo(x + w * p[0], y + h * p[1]);
         for (int i = 2; i < p.length; i += 6) {
@@ -86,7 +108,7 @@ final class FolderSilhouette {
 
     /** Evaluate a point on the very same contour without rebuilding or measuring an Android Path. */
     static void at(int kind, float t, float halfWidth, float halfHeight, float[] xy) {
-        Outline o = outline(kind, halfWidth > halfHeight * 1.25f);
+        Outline o = outline(kind, halfWidth, halfHeight);
         float distance = (t - (float) Math.floor(t)) * o.length[o.length.length - 1];
         int low = 0, high = o.length.length - 1;
         while (low + 1 < high) {
@@ -126,7 +148,12 @@ final class FolderSilhouette {
         private static final int STEPS = 16;
         final float[] curves, x, y, length;
 
-        Outline(float... curves) {
+        final float aspect;
+
+        Outline(float... curves) { this(1, curves); }
+
+        Outline(float aspect, float[] curves) {
+            this.aspect = aspect;
             this.curves = curves;
             int n = (curves.length - 2) / 6 * STEPS + 1;
             x = new float[n];
@@ -139,7 +166,7 @@ final class FolderSilhouette {
                 float u = ((i - 1) % STEPS + 1f) / STEPS;
                 x[i] = cubic(k, u);
                 y[i] = cubic(k + 1, u);
-                length[i] = length[i - 1] + (float) Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
+                length[i] = length[i - 1] + (float) Math.hypot(aspect * (x[i] - x[i - 1]), y[i] - y[i - 1]);
             }
         }
 

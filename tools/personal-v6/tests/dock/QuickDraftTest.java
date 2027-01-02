@@ -5,6 +5,7 @@ import static app.lawnchair.personal.QuickAction.SLOTS;
 import java.util.HashMap;
 import java.util.Map;
 import app.lawnchair.personal.QuickAction.Kind;
+import app.lawnchair.personal.QuickAction.Icon;
 
 /** Check the complete legacy order space and every visible insertion for totals 1–8. */
 public final class QuickDraftTest {
@@ -16,7 +17,10 @@ public final class QuickDraftTest {
         Map<String, String> result = new HashMap<>();
         result.put(QuickDraft.ORDER, draft.order());
         result.put(QuickDraft.COUNT, Integer.toString(draft.count()));
-        for (int i = 0; i < SLOTS; i++) result.put(QuickDraft.key(draft.group(i)), draft.at(i).encode());
+        for (int i = 0; i < SLOTS; i++) {
+            result.put(QuickDraft.key(draft.group(i)), draft.at(i).encode());
+            if (draft.icon(i) != Icon.AUTO) result.put(QuickDraft.iconKey(draft.group(i)), draft.icon(i).name());
+        }
         return result;
     }
 
@@ -88,7 +92,45 @@ public final class QuickDraftTest {
         return count;
     }
 
+    static void icons() {
+        Map<String, String> prefs = new HashMap<>();
+        prefs.put("slot_0", APP);
+        prefs.put("icon_0", "unknown");
+        QuickDraft draft = new QuickDraft(prefs::get, 1);
+        assert draft.at(1).serial == WORK && draft.icon(1) == Icon.AUTO;
+        for (Icon value : Icon.values()) {
+            assert !value.es.isEmpty() && !value.en.isEmpty();
+            draft.icon(value);
+            Map<String, String> saved = stored(draft);
+            QuickDraft read = new QuickDraft(saved::get, 1);
+            assert read.icon(1) == value && read.at(1).encode().equals(APP);
+            assert saved.containsKey("icon_0") == (value != Icon.AUTO);
+        }
+        draft.icon(Icon.HEART);
+        draft.select(0);
+        draft.icon(Icon.SUN);
+        draft.select(3);
+        draft.icon(Icon.STAR);
+        draft.moveTo(0);
+        assert draft.icon(0) == Icon.STAR && draft.group(0) == 2 && draft.at(0).kind == Kind.WIDGETS;
+        draft.resize(1);
+        assert draft.unchangedSinceOpen(prefs::get) && prefs.get("icon_0").equals("unknown");
+        Map<String, String> saved = stored(draft);
+        draft = new QuickDraft(saved::get, 0);
+        saved.put("icon_4", "MUSIC");
+        assert !draft.unchangedSinceOpen(saved::get); // concurrent edit, hidden Google slot
+        draft.resize(8);
+        assert draft.icon(1) == Icon.SUN && draft.at(1).kind == Kind.GOOGLE;
+        assert draft.icon(2) == Icon.HEART && draft.at(2).serial == WORK;
+        draft.assign(QuickAction.of(Kind.CONTROLS));
+        assert draft.icon(0) == Icon.STAR && draft.at(0).kind == Kind.CONTROLS;
+        draft.assign(QuickAction.of(Kind.ADD));
+        draft.icon(Icon.SUN);
+        assert draft.icon(0) == Icon.AUTO && !stored(draft).containsKey("icon_2");
+    }
+
     public static void main(String[] args) {
+        icons();
         assert permutations("", "0123") == 24;
         assert permutations("", "01234567") == 40320;
         Map<String, String> prefs = new HashMap<>();

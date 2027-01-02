@@ -27,10 +27,12 @@ def check_hooks(code):
     ordered(code, 'FolderIcon.onItemsChanged', '.refreshExpandedPreview:', '.updateDotInfo:', '.requestLayout:')
     ordered(code, 'FolderIcon.refreshExpandedPreview', '.dispose:', '.isExpandedFolder:',
             'ExpandedFolderPreview;.<init>:', '.requestLayout:')
-    ordered(code, preview + '<init>', 'FolderLook;.large:', 'if-eqz', 'LargeFolderPanel;.<init>:(IFZ)V',
+    ordered(code, preview + '<init>', 'FolderLook;.large:', 'LargeFolderPanel;.continuousClassic:',
+            'if-eqz', 'LargeFolderPanel;.<init>:(IFZ)V',
             'LargeFolderPanel;.configure:', '.mLarge:', 'ExpandedFolderPreview$Page;.<init>:')
     ordered(code, page + '<init>', '.grid:', '.mLarge:', 'if-eqz', 'LargeFolderPanel;.page:(I)',
-            '.mLargeGrid:', '.start:', '.visibleCount:', '#int 4 ', '.min:', '.start:', '.setDrawable:')
+            '.mLargeGrid:', '.start:', '.visibleCount:', '.scroll:', 'if-nez', '#int 4 ',
+            '.min:', '.start:', '.setDrawable:')
     ordered(code, 'PreviewItemManager.setDrawable', '.getMatchingLookupFlag:', '.DESKTOP_ICON_FLAG:',
             '.isVisuallyLessThan:', '.updateIconInBackground:')
 
@@ -49,6 +51,7 @@ def check_hooks(code):
             '.rewind:', '.mLarge:', 'if-eqz', 'LargeFolderPanel;.clip:', 'goto ', 'Path;.addRoundRect:')
     draw = ordered(code, preview + 'draw', '.mClip:', '.backdrop:', 'LargeFolderPanel;.color:',
                    '.setColor:', 'if-eqz', 'LargeFolderPanel;.draw:', 'goto ', 'Canvas;.drawRoundRect:',
+                   '.wheel:', '.scroll:', 'FolderScroll;.draw:', 'return-void',
                    '.clipPath:', '.mCurrent:', 'ExpandedFolderPreview$Page;.draw:', '.mIncoming:',
                    'ExpandedFolderPreview$Page;.draw:', '.restoreToCount:', '.drawIndicator:')
     assert 'LargeFolderPanel;.rim:' not in draw
@@ -58,10 +61,16 @@ def check_hooks(code):
             '.start:', 'LargeFolderPanel;.badges:')
     ordered(code, page + 'drawOpenButton', '.visibleCount:', '.visibleCount:', '.drawIcon:')
 
-    ordered(code, preview + 'itemAt', '.mContent:', '.left:', '.top:', '.width:', '.height:', '.rtl:',
+    ordered(code, preview + 'drawBlock', 'and-int/lit8', '.mCurrent:', '.mIncoming:', '.number:',
+            'ExpandedFolderPreview$Page;.<init>:', '.mCurrent:', '.mIncoming:', 'ExpandedFolderPreview$Page;.draw:')
+    ordered(code, preview + 'releaseGesture', 'FolderScroll;.release:', '.mTracking:')
+    ordered(code, preview + 'dispose', 'FolderScroll;.dispose:', '.releaseGesture:')
+    ordered(code, preview + 'itemAt', 'FolderScroll;.itemAt:', 'return-object', '.mContent:',
+            '.left:', '.top:', '.width:', '.height:', '.rtl:',
             '.appAt:', '.items:', '.get:', 'WorkspaceItemInfo;')
     ordered(code, grid + 'appAt', '.indexAt:', '.mLargeGrid:', 'if-eqz', 'return v0', '.iconSize:')
-    ordered(code, preview + 'trackTouch', '.itemAt:', '.pageCount:', '.contains:',
+    ordered(code, preview + 'trackTouch', 'FolderScroll;.intercept:', '.clearPress:', '.itemAt:',
+            '.pageCount:', '.contains:',
             '.requestDisallowInterceptTouchEvent:', '.scrollByFinger:', '.settle:')
     ordered(code, preview + 'scrollByFinger', '.rtl:', '.pageCount:', 'ExpandedFolderPreview$Page;.<init>:',
             '.mIncoming:', '.mShift:')
@@ -71,8 +80,10 @@ def check_hooks(code):
 def check_links(native, personal):
     # Verify exact method descriptors and access across the DEX boundary.
     calls = re.findall(r'invoke-(\w+)(?:/range)? .*?Lapp/lawnchair/personal/'
-                       r'(LargeFolderGrid|LargeFolderPanel|FolderLook|RadialFolder);\.([^: ]+):(\S+)', native)
+                       r'(LargeFolderGrid|LargeFolderPanel|FolderLook|RadialFolder|FolderScroll);\.([^: ]+):(\S+)', native)
     assert calls
+    callback = 'FolderScroll$Pages;'
+    assert callback in native and callback + '.drawBlock:(Landroid/graphics/Canvas;IZI)V' in personal
     for opcode, owner, name, descriptor in set(calls):
         key = 'app.lawnchair.personal.' + owner + '.' + name + ':' + descriptor
         start = personal.index(key)

@@ -105,15 +105,20 @@ final class FolderSample extends View {
 
     int color() { return autoColor == 0 ? 0xff9684ff : autoColor; }
 
+    private boolean popup;
+
     void showTab(int tab) {
-        int next = session.format();
-        if (pattern != next) {
+        boolean wasPopup = popup;
+        popup = tab == FolderSession.POPUP;
+        int next = popup ? session.popup : session.format();
+        if (pattern != next || wasPopup != popup) {
             stopRotation();
-            wheel = next == FolderPattern.RADIAL && icons.length > 1 ? new OrbitWheel(icons.length) : null;
+            wheel = !popup && next == FolderPattern.RADIAL && icons.length > 1 ? new OrbitWheel(icons.length) : null;
         }
         pattern = next;
         grid = pattern == FolderPattern.CLASSIC ? null
-                : new LargeFolderGrid(pattern, session.width, session.height, icons.length, 0);
+                : new LargeFolderGrid(pattern, popup ? FolderPresentation.width(pattern) : session.width,
+                        popup ? FolderPresentation.height(pattern) : session.height, icons.length, 0);
         rotateGrid();
         scene.request(session.mode == 2 ? session.blur : 0);
         decor = session.decoration();
@@ -187,6 +192,7 @@ final class FolderSample extends View {
     }
 
     int shape() {
+        if (popup) return FolderArt.expandedShape(pattern);
         if (session.desktop && (session.width > 1 || session.height > 1))
             return FolderArt.expandedShape(pattern);
         if (session.cover && session.canCover()) {
@@ -201,11 +207,15 @@ final class FolderSample extends View {
         scene.background(canvas, getWidth(), getHeight());
         scene.scrim(canvas);
         int shape = shape();
-        boolean cover = session.canCover() && session.cover;
+        boolean cover = !popup && session.canCover() && session.cover;
         float side = Math.min(usable, getWidth() * .6f);
         float scale = side * .9f / Math.max(session.width, session.height);
         float w = scale * session.width, h = scale * session.height;
         if (session.width == 1 && session.height == 1) w = h = side * .65f;
+        if (popup) {
+            w = Math.min(getWidth() * .64f, side * .9f * FolderPresentation.aspect(pattern));
+            h = w / FolderPresentation.aspect(pattern);
+        }
         bounds.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
         float shortSide = Math.min(w, h);
         float radius = shortSide * FolderArt.rounding(shape);
@@ -231,7 +241,7 @@ final class FolderSample extends View {
             canvas.drawPath(path, paint);
         }
         long elapsed = animate ? Math.min(2800, SystemClock.uptimeMillis() - started) : 0;
-        if (decor != null) {
+        if (!popup && decor != null) {
             float rotation = wheel == null ? 0 : (float) wheel.angle(0);
             FolderArt.draw(canvas, shaped ? contour : bounds, shape, autoColor, decor, elapsed / 1000f, rotation);
             if (animate && elapsed < 2800 && isShown()) postInvalidateDelayed(34);
@@ -243,6 +253,7 @@ final class FolderSample extends View {
     private void drawClassic(Canvas canvas, boolean cover, float w, float h, int shape) {
         int columns = session.width == 1 ? (session.height == 1 ? 2 : 1) : session.width + 1;
         int rows = session.height == 1 ? (session.width == 1 ? 2 : 1) : session.height + 1;
+        if (popup) columns = rows = 2;
         int count = Math.min(icons.length, cover ? 1 : columns * rows);
         float inset = !cover && FolderArt.rounding(shape) > .32f ? .125f : .045f;
         float stepX = w * (1 - 2 * inset) / columns, stepY = h * (1 - 2 * inset) / rows;
@@ -267,7 +278,7 @@ final class FolderSample extends View {
         boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
         float side = Math.min(bounds.width(), bounds.height());
         grid.iconSize(cells.width(), cells.height());
-        if (FolderPattern.trio(pattern) || wheel != null) LargeFolderPanel.hub(canvas, cells, pattern, paint);
+        if (FolderPattern.trio(pattern) || pattern == FolderPattern.RADIAL) LargeFolderPanel.hub(canvas, cells, pattern, paint);
         for (int draw = 0; draw < grid.slotCount(); ++draw) {
             int i = grid.drawSlot(draw);
             float x = cells.left + grid.centerX(i, rtl) * cells.width();

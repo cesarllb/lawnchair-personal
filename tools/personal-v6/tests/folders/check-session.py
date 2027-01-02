@@ -14,6 +14,7 @@ with TemporaryDirectory() as out:
     base = 'com.android.launcher3.'
     studio = 'app.lawnchair.studio.'
     visual = 'app.lawnchair.ui.preferences.visual.'
+    stub('android.content.Context', 'public class Context {}')
     stub('android.view.View', '''
 public class View {
     public Object tag;
@@ -357,7 +358,33 @@ public class CheckSession {
         assert FolderLook.format(info) == FolderPattern.RADIAL;
     }
 
+    void presentation() {
+        info.options |= 1 << 29;
+        int base = info.options;
+        assert open().popup == 0 && !open().continuous && !open().contextual;
+        for (int shape : FolderPattern.CHOICES) for (int motion=0; motion<3; motion++) {
+            FolderSession s = open();
+            assert s.available(POPUP);
+            s.popup = shape;
+            s.entrance = motion;
+            s.contextual = motion == 2;
+            s.continuous = motion == 1;
+            assert s.apply("Mapas") == SAVED;
+            FolderSession saved = open();
+            assert saved.popup == shape && saved.entrance == motion;
+            assert saved.contextual == s.contextual && saved.continuous == s.continuous;
+            assert (info.options & ~FolderPresentation.MASK) == base && l.resizes == 0;
+            int writes = l.writer.flags;
+            assert saved.apply("Mapas") == SAVED && writes == l.writer.flags;
+        }
+        FolderSession stale = open();
+        stale.popup = FolderPattern.ARC;
+        icon.attached = false;
+        assert stale.apply("Mapas") == STALE && open().popup == FolderPattern.CLASSIC;
+    }
+
     public static void main(String[] args) {
+        new CheckSession().presentation();
         new CheckSession().migrate();
         new CheckSession().patterns();
         for (int w=1; w<=3; w++) for (int h=1; h<=3; h++) new CheckSession().dimensions(w,h);
@@ -368,5 +395,5 @@ public class CheckSession {
     }
 }''')
     run(['javac', '--release', '8', '-Xlint:-options', '-encoding', 'UTF-8', '-d', out,
-         *Path(out).rglob('*.java'), source / 'FolderLook.java', source / 'FolderPattern.java', source / 'FolderSession.java'], check=True)
+         *Path(out).rglob('*.java'), source / 'FolderLook.java', source / 'FolderPattern.java', source / 'FolderPresentation.java', source / 'FolderSession.java'], check=True)
     run(['java', '-ea', '-cp', out, 'app.lawnchair.personal.CheckSession'], check=True)

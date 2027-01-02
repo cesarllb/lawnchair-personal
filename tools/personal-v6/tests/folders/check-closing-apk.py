@@ -16,6 +16,21 @@ def check(native, personal):
     method(native, 'Folder.animateOpen', '.mIsAnimatingClosed:', '.cancelRunningAnimations:',
            '.mDestroyed:', '.bindItems:', '.prepareWidgetShelf:', '.transition:',
            'Folder$4;.<init>:', '.addAnimationStartListeners:', '.start:')
+    tap = native.index('Folder.animateOpen:()V')
+    method(native[tap:], 'Folder.animateOpen', 'FolderPopup;.open:', '.openStandard:')
+    method(native, 'Folder.openStandard', '.getContents:', '.animateOpen:')
+    method(native, 'Folder.centerAboutIcon', 'FolderPresentation;.contextual:', '.boundToRange:',
+           '.boundToRange:', '.updateOpenFolderPosition:')
+    method(personal, 'FolderPopup.open', '.shape:', 'FolderLook;.apps:', 'FolderPopup;.<init>:', '.show:')
+    method(personal, 'FolderPopup.place', '.getStudioBounds:', '.contextual:', '.entrance:', '.showPage:')
+    method(personal, 'FolderPopup.showPage', '.clearIcons:', 'LargeFolderGrid;.<init>:', '.iconSize:',
+           '.drawSlot:', '.sizeAt:', '.centerX:', '.centerY:')
+    method(personal, 'FolderPopup.onStop', '.removeOnAttachStateChangeListener:', '.previewFade:', '.clearIcons:')
+    method(personal, 'FolderOptions$Editor.render', 'Editor;.popup:')
+    method(native, 'PreviewBackground.setup', '.folderIconSizePx:', 'FolderPopup;.compactSize:',
+           '.previewSize:', '.basePreviewOffsetX:', '.basePreviewOffsetY:')
+    method(personal, 'FolderPopup.compactSize', '.spanX:', '.spanY:', '.getFolderName:',
+           '.topMargin:', '.getMeasuredHeight:')
     method(native, 'Folder.handleClose', '.mIsAnimatingClosed:', '.cancelRunningAnimations:',
            'return-void', '.clearLeaveBehindIfExists:', '.animateClosed:', '.closeComplete:')
     method(native, 'Folder.animateClosed', '.snapToPageImmediately:', '.cancelRunningAnimations:',

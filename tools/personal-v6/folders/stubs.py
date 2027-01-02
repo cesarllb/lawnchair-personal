@@ -77,6 +77,7 @@ define(base + '.model.data', 'ItemInfo', '''
     public CharSequence title, contentDescription;
 ''')
 define(base + '.model.data', 'FolderInfo extends ItemInfo', '''
+    public int options;
     public native void setTitle(CharSequence title, com.android.launcher3.model.ModelWriter writer);
     public native boolean hasOption(int flag);
     public native void setOption(int flag, boolean enabled, com.android.launcher3.model.ModelWriter writer);
@@ -127,11 +128,13 @@ define(base + '.folder', 'Folder extends android.view.View', '''
     public native boolean isOpen();
     public native boolean isDestroyed();
     public native void animateOpen();
+    public native void openStandard();
     public native void reapplyItemInfo();
 ''')
 define(base + '.folder', 'FolderIcon extends android.view.View', '''
     public FolderIcon(android.content.Context c) { super(c); }
     public int previewFade;
+    public native com.android.launcher3.BubbleTextView getFolderName();
     public native void getStudioBounds(android.graphics.Rect bounds);
     public native void setIconVisible(boolean visible);
     public native boolean getIconVisible();

@@ -67,7 +67,7 @@ stub('com.android.launcher3.views.BaseDragLayer', '''{
     }
 }''')
 stub('com.android.launcher3.folder.FolderIcon', '''extends android.view.View {
-    public int previewFade,count=4,container=-100,w=360,h=340;
+    public int entrance,previewFade,count=4,container=-100,w=360,h=340;
     public boolean visible=true,expanded=true,cover;
     public FolderIcon mInfo=this;
     public FolderIcon getContents(){return this;} public int size(){return count;}
@@ -75,6 +75,10 @@ stub('com.android.launcher3.folder.FolderIcon', '''extends android.view.View {
     public void setIconVisible(boolean v){visible=v;} public boolean getIconVisible(){return visible;}
     public boolean isExpandedFolder(){return expanded;}
     public boolean hasConfiguredVerticalIconSwipeGesture(){return cover;}
+}''')
+stub('app.lawnchair.personal.FolderPresentation', '''{
+    public static final int RISE=2;
+    static int entrance(com.android.launcher3.folder.FolderIcon icon) { return icon.entrance; }
 }''')
 test = root / 'Check.java'
 test.write_text('''import android.animation.AnimatorSet;
@@ -121,6 +125,18 @@ class Check {
         icon.expanded=false;
         assert motion.create(panel,icon,0,true)==null;
         assert motion.create(panel,icon,60,true)!=null;
+        for (int mode=1; mode<=2; ++mode) {
+            icon.entrance=mode;
+            AnimatorSet entry=motion.create(panel,icon,0,true);
+            entry.tick(0);
+            eq(panel.x,0);eq(panel.sx,1);eq(panel.alpha,0);
+            eq(panel.y,mode==2 ? .13f*1040 : 0);
+            entry.tick(1);entry.finish();
+            AnimatorSet exit=motion.create(panel,icon,0,false);
+            exit.tick(1);exit.finish();
+            eq(panel.y,-101);eq(panel.alpha,1);assert icon.visible && icon.previewFade==0;
+        }
+        icon.entrance=0;
         icon.cover=true;icon.container=-101;
         assert motion.create(panel,icon,0,true)!=null;
         icon.cover=false;icon.count=30;

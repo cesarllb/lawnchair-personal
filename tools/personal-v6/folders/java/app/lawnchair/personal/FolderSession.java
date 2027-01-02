@@ -15,7 +15,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 
 /** One draft for all pages. Only the native picker owns Android widget IDs. */
 final class FolderSession {
-    static final int SIZE = 0, STYLE = 1, BACKGROUND = 2, DECOR = 3, WIDGETS = 4;
+    static final int SIZE = 0, STYLE = 1, BACKGROUND = 2, DECOR = 3, WIDGETS = 4, POPUP = 5;
     private static final int COVER = 0x10;
     private static final String AREA = "folders";
     final Launcher launcher;
@@ -28,7 +28,8 @@ final class FolderSession {
     private final Decor initialDecor;
 
     int width, height, mode, opacity, blur;
-    int pattern;
+    int pattern, popup, entrance;
+    boolean contextual, continuous;
     boolean cover, all;
     Ornament ornament;
     int color, intensity, spacing;
@@ -45,6 +46,10 @@ final class FolderSession {
         height = info.spanY;
         pattern = FolderLook.selected(info);
         cover = info.hasOption(COVER);
+        popup = FolderPresentation.shape(info);
+        entrance = FolderPresentation.entrance(info);
+        contextual = FolderPresentation.contextual(info);
+        continuous = info.hasOption(FolderPresentation.CONTINUOUS);
 
         initialFinish = SurfaceEffects.style(launcher, AREA);
         mode = initialFinish.getMode();
@@ -69,6 +74,7 @@ final class FolderSession {
     boolean available(int tab) {
         switch (tab) {
             case SIZE: return desktop;
+            case POPUP:
             case STYLE:
             case BACKGROUND: return true;
             case DECOR: return id >= 0;
@@ -129,6 +135,10 @@ final class FolderSession {
                 if (kind != FolderPattern.CLASSIC) option(kind, kind == pattern);
         }
         option(COVER, cover);
+        int flags = FolderPresentation.encode(popup, entrance, contextual, continuous);
+        int changes = (info.options ^ flags) & FolderPresentation.MASK;
+        if ((changes & ~flags) != 0) info.setOption(changes & ~flags, false, launcher.getModelWriter());
+        if ((changes & flags) != 0) info.setOption(changes & flags, true, launcher.getModelWriter());
         if (id >= 0) {
             Decor next = decoration();
             if (all || (next == null ? initialDecor != null : !next.equals(initialDecor))) {

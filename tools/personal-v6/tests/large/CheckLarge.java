@@ -267,7 +267,62 @@ public final class CheckLarge {
         }
     }
 
+    private static void arch() {
+        Path clip = new Path();
+        float[] point = new float[2];
+        for (int count = 1; count <= 5; count++) {
+            // Reuse a page across changes of aspect, including popup and editor previews.
+            LargeFolderGrid grid = new LargeFolderGrid(ARC, 3, 1, count, 0);
+            for (float aspect : new float[]{1, 1.2f, 1.45f, 1.5f, 1.6f, 2, 2.5f, 3, 3.6f, 4, 1}) {
+                float h = 200, w = aspect * h;
+                RectF plate = new RectF();
+                plate.set(17, 29, 17 + w, 29 + h);
+                FolderSilhouette.path(clip, plate, ARC);
+                float radius = archRadius(w, h), feet = plate.centerY() + archRise(w, h) / 2;
+                // The caps are semicircles in pixels, even on a landscape plate.
+                for (int i = 1; i < 32; i++) {
+                    double a = i * Math.PI / 32;
+                    double x = plate.left + radius + radius * Math.cos(a);
+                    double y = feet + radius * Math.sin(a);
+                    assert clip.geometry.intersects(x - .2, y - .2, .4, .4);
+                    assert !clip.geometry.contains(x - .2, y - .2, .4, .4);
+                }
+                assert !clip.geometry.contains(plate.centerX(), feet);
+                for (int i = 0; i < 256; i++) {
+                    FolderSilhouette.at(ARC, i / 256f, w / 2, h / 2, point);
+                    double x = plate.centerX() + point[0], y = plate.centerY() + point[1];
+                    assert clip.geometry.intersects(x - 1, y - 1, 2, 2);
+                    assert !clip.geometry.contains(x - 1, y - 1, 2, 2);
+                }
+                for (float padding : new float[]{.052f, .06f}) {
+                    RectF cells = new RectF();
+                    cells.set(plate);
+                    cells.inset(h * padding, h * padding);
+                    slots(ARC, grid, cells, false);
+                    slots(ARC, grid, cells, true);
+                    float center = 0;
+                    for (int i = 0; i < count; i++) {
+                        float size = grid.sizeAt(i);
+                        float x = cells.left + cells.width() * grid.centerX(i, false);
+                        float y = cells.top + cells.height() * grid.centerY(i);
+                        center += x;
+                        // Even an unmasked square icon must clear the inner cutout and outer rim.
+                        assert clip.geometry.contains(x - size/2 - 1, y - size/2 - 1, size + 2, size + 2)
+                                : aspect + " slot " + i + "/" + count + " inset " + padding;
+                        for (int j = 0; j < i; j++) {
+                            float dx = Math.abs(grid.centerX(i, false) - grid.centerX(j, false)) * cells.width();
+                            float dy = Math.abs(grid.centerY(i) - grid.centerY(j)) * cells.height();
+                            assert Math.max(dx, dy) >= size + 1 : "Arch icons overlap " + aspect + " " + count;
+                        }
+                    }
+                    close(center / count, plate.centerX());
+                }
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        arch();
         compatibility();
         radial();
         LargeFolderPanel panel = new LargeFolderPanel(12, 3, true);

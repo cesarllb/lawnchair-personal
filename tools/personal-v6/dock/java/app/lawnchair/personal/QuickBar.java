@@ -18,6 +18,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import app.lawnchair.personal.QuickAction.Kind;
+import app.lawnchair.personal.QuickAction.Icon;
 import app.lawnchair.qsb.providers.Google;
 import app.lawnchair.ui.preferences.visual.SurfaceEffects;
 import kotlin.jvm.functions.Function1;
@@ -168,8 +169,10 @@ public final class QuickBar extends LinearLayout {
         }
 
         @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-            if (isAttachedToWindow() && (key == null || QuickDraft.ORDER.equals(key) || QuickDraft.COUNT.equals(key)
-                    || key.equals(QuickDraft.key(QuickShortcuts.logical(getContext(), slot))))) bind();
+            if (!isAttachedToWindow()) return;
+            int id = QuickShortcuts.logical(getContext(), slot);
+            if (key == null || QuickDraft.ORDER.equals(key) || QuickDraft.COUNT.equals(key)
+                    || key.equals(QuickDraft.key(id)) || key.equals(QuickDraft.iconKey(id))) bind();
         }
 
         private void describe(CharSequence name) {
@@ -191,7 +194,7 @@ public final class QuickBar extends LinearLayout {
             int group = QuickShortcuts.logical(c, slot);
             QuickAction action = QuickShortcuts.read(c, group);
             bound = action;
-            glyph.reset(action.kind);
+            glyph.display(action.kind, QuickShortcuts.icon(c, group));
             int count = action.kind == Kind.WIDGETS ? QuickWidgets.count(c, group) : 0;
             glyph.count = count > 0 ? Integer.toString(count) : null;
             String label = action.kind.label(spanish) + (count == 0 ? "" : " (" + count + ")");
@@ -200,7 +203,7 @@ public final class QuickBar extends LinearLayout {
                 QuickShortcuts.AppReceiver receiver = (name, icon) -> {
                     if (bound != action || !isAttachedToWindow()) return;
                     describe(count > 0 ? name + " · " + label : name);
-                    glyph.setImageDrawable(icon);
+                    glyph.resolved(icon);
                 };
                 if (count > 0) QuickShortcuts.resolveGroup(this, group, receiver);
                 else QuickShortcuts.resolve(this, action, receiver);
@@ -214,6 +217,7 @@ public final class QuickBar extends LinearLayout {
         final Paint badge = new Paint(Paint.ANTI_ALIAS_FLAG);
         String count;
         Kind kind;
+        private Path custom;
 
         Glyph(Context c) {
             super(c);
@@ -230,6 +234,7 @@ public final class QuickBar extends LinearLayout {
 
         void reset(Kind next) {
             kind = next;
+            custom = null;
             count = null;
             setImageDrawable(null);
             if (next == Kind.GOOGLE) {
@@ -247,6 +252,21 @@ public final class QuickBar extends LinearLayout {
             invalidate();
         }
 
+        void display(Kind next, Icon choice) {
+            if (choice == Icon.AUTO || next == Kind.ADD) reset(next);
+            else mark(choice.name());
+        }
+
+        void mark(String name) {
+            reset(null);
+            custom = QuickMark.path(name);
+            invalidate();
+        }
+
+        void resolved(Drawable image) {
+            if (custom == null) setImageDrawable(image);
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             Drawable icon = getDrawable();
             if (icon != null || kind == null) super.onDraw(canvas);
@@ -255,7 +275,10 @@ public final class QuickBar extends LinearLayout {
             canvas.translate(getWidth() * .5f, getHeight() * .5f);
             canvas.scale(scale, scale);
             canvas.translate(-12, -12);
-            if (icon == null && kind != null) drawSymbol(canvas);
+            if (custom != null) {
+                ink.setStyle(Paint.Style.STROKE);
+                canvas.drawPath(custom, ink);
+            } else if (icon == null && kind != null) drawSymbol(canvas);
             if (count != null) {
                 float x = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? 3 : 21;
                 badge.setColor(0xff191c2c);
@@ -308,6 +331,14 @@ public final class QuickBar extends LinearLayout {
                     canvas.drawLine(16, 2, 16, 6, ink);
                     break;
                 case SETTINGS:
+                    canvas.drawCircle(12, 12, 7.4f, ink);
+                    canvas.drawCircle(12, 12, 3f, ink);
+                    for (int n = 0; n < 8; n++) {
+                        canvas.drawLine(12, 2, 12, 4, ink);
+                        canvas.rotate(45, 12, 12);
+                    }
+                    break;
+                case CONTROLS:
                     for (int i = 0; i < 3; i++) {
                         int x = i == 1 ? 15 : 9, y = 5 + i * 7;
                         canvas.drawLine(2, y, x - 3, y, ink);

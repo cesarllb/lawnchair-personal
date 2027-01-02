@@ -32,6 +32,10 @@ grid = folder + 'ExpandedFolderGrid;'
 personal = 'Lapp/lawnchair/personal/'
 tiles = personal + 'LargeFolderGrid;'
 panel = personal + 'LargeFolderPanel;'
+scroll = personal + 'FolderScroll;'
+pages = personal + 'FolderScroll$Pages;'
+event = 'Landroid/view/MotionEvent;'
+item = 'Lcom/android/launcher3/model/data/WorkspaceItemInfo;'
 canvas = 'Landroid/graphics/Canvas;'
 paint = 'Landroid/graphics/Paint;'
 path = 'Landroid/graphics/Path;'
@@ -67,7 +71,11 @@ replace(preview, '    .locals 2', '    .locals 4', constructor)
 first_page = f'    new-instance v0, {page}'
 replace(preview, first_page, f'''    invoke-static {{p1}}, {personal}FolderLook;->large(Landroid/view/View;)Z
     move-result v0
+    if-nez v0, :make_panel
+    invoke-static {{p1}}, {panel}->continuousClassic({icon})Z
+    move-result v0
     if-eqz v0, :normal_preview
+    :make_panel
     invoke-virtual {{p1}}, {icon}->getContext(){context}
     move-result-object v0
     invoke-static {{v0}}, Lapp/lawnchair/util/LawnchairUtilsKt;->getCustomFolderColor({context})I
@@ -100,6 +108,24 @@ replace(page, store_grid, store_grid + f'''
     move-result-object v1
     iput-object v1, v0, {grid}->mLargeGrid:{tiles}
     :native_grid''', 'constructor <init>')
+
+# Continuous blocks have no overflow miniatures. Avoid binding the first
+# four items of the following block twice.
+replace(page, '    add-int/lit8 v1, v1, 0x4', f'''    iget-object v2, p1, {preview}->mLarge:{panel}
+    if-eqz v2, :load_extra
+    iget-object v2, v2, {panel}->scroll:{scroll}
+    if-nez v2, :direct_only
+    :load_extra
+    add-int/lit8 v1, v1, 0x4
+    :direct_only''', 'constructor <init>')
+
+# Stock drawIcon rounds zero up to a visible pixel. Skip fully hidden rows.
+replace(page, '    .line 111', '''    .line 111
+    const/4 v0, 0x0
+    cmpg-float v0, p5, v0
+    if-gtz v0, :draw_visible
+    return-void
+    :draw_visible''', f'private drawIcon({canvas}IFFF)V')
 
 for name, args, result in [
     ('public pageCount', '', 'I'),
@@ -185,7 +211,71 @@ replace(preview, base, f'''    if-eqz v6, :native_plate
     goto :plate_ready
     :native_plate
 {base}
-    :plate_ready''', draw)
+    :plate_ready
+    if-eqz v6, :draw_pager
+    iget-object v0, v6, {panel}->scroll:{scroll}
+    if-eqz v0, :draw_pager
+    invoke-virtual {{v0, p1, p0, v1}}, {scroll}->draw({canvas}{pages}I)V
+    return-void
+    :draw_pager''', draw)
+
+# Two adjacent blocks have different parity. Reuse the existing two Page
+# fields so that updateDrawables and owns always see the active drawables.
+replace(preview, '# annotations', f'.implements {pages}\n\n# annotations')
+files[preview] += f'''
+.method public drawBlock({canvas}IZI)V
+    .locals 3
+    and-int/lit8 v1, p2, 0x1
+    if-nez v1, :odd
+    iget-object v0, p0, {preview}->mCurrent:{page}
+    goto :check_block
+    :odd
+    iget-object v0, p0, {preview}->mIncoming:{page}
+    :check_block
+    if-eqz v0, :bind
+    iget v2, v0, {page}->number:I
+    if-eq v2, p2, :draw_block
+    :bind
+    new-instance v0, {page}
+    invoke-direct {{v0, p0, p2}}, {page}-><init>({preview}I)V
+    if-nez v1, :save_odd
+    iput-object v0, p0, {preview}->mCurrent:{page}
+    goto :draw_block
+    :save_odd
+    iput-object v0, p0, {preview}->mIncoming:{page}
+    :draw_block
+    const/4 v1, 0x0
+    invoke-virtual {{v0, p1, v1, p3, p4}}, {page}->draw({canvas}FZI)V
+    return-void
+.end method
+'''
+
+
+def scroll_hook(signature, action):
+    text = files[preview]
+    start = text.index('.method ' + signature + '\n')
+    line = text.index('    .line ', start)
+    marker = text[start:text.index('\n', line)]
+    replace(preview, marker, marker + f'''
+    iget-object v0, p0, {preview}->mLarge:{panel}
+    if-eqz v0, :normal_pager
+    iget-object v0, v0, {panel}->scroll:{scroll}
+    if-eqz v0, :normal_pager
+    {action}
+    :normal_pager''', signature)
+
+
+scroll_hook(f'trackTouch({event}Z)Z', f'''invoke-virtual {{v0, p1, p2}}, {scroll}->intercept({event}Z)Z
+    move-result v0
+    if-eqz v0, :normal_pager
+    invoke-direct {{p0}}, {preview}->clearPress()V
+    const/4 v0, 0x1
+    return v0''')
+scroll_hook(f'private itemAt(FF){item}', f'''invoke-virtual {{v0, p1, p2}}, {scroll}->itemAt(FF){item}
+    move-result-object v0
+    return-object v0''')
+scroll_hook('releaseGesture()V', f'invoke-virtual {{v0}}, {scroll}->release()V')
+scroll_hook('dispose()V', f'invoke-virtual {{v0}}, {scroll}->dispose()V')
 
 # Reuse each existing notification lookup. The initial updateCoverMode also
 # refreshes dot info after the first ExpandedFolderPreview has been created.

@@ -50,7 +50,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
     private final LinearLayout alarm;
     private final QuickReorder preview;
     private final TextView fewer, more;
-    private final Button clear;
+    private final Button clear, iconChoice;
     private int generation;
     private boolean resumed;
 
@@ -135,6 +135,14 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         labels.addView(number);
         labels.addView(title);
         current.addView(labels, weight());
+        iconChoice = theme.button(t("Icono", "Icon"), this::chooseIcon);
+        iconChoice.setBackground(theme.touch(theme.selected, 24));
+        iconChoice.setTextColor(theme.accent);
+        iconChoice.setCompoundDrawablesRelative(theme.symbol(FolderTheme.EDIT, theme.accent, 18),
+                null, null, null);
+        iconChoice.setCompoundDrawablePadding(dp(6));
+        iconChoice.setPaddingRelative(dp(12), 0, dp(14), 0);
+        current.addView(iconChoice);
         top.addView(current, spaced(10));
 
         alarm = row();
@@ -157,6 +165,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         int available = (int) ((Math.min(480, config.screenWidthDp) - 32) / config.fontScale);
         choices(body, true, available < 326 ? 2 : 4, Kind.GOOGLE, Kind.APP, Kind.SHORTCUT, Kind.WIDGETS);
         heading(body, t("Acciones rápidas", "Quick actions"));
+        choices(body, false, 1, Kind.CONTROLS);
         choices(body, false, available < 260 ? 1 : 2,
                 Kind.CLOCK, Kind.CALENDAR, Kind.CAMERA, Kind.VOICE, Kind.APPS, Kind.SETTINGS);
         root.addView(scroll, new LinearLayout.LayoutParams(MATCH, WRAP, 1f));
@@ -264,6 +273,17 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         if (!isShowing()) return;
         draft.assign(action);
         refresh();
+    }
+
+    private void chooseIcon() {
+        int pos = draft.selected();
+        int id = draft.group(pos);
+        QuickPanels.icons(preview, draft.icon(pos), choice -> {
+            if (isShowing() && draft.group(draft.selected()) == id) {
+                draft.icon(choice);
+                refresh();
+            }
+        });
     }
     private void pick(Kind kind) {
         int pos = draft.selected();
@@ -381,7 +401,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
             int pos = i;
             QuickAction action = draft.at(pos);
             Glyph glyph = glyphs[pos];
-            glyph.reset(action.kind);
+            glyph.display(action.kind, draft.icon(pos));
             int id = draft.group(pos);
             int count = action.kind == Kind.WIDGETS ? QuickWidgets.count(c, id) : 0;
             glyph.count = count > 0 ? String.valueOf(count) : null;
@@ -389,7 +409,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
             if (count > 0) fallback += " (" + count + ")";
             if (cachedActions[id] == action && resolvedNames[id] != null) {
                 describe(pos, resolvedNames[id]);
-                glyph.setImageDrawable(icons[id]);
+                glyph.resolved(icons[id]);
                 continue;
             }
             describe(pos, fallback);
@@ -399,7 +419,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
                 resolvedNames[id] = count > 0 ? name + " · " + count : name;
                 icons[id] = image;
                 describe(pos, resolvedNames[id]);
-                glyph.setImageDrawable(image);
+                glyph.resolved(image);
             };
             if (count > 0) QuickShortcuts.resolveGroup(glyph, id, resolved);
             else if (action.kind == Kind.APP || action.kind == Kind.SHORTCUT)
@@ -431,6 +451,9 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
             glyphs[i].invalidate();
         }
         Kind active = draft.at(pos).kind;
+        iconChoice.setVisibility(active == Kind.ADD ? View.GONE : View.VISIBLE);
+        iconChoice.setContentDescription(t("Cambiar icono", "Change icon") + " · "
+                + draft.icon(pos).label(spanish));
         number.setText(QuickShortcuts.slotTitle(c, pos));
         title.setText(names[pos]);
         enable(clear, active != Kind.ADD);

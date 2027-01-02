@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.4
+# Actualización de prueba de Personal 8.5
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -10,6 +10,7 @@ Usa Python 3.10 o posterior, JDK 21, Apktool 2.12.1 y el SDK de Android con plat
 python3 tests/test.py
 python3 tests/dock/check-preview.py
 python3 tests/dock/check-system.py
+python3 tests/dock/check-deck.py
 python3 tests/dock/check-intents.py
 python3 tests/dock/check-reorder.py
 python3 tests/folders/check-closing.py
@@ -51,27 +52,38 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.4.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.4.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-8.4.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.4.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.4.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.4.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.4.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.4.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.4.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.4.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.4.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.4.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.4.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.4.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.4.apk
-python3 tests/redirect/check.py /ruta/Personal-8.4.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.4.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.4.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.5.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.5.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-8.5.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.5.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.5.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.5.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.5.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.5.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.5.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.5.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.5.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.5.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.5.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.5.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.5.apk
+python3 tests/redirect/check.py /ruta/Personal-8.5.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.5.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.5.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Popups, desplazamiento e iconos del dock en 8.5
+
+- Mantén pulsada una carpeta de 1 × 1 y entra en **Editar carpeta → Popup**. Elige **Arco**, activa **Abrir junto al icono** y guarda. La franja debe ser simétrica y mantener cada icono dentro de los extremos redondeados. Repite desde una esquina, en el dock y en horizontal. Desactiva el interruptor para centrarla.
+- Prueba **Desde icono**, **Fundido** y **Elevar**. Cierra con Atrás o tocando fuera del popup. Comprueba que vuelve a verse una sola etiqueta y que el tamaño original sigue intacto. La forma **Clásica** y las parejas de apps usan el panel nativo. Si usas una portada, el toque sigue abriendo la primera app y el gesto de apertura muestra el popup.
+- Para pasar de página en un popup con forma, desliza a los lados o usa las flechas. Toca el nombre para entrar en la carpeta completa, con sus widgets y opciones para organizar las apps. El lápiz vuelve al editor.
+- Prueba **Editar carpeta → Estilos → Desplazamiento vertical continuo** en una carpeta de 2 × 2 con más de nueve apps. Desliza, detén la inercia y toca una app. Vuelve al principio y desactiva el interruptor para recuperar las páginas. Sin desbordamiento, la carpeta conserva su aspecto. Radial reserva el gesto para girar.
+- En **Google y accesos**, mantén pulsada la barra y selecciona un acceso. En **Icono**, prueba un símbolo, reordena y guarda. En un grupo de widgets elige **Automático** para ver hasta tres iconos distintos por app y perfil. Un cambio de icono debe conservar los widgets vinculados.
+- Asigna **Controles del sistema** a un acceso y prueba Wi-Fi y Bluetooth. Se muestran los destinos disponibles en el dispositivo. Android gestiona los cambios de estado desde sus propios paneles o ajustes.
+
+La forma del popup ocupa los bits 20 a 23 de `FolderInfo.options`, la posición el 24, el desplazamiento el 25 y la animación los bits 26 y 27. Los valores a cero mantienen la apertura clásica centrada y las páginas. Los ajustes de la carpeta cerrada son independientes.
 
 ## Fondo y nombre de las carpetas abiertas en 8.4
 
@@ -94,7 +106,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.4.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.5.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1

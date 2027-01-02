@@ -16,7 +16,8 @@ final class QuickAction {
         ADD("Añadir acceso", "Add shortcut"),
         APP("Aplicación", "App"),
         SHORTCUT("Acceso del sistema", "System shortcut"),
-        GOOGLE("Google", "Google");
+        GOOGLE("Google", "Google"),
+        CONTROLS("Controles del sistema", "System controls");
 
         final String es, en;
 
@@ -27,6 +28,27 @@ final class QuickAction {
 
         String label(boolean spanish) {
             return spanish ? es : en;
+        }
+    }
+
+    /** Independent from Kind so changing a symbol never replaces an app or widget. */
+    enum Icon {
+        AUTO("Automático", "Automatic"),
+        STAR("Estrella", "Star"), HEART("Corazón", "Heart"), BOLT("Rayo", "Bolt"), MOON("Luna", "Moon"),
+        SUN("Sol", "Sun"), MUSIC("Música", "Music"), CAMERA("Cámara", "Camera"), PHOTOS("Fotos", "Photos"),
+        CHAT("Chat", "Chat"), MAIL("Correo", "Mail"), PHONE("Teléfono", "Phone"), PIN("Lugar", "Location"),
+        HOME("Casa", "Home"), CLOCK("Reloj", "Clock"), CALENDAR("Calendario", "Calendar"),
+        SETTINGS("Ajustes", "Settings");
+
+        final String es, en;
+        Icon(String es, String en) { this.es = es; this.en = en; }
+        String label(boolean spanish) { return spanish ? es : en; }
+
+        static Icon decode(String value) {
+            if (value != null) {
+                try { return valueOf(value); } catch (IllegalArgumentException unknown) {}
+            }
+            return AUTO;
         }
     }
 

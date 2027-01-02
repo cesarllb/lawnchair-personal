@@ -1,0 +1,70 @@
+package app.lawnchair.personal;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.os.Build;
+import android.provider.Settings;
+
+/** Android owns every switch. The launcher needs no radio or settings-write permissions. */
+enum QuickControl {
+    WIFI("Wi-Fi", "Wi-Fi", Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS),
+    BLUETOOTH("Bluetooth", "Bluetooth", null, Settings.ACTION_BLUETOOTH_SETTINGS),
+    INTERNET("Internet", "Internet", Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_WIRELESS_SETTINGS),
+    SOUND("Sonido", "Sound", Settings.Panel.ACTION_VOLUME, Settings.ACTION_SOUND_SETTINGS),
+    DISPLAY("Pantalla", "Display", null, Settings.ACTION_DISPLAY_SETTINGS),
+    BATTERY("Batería", "Battery", null, Settings.ACTION_BATTERY_SAVER_SETTINGS),
+    LOCATION("Ubicación", "Location", null, Settings.ACTION_LOCATION_SOURCE_SETTINGS),
+    NOTICES("Notificaciones", "Notifications", null, Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS);
+
+    final String es, en;
+    private final String panel, page;
+
+    QuickControl(String es, String en, String panel, String page) {
+        this.es = es;
+        this.en = en;
+        this.panel = panel;
+        this.page = page;
+    }
+
+    boolean available(Context c) { return resolve(c, false); }
+    boolean open(Context c) { return resolve(c, true); }
+
+    @SuppressWarnings("deprecation") // The int overload exists on every supported version.
+    private boolean resolve(Context c, boolean launch) {
+        PackageManager pm = c.getPackageManager();
+        if (pm == null) return false;
+        for (int step = 0; step < 2; step++) {
+            String action = step == 0 ? panel : page;
+            if (action == null || (step == 0 && Build.VERSION.SDK_INT < 29)) continue;
+            try {
+                int flags = PackageManager.MATCH_DEFAULT_ONLY | PackageManager.MATCH_SYSTEM_ONLY;
+                for (ResolveInfo result : pm.queryIntentActivities(new Intent(action), flags)) {
+                    ActivityInfo a = result.activityInfo;
+                    if (a == null || !a.enabled || !a.exported || a.name == null || a.packageName == null
+                            || a.packageName.equals(c.getPackageName())) continue;
+                    ApplicationInfo app = a.applicationInfo;
+                    if (app == null || !app.enabled || (app.flags & ApplicationInfo.FLAG_SUSPENDED) != 0
+                            || (app.flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) == 0)
+                        continue;
+                    if (a.permission != null && !a.permission.isEmpty()
+                            && c.checkSelfPermission(a.permission) != PackageManager.PERMISSION_GRANTED) continue;
+                    if (!launch) return true;
+                    try {
+                        c.startActivity(new Intent(action).setClassName(a.packageName, a.name)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        return true;
+                    } catch (RuntimeException disabled) {
+                        // The panel may exist but be disabled by this device or profile.
+                    }
+                }
+            } catch (RuntimeException blocked) {
+                // A restricted panel can still have a public settings page.
+            }
+        }
+        return false;
+    }
+}

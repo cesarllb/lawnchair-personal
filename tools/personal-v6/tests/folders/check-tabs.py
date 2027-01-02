@@ -181,7 +181,7 @@ import static android.view.MotionEvent.*;
 import static app.lawnchair.personal.FolderSession.*;
 
 public class CheckTabs {
-    final String[] labels={"Size","Styles","Background","Decor","Widgets"};
+    final String[] labels={"Size","Styles","Background","Decor","Widgets","Popup"};
     final FolderTheme theme = new FolderTheme();
     final FolderTabs rail;
     final FolderTabs.Pages pages;
@@ -190,8 +190,8 @@ public class CheckTabs {
     final int first,last;
     int chosen,changes;
     CheckTabs(boolean desktop, int id, boolean rtl) {
-        order=desktop ? (id<0 ? new int[]{STYLE,SIZE,BACKGROUND} : new int[]{STYLE,SIZE,BACKGROUND,DECOR,WIDGETS})
-                : (id<0 ? new int[]{STYLE,BACKGROUND} : new int[]{STYLE,BACKGROUND,DECOR});
+        order=desktop ? (id<0 ? new int[]{STYLE,SIZE,POPUP,BACKGROUND} : new int[]{STYLE,SIZE,POPUP,BACKGROUND,DECOR,WIDGETS})
+                : (id<0 ? new int[]{STYLE,POPUP,BACKGROUND} : new int[]{STYLE,POPUP,BACKGROUND,DECOR});
         first=order[0];last=order[order.length-1];
         rail=new FolderTabs(theme,new FolderSession(desktop,id),labels,this::change);
         rail.direction=rtl ? View.LAYOUT_DIRECTION_RTL : 0;
@@ -263,7 +263,7 @@ public class CheckTabs {
         // Just below a reserved row swiping must still be possible.
         down(100,175,true);send(ACTION_MOVE,-36,175,1);send(ACTION_UP,-36,175,1);
         assert chosen==SIZE && changes==1;
-        control.visible=View.GONE;swipe(-120,true);assert chosen==BACKGROUND;
+        control.visible=View.GONE;swipe(-120,true);assert chosen==POPUP;
     }
     void reject(){
         down(200,120,true);send(ACTION_MOVE,198,121,1);send(ACTION_UP,198,121,1);

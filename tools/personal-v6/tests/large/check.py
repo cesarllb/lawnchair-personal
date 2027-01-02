@@ -12,7 +12,89 @@ with TemporaryDirectory() as out:
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text('package ' + name.rsplit('.', 1)[0] + ';\n' + body)
 
-    stub('android.view.View', 'public class View {}')
+    stub('android.view.View', '''
+public class View {
+    public static final int LAYOUT_DIRECTION_RTL=1;
+    public interface OnAttachStateChangeListener {
+        void onViewDetachedFromWindow(View view);
+        void onViewAttachedToWindow(View view);
+    }
+    public OnAttachStateChangeListener listener;
+    public void addOnAttachStateChangeListener(OnAttachStateChangeListener l){listener=l;}
+    public void removeOnAttachStateChangeListener(OnAttachStateChangeListener l){assert listener==l; listener=null;}
+    public int direction;
+    public int getLayoutDirection(){return direction;}
+    public ViewParent parent=new ViewParent();
+    public ViewParent getParent(){return parent;}
+    public android.content.Context context=new android.content.Context();
+    public android.content.Context getContext(){return context;}
+    public void invalidate(){}
+}''')
+    stub('android.content.Context', '''
+public class Context {
+    public android.view.accessibility.AccessibilityManager manager=new android.view.accessibility.AccessibilityManager();
+    public <T>T getSystemService(Class<T> type){return type.cast(manager);}
+}''')
+    stub('android.view.accessibility.AccessibilityManager', '''
+public class AccessibilityManager {
+    public boolean explore;
+    public boolean isTouchExplorationEnabled(){return explore;}
+}''')
+    stub('android.view.ViewParent', '''
+public class ViewParent {
+    public boolean disallow;
+    public void requestDisallowInterceptTouchEvent(boolean value){disallow=value;}
+}''')
+    stub('android.view.ViewConfiguration', '''
+public class ViewConfiguration {
+    public static ViewConfiguration get(android.content.Context c){return new ViewConfiguration();}
+    public int getScaledTouchSlop(){return 8;}
+    public int getScaledMinimumFlingVelocity(){return 50;}
+}''')
+    stub('android.view.MotionEvent', '''
+public class MotionEvent {
+    public static final int ACTION_DOWN=0,ACTION_UP=1,ACTION_MOVE=2,ACTION_CANCEL=3;
+    public final int action;
+    public final float x,y;
+    public int pointers=1;
+    public MotionEvent(int action,float x,float y){this.action=action; this.x=x; this.y=y;}
+    public int getActionMasked(){return action;}
+    public float getX(){return x;}
+    public float getY(){return y;}
+    public int getPointerCount(){return pointers;}
+}''')
+    stub('android.view.VelocityTracker', '''
+public class VelocityTracker {
+    public static float speed;
+    public static int count;
+    public static VelocityTracker obtain(){count++; return new VelocityTracker();}
+    public void addMovement(MotionEvent e){}
+    public void computeCurrentVelocity(int units){assert units==1000;}
+    public float getYVelocity(){return speed;}
+    public void recycle(){assert --count>=0;}
+}''')
+    stub('android.view.animation.DecelerateInterpolator','public class DecelerateInterpolator {}')
+    stub('android.animation.ValueAnimator', '''
+public class ValueAnimator {
+    public interface AnimatorUpdateListener {void update(ValueAnimator v);}
+    public static boolean enabled=true;
+    public static ValueAnimator last;
+    boolean running;
+    float value;
+    AnimatorUpdateListener listener;
+    public static ValueAnimator ofFloat(float from,float to){
+        last=new ValueAnimator(); last.value=to; return last;
+    }
+    public static boolean areAnimatorsEnabled(){return enabled;}
+    public void setDuration(int d){}
+    public void setInterpolator(Object o){}
+    public void addUpdateListener(AnimatorUpdateListener l){listener=l;}
+    public Float getAnimatedValue(){return value;}
+    public void start(){running=true;}
+    public void finish(){assert running; running=false; listener.update(this);}
+    public void cancel(){running=false;}
+    public boolean isRunning(){return running;}
+}''')
     stub('app.lawnchair.personal.RadialFolder', '''
 import android.graphics.*;
 import com.android.launcher3.folder.FolderIcon;
@@ -45,6 +127,8 @@ public class RectF {
     public void inset(float x,float y) { left+=x; top+=y; right-=x; bottom-=y; }
     public float width() { return right-left; }
     public float height() { return bottom-top; }
+    public boolean isEmpty(){return height()<=0 || width()<=0;}
+    public boolean contains(float x,float y){return x>=left && y>=top && x<right && y<bottom;}
     public float centerX() { return (right+left)/2; }
     public float centerY() { return (bottom+top)/2; }
 }''')
@@ -87,6 +171,7 @@ public class Paint {
     private int color;
     public Paint(int flags) {}
     public void setColor(int color) { this.color=color; }
+    public void setAlpha(int a){color=color&0xffffff|a<<24;}
     public int getColor() { return color; }
     public void setStyle(Style style) {}
     public void setStrokeWidth(float width) {}
@@ -96,6 +181,14 @@ public class Canvas {
     public int rects, paths, circles;
     public float x,y,radius;
     public Path outline;
+    public float shift;
+    public int save(){assert shift==0; return 1;}
+    public void translate(float dx,float dy){assert dx==0; shift=dy;}
+    public void restoreToCount(int count){assert count==1; shift=0;}
+    public void drawRoundRect(float l,float t,float r,float b,float rx,float ry,Paint p){
+        assert r>l && b>t && shift==0;
+        rects++;
+    }
     public void drawRoundRect(RectF r,float x,float y,Paint paint) {
         assert x==y;
         rects++;
@@ -139,6 +232,7 @@ public class DotRenderer {
     run(['javac', '--release', '8', '-Xlint:-options', '-sourcepath', out, '-d', out,
          *[str(source / (name + '.java')) for name in (
              'LargeFolderGrid', 'LargeFolderPanel', 'FolderPattern', 'FolderTriangle', 'FolderLook',
-             'FolderSilhouette', 'OrbitLayout', 'WheelBand')],
-         str(here / 'CheckLarge.java')], check=True)
+             'FolderSilhouette', 'OrbitLayout', 'WheelBand', 'FolderPresentation', 'FolderScroll')],
+         str(here / 'CheckLarge.java'), str(here / 'CheckScroll.java')], check=True)
     run(['java', '-ea', '-cp', out, 'app.lawnchair.personal.CheckLarge'], check=True)
+    run(['java', '-ea', '-cp', out, 'app.lawnchair.personal.CheckScroll'], check=True)

@@ -23,19 +23,36 @@ public final class LargeFolderPanel {
     private Path outline;
     private final RectF shapeBounds = new RectF();
     public RadialFolder wheel;
+    public FolderScroll scroll;
+    private RectF outer;
+    private float corner;
     private static final ThreadLocal<WheelBand> BANDS = ThreadLocal.withInitial(WheelBand::new);
     private final FolderTriangle triangle = new FolderTriangle();
     private final Paint spot = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Leave the native classic preview alone when its contents already fit. */
+    public static boolean continuousClassic(FolderIcon icon) {
+        if (icon.mInfo == null || icon.mInfo.container != -100) return false;
+        int w = icon.mInfo.spanX, h = icon.mInfo.spanY;
+        return w >= 1 && h >= 1 && (w > 1 || h > 1)
+                && icon.mInfo.getContents().size() > LargeFolderGrid.tracks(w) * LargeFolderGrid.tracks(h)
+                && FolderPresentation.continuous(icon.getContext(), icon.mInfo);
+    }
 
     public void configure(FolderIcon icon) {
         kind = FolderLook.format(icon.mInfo);
         w = icon.mInfo.spanX;
         h = icon.mInfo.spanY;
         if (kind == RADIAL) wheel = new RadialFolder(icon, page(0));
+        else if (kind == CLASSIC ? continuousClassic(icon) : totals.length - 1 > FolderPattern.capacity(kind, w, h)
+                && FolderPresentation.continuous(icon.getContext(), icon.mInfo)) {
+            scroll = new FolderScroll(icon, this, kind, w, h, density);
+        }
     }
 
     public LargeFolderGrid page(int index) {
-        return new LargeFolderGrid(kind, w, h, totals.length - 1, index);
+        return new LargeFolderGrid(kind, w, h, totals.length - 1, index,
+                scroll == null ? null : scroll.viewport);
     }
 
     /** Studio ornaments and the close animation follow the outline, excluding page dots. */
@@ -45,16 +62,33 @@ public final class LargeFolderPanel {
 
     public void clip(Path path, RectF plate, float radius) {
         outline = path;
-        if (kind == TRIANGLE) triangle.path(path, plate.centerX(), plate.centerY(), plate.width());
+        outer = plate;
+        corner = radius;
+        if (unfolded()) path.addRoundRect(plate, scrollRadius(), scrollRadius(), Path.Direction.CW);
+        else if (kind == TRIANGLE) triangle.path(path, plate.centerX(), plate.centerY(), plate.width());
         else if (FolderSilhouette.custom(kind)) FolderSilhouette.path(path, shapeBounds, kind);
         else path.addRoundRect(plate, radius, radius, Path.Direction.CW);
     }
 
+    private float scrollRadius() { return Math.min(outer.width(), outer.height()) * .16f; }
+
+    private boolean unfolded() {
+        return scroll != null && scroll.viewport.offset > 0 && kind != CLASSIC && kind != ONE_UI;
+    }
+
+    // Keep the wallpaper blur and plate in sync when leaving the original silhouette.
+    void refreshOutline() {
+        if (outline == null || kind == CLASSIC || kind == ONE_UI) return;
+        outline.rewind();
+        clip(outline, outer, corner);
+    }
+
     public void draw(Canvas canvas, RectF plate, float radius, Paint fill) {
-        if (kind == TRIANGLE || FolderSilhouette.custom(kind)) canvas.drawPath(outline, fill);
+        if (unfolded()) canvas.drawRoundRect(plate, scrollRadius(), scrollRadius(), fill);
+        else if (kind == TRIANGLE || FolderSilhouette.custom(kind)) canvas.drawPath(outline, fill);
         else canvas.drawRoundRect(plate, radius, radius, fill);
         rim(canvas, plate, radius, fill.getColor());
-        if (trio(kind) || kind == RADIAL) hub(canvas, cells, kind, spot);
+        if (!unfolded() && (trio(kind) || kind == RADIAL)) hub(canvas, cells, kind, spot);
         if (wheel != null) wheel.draw(canvas, this);
     }
 
@@ -106,6 +140,7 @@ public final class LargeFolderPanel {
         content.inset(padding, padding);
         cells = content;
         if (wheel != null) wheel.layout(content);
+        if (scroll != null) scroll.layout(plate, content);
         return shortSide * (kind == CAPSULE || kind == CIRCLE || kind == RADIAL ? .5f : .215f);
     }
 
@@ -120,7 +155,8 @@ public final class LargeFolderPanel {
         int alpha = color >>> 24;
         if (alpha == 0) return;
         rim.setColor((Math.round(.22f * alpha) << 24) | 0x00ffffff);
-        if (kind == TRIANGLE || FolderSilhouette.custom(kind)) canvas.drawPath(outline, rim);
+        if (unfolded()) canvas.drawRoundRect(plate, scrollRadius(), scrollRadius(), rim);
+        else if (kind == TRIANGLE || FolderSilhouette.custom(kind)) canvas.drawPath(outline, rim);
         else canvas.drawRoundRect(plate, radius, radius, rim);
     }
 

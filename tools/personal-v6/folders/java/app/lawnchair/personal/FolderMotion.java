@@ -16,6 +16,7 @@ public final class FolderMotion {
     private static final PathInterpolator CLOSE = new PathInterpolator(.30f, 0, .20f, 1);
     private float openness;
     private boolean custom;
+    private int entrance;
 
     public boolean custom() {
         return custom;
@@ -37,9 +38,10 @@ public final class FolderMotion {
         if (opening) {
             // Keep the same animation family if items are dragged out or a
             // widget is collapsed while the folder is open.
+            entrance = icon == null || icon.mInfo == null ? 0 : FolderPresentation.entrance(icon.mInfo);
             custom = icon != null && icon.mInfo != null
                     && (icon.mInfo.container == -100 || icon.mInfo.container == -101)
-                    && (shelf > 0 || icon.isExpandedFolder() || icon.hasConfiguredVerticalIconSwipeGesture()
+                    && (entrance != 0 || shelf > 0 || icon.isExpandedFolder() || icon.hasConfiguredVerticalIconSwipeGesture()
                         || icon.mInfo.getContents().size() > 4);
             openness = 0;
         }
@@ -57,9 +59,9 @@ public final class FolderMotion {
         }
         // The folder has its final layout parameters before the first layout.
         // Missing or detached anchors (e.g. a removed page) just fade in place.
-        boolean anchored = factor > 0 && !plate.isEmpty() && lp.width > 0 && lp.height > 0;
+        boolean anchored = entrance == 0 && factor > 0 && !plate.isEmpty() && lp.width > 0 && lp.height > 0;
         float dx = anchored ? box.left + plate.exactCenterX() * factor - lp.x - lp.width * .5f : 0;
-        float dy = anchored ? box.top + plate.exactCenterY() * factor - lp.y - lp.height * .5f : 0;
+        float dy = entrance == FolderPresentation.RISE ? lp.height * .13f : anchored ? box.top + plate.exactCenterY() * factor - lp.y - lp.height * .5f : 0;
         float small = anchored ? scale(lp.width, lp.height, plate.width() * factor, plate.height() * factor) : 1;
         float pivotX = panel.getPivotX(), pivotY = panel.getPivotY();
         float x = panel.getTranslationX(), y = panel.getTranslationY();
@@ -79,7 +81,7 @@ public final class FolderMotion {
             panel.setTranslationY(dy + (y - dy) * openness);
             panel.setScaleX(s);
             panel.setScaleY(s);
-            panel.setAlpha(alpha * smooth(openness, .025f, .46f));
+            panel.setAlpha(alpha * smooth(openness, .025f, entrance == 0 ? .46f : 1f));
             int fade = Math.round(255 * smooth(openness, .08f, .55f));
             if (icon.previewFade != fade) {
                 icon.previewFade = fade;

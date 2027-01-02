@@ -201,8 +201,8 @@ public final class FolderOptions implements View.OnLongClickListener {
             });
             preview.addView(name, new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
 
-            String[] titles = es ? new String[]{"Tamaño", "Estilos", "Fondo", "Adornos", "Widgets"}
-                    : new String[]{"Size", "Styles", "Background", "Decor", "Widgets"};
+            String[] titles = es ? new String[]{"Tamaño", "Estilos", "Fondo", "Adornos", "Widgets", "Popup"}
+                    : new String[]{"Size", "Styles", "Background", "Decor", "Widgets", "Popup"};
             rail = new FolderTabs(theme, d, titles, this::select);
             scroll = new FolderTabs.Pages(rail);
             sample.setOnTouchListener((view, event) -> sample.rotate(event) || (!compact && scroll.preview(event)));
@@ -303,6 +303,7 @@ public final class FolderOptions implements View.OnLongClickListener {
             switch (tab) {
                 case SIZE: size(); break;
                 case STYLE: style(); break;
+                case POPUP: popup(); break;
                 case BACKGROUND: background(); break;
                 case DECOR: decorations(); break;
                 case WIDGETS: widgets(); break;
@@ -312,10 +313,14 @@ public final class FolderOptions implements View.OnLongClickListener {
         private void updateBadge() {
             String style = d.cover && d.canCover() ? str("Portada", "Cover") : formatName(d.format());
             String size = d.width + " × " + d.height;
+            if (tab == POPUP) {
+                style = formatName(d.popup);
+                size = "Popup";
+            }
             boolean fits = badge.getPaint().measureText(style) + dp(18) <= badgeWidth;
             badge.setText(fits ? style + "\n" + size : size);
             badge.setContentDescription(style + ", " + size);
-            spin.setVisibility(d.format() == FolderPattern.RADIAL ? View.VISIBLE : View.GONE);
+            spin.setVisibility(tab != POPUP && d.format() == FolderPattern.RADIAL ? View.VISIBLE : View.GONE);
         }
 
         private void size() {
@@ -412,13 +417,37 @@ public final class FolderOptions implements View.OnLongClickListener {
             }
         }
 
+        private void popup() {
+            toggle(str("Abrir junto al icono", "Open near icon"), d.contextual, on -> {
+                d.contextual = on;
+                render();
+            });
+            label(d.contextual ? str("Se ajusta al borde de la pantalla.", "Stays within the screen edges.")
+                    : str("Se abre en el centro de la pantalla.", "Opens in the center of the screen."), false);
+            label(str("Animación de entrada", "Entrance animation"), true);
+            options(es ? new String[]{"Desde icono", "Fundido", "Elevar"}
+                       : new String[]{"From icon", "Fade", "Rise"}, d.entrance, 3,
+                    value -> { d.entrance = value; render(); });
+            label(str("Forma del popup", "Popup shape"), true);
+            label(str("No cambia el tamaño de la carpeta. Toca el nombre en el popup para organizar apps y widgets.",
+                    "Keeps the folder size. Tap the popup title to manage apps and widgets."), false);
+            layouts(d.popup, FolderLook.apps(d.info), 511, true);
+        }
+
         private void style() {
+            link(str("Popup de carpeta", "Folder popup"), formatName(d.popup), () -> select(POPUP));
             if (!d.desktop) {
                 label(str("Carpeta del dock", "Dock folder"), true);
                 cover();
                 return;
             }
             int active = d.format(), count = FolderLook.apps(d.info);
+            if ((d.width > 1 || d.height > 1) && active != FolderPattern.RADIAL) {
+                toggle(str("Desplazamiento vertical continuo", "Continuous vertical scrolling"),
+                        d.continuous, on -> { d.continuous = on; render(); });
+                label(d.continuous ? str("Desliza hacia arriba para ver más apps.", "Swipe up for more apps.")
+                        : str("Desliza a los lados para cambiar de página.", "Swipe sideways to change pages."), false);
+            }
             String size = d.width + " × " + d.height;
             LinearLayout heading = row();
             heading.addView(theme.text(str("Forma de la carpeta", "Folder layout"), 16, theme.ink, true),
@@ -434,26 +463,7 @@ public final class FolderOptions implements View.OnLongClickListener {
             for (int h = 1; h <= 3; ++h) for (int w = 1; w <= 3; ++w)
                 if (d.fits(w,h)) mask |= FolderSizes.bit(w,h);
 
-            float scale = c.getResources().getConfiguration().fontScale;
-            int screen = c.getResources().getConfiguration().screenWidthDp;
-            int columns = screen < 340 || scale > 1.18f ? 2 : 3;
-            int length = FolderPattern.CHOICES.length;
-            for (int index = 0; index < length; index += columns) {
-                LinearLayout line = row();
-                line.setBaselineAligned(false);
-                for (int column = 0; column < columns; ++column) {
-                    int position = index + column;
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MATCH, 1);
-                    lp.setMargins(dp(4), dp(4), dp(4), dp(4));
-                    if (position < length) {
-                        int kind = FolderPattern.CHOICES[position];
-                        FolderFit fit = new FolderFit(kind, d.width, d.height, count, mask);
-                        line.addView(tile(kind, fit, count, active == kind), lp);
-                    } else {
-                        line.addView(new View(c), lp);
-                    }
-                }
-            }
+            layouts(active, count, mask, false);
             if (!d.supports(d.pattern)) label(str("Tu estilo guardado es ", "Your saved layout is ")
                     + formatName(d.pattern) + str(". Se recuperará cuando vuelva a ser compatible.",
                     ". It will return when the folder supports it again."), false);
@@ -472,6 +482,33 @@ public final class FolderOptions implements View.OnLongClickListener {
             }
         }
 
+        private void layouts(int active, int count, int mask, boolean popup) {
+            float scale = c.getResources().getConfiguration().fontScale;
+            int screen = c.getResources().getConfiguration().screenWidthDp;
+            int columns = screen < 340 || scale > 1.18f ? 2 : 3;
+            int length = FolderPattern.CHOICES.length;
+            for (int index = 0; index < length; index += columns) {
+                LinearLayout line = row();
+                line.setBaselineAligned(false);
+                for (int column = 0; column < columns; ++column) {
+                    int position = index + column;
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MATCH, 1);
+                    lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+                    if (position < length) {
+                        int kind = popup && position == 0 ? FolderPattern.CLASSIC
+                                : FolderPattern.CHOICES[popup ? position - 1 : position];
+                        FolderFit fit = popup
+                                ? new FolderFit(kind, FolderPresentation.width(kind), FolderPresentation.height(kind),
+                                        count < 0 && kind != FolderPattern.CLASSIC ? 0 : count, mask)
+                                : new FolderFit(kind, d.width, d.height, count, mask);
+                        line.addView(tile(kind, fit, count, active == kind), lp);
+                    } else {
+                        line.addView(new View(c), lp);
+                    }
+                }
+            }
+        }
+
         private FrameLayout tile(int kind, FolderFit fit, int apps, boolean selected) {
             FrameLayout frame = new FrameLayout(c);
             String title = formatName(kind);
@@ -481,6 +518,10 @@ public final class FolderOptions implements View.OnLongClickListener {
                 else reason = (FolderPattern.trio(kind) ? "3" : "2") + " apps";
             } else if (!fit.fits) reason = str("Sin espacio", "No space");
             String extra = reason == null ? fit.label() : reason;
+            if (tab == POPUP && reason == null) {
+                extra = kind == FolderPattern.CLASSIC ? str("Original", "Original")
+                        : FolderPattern.capacity(kind, fit.width, fit.height) + str(" por pág.", " per page");
+            }
             TextView card = theme.text(title, 13, selected ? accent : theme.ink, true);
             card.setGravity(Gravity.CENTER);
             card.setPadding(dp(3), dp(8), dp(3), dp(7));
@@ -535,6 +576,11 @@ public final class FolderOptions implements View.OnLongClickListener {
                         : FolderPattern.trio(kind) ? str("Añade al menos tres apps.", "Add at least three apps.")
                         : str("Añade al menos dos apps.", "Add at least two apps.");
                 Toast.makeText(c, hint, Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (tab == POPUP) {
+                d.popup = kind;
+                render();
                 return;
             }
             if (!fit.fits || !d.fits(fit.width, fit.height)) {

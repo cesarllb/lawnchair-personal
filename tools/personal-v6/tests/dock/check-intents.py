@@ -75,7 +75,22 @@ public class MediaStore {
         ACTION_IMAGE_CAPTURE = "android.media.action.IMAGE_CAPTURE";
 }""")
     stub(folder, "android.provider.Settings", """
-public class Settings { public static final String ACTION_SETTINGS = "android.settings.SETTINGS"; }""")
+public class Settings {
+    public static final String ACTION_SETTINGS = "android.settings.SETTINGS",
+      ACTION_WIFI_SETTINGS = "android.settings.WIFI_SETTINGS",
+      ACTION_BLUETOOTH_SETTINGS = "android.settings.BLUETOOTH_SETTINGS",
+      ACTION_WIRELESS_SETTINGS = "android.settings.WIRELESS_SETTINGS",
+      ACTION_SOUND_SETTINGS = "android.settings.SOUND_SETTINGS",
+      ACTION_DISPLAY_SETTINGS = "android.settings.DISPLAY_SETTINGS",
+      ACTION_BATTERY_SAVER_SETTINGS = "android.settings.BATTERY_SAVER_SETTINGS",
+      ACTION_LOCATION_SOURCE_SETTINGS = "android.settings.LOCATION_SOURCE_SETTINGS",
+      ACTION_ALL_APPS_NOTIFICATION_SETTINGS = "android.settings.ALL_APPS_NOTIFICATION_SETTINGS";
+    public static class Panel {
+        public static final String ACTION_WIFI = "android.settings.panel.action.WIFI",
+          ACTION_INTERNET_CONNECTIVITY = "android.settings.panel.action.INTERNET_CONNECTIVITY",
+          ACTION_VOLUME = "android.settings.panel.action.VOLUME";
+    }
+}""")
     stub(folder, "android.speech.RecognizerIntent", """
 public class RecognizerIntent {
     public static final String ACTION_WEB_SEARCH = "android.speech.action.WEB_SEARCH",
@@ -116,7 +131,7 @@ public class AlarmManager {
 }""")
     stub(folder, "android.content.pm.ApplicationInfo", """
 public class ApplicationInfo {
-    public static final int FLAG_SUSPENDED = 1 << 30;
+    public static final int FLAG_SUSPENDED = 1 << 30, FLAG_SYSTEM = 1, FLAG_UPDATED_SYSTEM_APP = 128;
     public boolean enabled = true;
     public int flags;
 }""")
@@ -136,7 +151,7 @@ public class ResolveInfo {
 import android.content.Intent;
 import java.util.*;
 public class PackageManager {
-    public static int MATCH_DEFAULT_ONLY = 0x10000, PERMISSION_GRANTED = 0;
+    public static int MATCH_DEFAULT_ONLY = 0x10000, MATCH_SYSTEM_ONLY = 0x100000, PERMISSION_GRANTED = 0;
     public boolean restricted;
     public final Map<String,ResolveInfo> defaults = new HashMap<>();
     public final Map<String,ResolveInfo> main = new HashMap<>();
@@ -211,6 +226,51 @@ import app.lawnchair.personal.QuickAction.Kind;
 import static app.lawnchair.personal.QuickAction.Kind.*;
 
 public class QuickIntentsTest {
+    static void controls() {
+        String[] pages = {Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_BLUETOOTH_SETTINGS,
+                Settings.ACTION_WIRELESS_SETTINGS, Settings.ACTION_SOUND_SETTINGS,
+                Settings.ACTION_DISPLAY_SETTINGS, Settings.ACTION_BATTERY_SAVER_SETTINGS,
+                Settings.ACTION_LOCATION_SOURCE_SETTINGS, Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS};
+        for (QuickControl control : QuickControl.values()) {
+            Context c = new Context();
+            String page = pages[control.ordinal()];
+            assert !control.available(c) && !control.open(c);
+            ResolveInfo fake = new ResolveInfo("com.otherapp");
+            ResolveInfo settings = new ResolveInfo("com.android.settings", "PublicPage");
+            c.pm.handlers.put(page, Arrays.asList(fake, settings));
+            assert !control.available(c);
+            settings.activityInfo.applicationInfo.flags = 1;
+            settings.activityInfo.permission = "vendor.private";
+            assert !control.available(c);
+            settings.activityInfo.permission = null;
+            settings.activityInfo.exported = false;
+            assert !control.available(c);
+            settings.activityInfo.exported = true;
+            c.accept = settings.activityInfo.packageName;
+            assert control.available(c) && c.attempts.isEmpty();
+            assert control.open(c) && c.attempts.size() == 1;
+            Intent launched = c.attempts.get(0);
+            assert launched.action.equals(page) && launched.component.equals("PublicPage");
+            settings.activityInfo.enabled = false;
+            assert !control.open(c);
+            settings.activityInfo.enabled = true;
+            c.pm.restricted = true;
+            assert !control.open(c) && c.attempts.size() == 1;
+        }
+        for (int api : new int[]{26, 28, 29, 35}) {
+            android.os.Build.VERSION.SDK_INT = api;
+            Context c = new Context();
+            ResolveInfo settings = new ResolveInfo("android.settings", "Wifi");
+            settings.activityInfo.applicationInfo.flags = 128;
+            c.accept = settings.activityInfo.packageName;
+            c.pm.handlers.put(Settings.Panel.ACTION_WIFI, List.of(settings));
+            assert QuickControl.WIFI.available(c) == (api >= 29);
+            c.pm.handlers.put(Settings.ACTION_WIFI_SETTINGS, List.of(settings));
+            c.deny = Settings.Panel.ACTION_WIFI;
+            assert QuickControl.WIFI.open(c) && c.attempts.size() == (api >= 29 ? 2 : 1);
+            assert c.attempts.get(c.attempts.size()-1).action.equals(Settings.ACTION_WIFI_SETTINGS);
+        }
+    }
     static Intent run(Context c, Kind kind, String available, int expectedAttempts) {
         c.accept = available;
         if (!QuickIntents.open(c, kind)) throw new AssertionError(kind);
@@ -377,7 +437,8 @@ public class QuickIntentsTest {
         }
         assert !QuickIntents.open(null, CLOCK);
         assert !QuickIntents.open(new Context(), null);
-        System.out.println("QuickIntents OK: explicit clocks, OEM launchers, defaults, restrictions and other actions");
+        controls();
+        System.out.println("QuickIntents OK: explicit clocks, OEM launchers, controls, restrictions and other actions");
     }
 }""")
 
@@ -388,5 +449,5 @@ if __name__ == "__main__":
         android(root)
         tests(root)
         subprocess.run(["javac", "-encoding", "UTF-8", "-d", root, *root.glob("*.java"),
-                        SOURCE / "QuickAction.java", SOURCE / "QuickIntents.java"], check=True)
+                        SOURCE / "QuickAction.java", SOURCE / "QuickIntents.java", SOURCE / "QuickControl.java"], check=True)
         subprocess.run(["java", "-ea", "-cp", root, "app.lawnchair.personal.QuickIntentsTest"], check=True)

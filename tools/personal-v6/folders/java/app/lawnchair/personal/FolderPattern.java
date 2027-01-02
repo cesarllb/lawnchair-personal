@@ -46,5 +46,13 @@ final class FolderPattern {
 
     static boolean trio(int kind) { return kind == CIRCLE || kind == TRIANGLE; }
 
+    // Radius of both end caps and rise of the arch's centerline, in plate pixels.
+    // Keep the band equally thick at the crown and feet even on a 3 × 1 plate.
+    static float archRadius(float w, float h) { return Math.min(.17f * w, .247f * h); }
+
+    static float archRise(float w, float h) {
+        return Math.min(.39f * w, .96f * h - 2 * archRadius(w, h));
+    }
+
     private FolderPattern() {}
 }

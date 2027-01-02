@@ -31,7 +31,14 @@ final class FolderTabs extends HorizontalScrollView {
     static int position(int tab) {
         if (tab == FolderSession.STYLE) return FolderSession.SIZE;
         if (tab == FolderSession.SIZE) return FolderSession.STYLE;
+        if (tab == FolderSession.POPUP) return FolderSession.BACKGROUND;
+        if (tab >= FolderSession.BACKGROUND) return tab + 1;
         return tab;
+    }
+
+    private static int tabAt(int index) {
+        if (index < FolderSession.BACKGROUND) return position(index);
+        return index == FolderSession.BACKGROUND ? FolderSession.POPUP : index - 1;
     }
 
     FolderTabs(FolderTheme theme, FolderSession session, String[] names, IntConsumer listener) {
@@ -44,7 +51,7 @@ final class FolderTabs extends HorizontalScrollView {
         strip = new Strip();
         buttons = new Button[names.length];
         for (int n = 0; n < names.length; ++n) {
-            int i = position(n);
+            int i = tabAt(n);
             if (!session.available(i)) continue;
             final int index = i;
             Button tab = theme.button(names[i], () -> {
@@ -76,7 +83,7 @@ final class FolderTabs extends HorizontalScrollView {
         if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) step *= -1;
         if (selected < 0 || step == 0) return;
         for (int i = position(selected) + step; i >= 0 && i < buttons.length; i += step) {
-            int next = position(i);
+            int next = tabAt(i);
             if (buttons[next] != null) { change.accept(next); return; }
         }
     }

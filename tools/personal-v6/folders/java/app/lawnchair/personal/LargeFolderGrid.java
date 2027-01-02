@@ -10,8 +10,6 @@ public final class LargeFolderGrid {
             .5f,.59f,.273f, .19f,.79f,.273f, .81f,.79f,.273f};
     private static final float[] LOBES = {
             .25f,.225f,.29f, .75f,.225f,.29f, .333f,.502f,.244f, .667f,.502f,.244f, .5f,.756f,.21f};
-    private static final float[] ARCH = {
-            .5f,.27f,.234f, .2384f,.4018f,.234f, .7616f,.4018f,.234f, .13f,.72f,.234f, .87f,.72f,.234f};
     private static final float[] POINTS = {
             .5f,.20f,.238f, .20f,.5f,.238f, .80f,.5f,.238f, .5f,.80f,.238f};
     private static final float[] LEAD = {
@@ -22,6 +20,8 @@ public final class LargeFolderGrid {
             .795f,.638f,.65f, .5f,.5f,.65f, .205f,.362f,.65f};
 
     private final int kind, capacity, start, pages, visible, slots;
+    private final int cols, rows;
+    private final Viewport viewport;
     private final boolean vertical, wide;
     private final float[] layout;
     private float width, height, rotation = Float.NaN;
@@ -29,17 +29,35 @@ public final class LargeFolderGrid {
     public LargeFolderGrid(int remaining) { this(ONE_UI, 2, 2, remaining, 0); }
 
     LargeFolderGrid(int pattern, int w, int h, int count, int page) {
+        this(pattern, w, h, count, page, null);
+    }
+
+    /** All visible blocks share the same fractional position, in content heights. */
+    static final class Viewport {
+        float offset;
+        final float step;
+        Viewport(boolean singleRow) { step = singleRow ? .5f : 1f; }
+        float shift(int block) { return (block - offset) * step; }
+    }
+
+    static int tracks(int span) { return span <= 1 ? 1 : span + 1; }
+
+    LargeFolderGrid(int pattern, int w, int h, int count, int page, Viewport window) {
         kind = pattern;
+        viewport = window;
         vertical = w < h;
         wide = w >= 2 && h == 1;
         width = w;
         height = h;
-        capacity = FolderPattern.capacity(kind, w, h);
+        cols = kind == ONE_UI ? 3 : tracks(w);
+        rows = kind == ONE_UI ? 3 : tracks(h);
+        capacity = kind == CLASSIC && window != null ? cols * rows : FolderPattern.capacity(kind, w, h);
         // Only One UI reserves its last tile for grouped overflow. Other
         // layouts have a page indicator and every visible icon opens an app.
-        int stride = kind == ONE_UI ? 8 : capacity;
-        pages = kind == RADIAL ? 1 : 1 + (Math.max(0, count - capacity) + stride - 1) / stride;
-        start = Math.max(0, Math.min(pages - 1, page)) * stride;
+        int stride = kind == ONE_UI && window == null ? 8 : capacity;
+        int blocks = kind == RADIAL ? 1 : 1 + (Math.max(0, count - capacity) + stride - 1) / stride;
+        pages = window == null ? blocks : 1;
+        start = Math.max(0, Math.min(blocks - 1, page)) * stride;
         int remaining = Math.max(0, count - start);
         slots = Math.min(capacity, remaining);
         visible = remaining > capacity ? stride : slots;
@@ -47,7 +65,7 @@ public final class LargeFolderGrid {
             case RADIAL: layout = new float[capacity * 3]; setRotation(0); break;
             case HONEYCOMB: layout = COMB; break;
             case HEART: layout = LOBES; break;
-            case ARC: layout = ARCH; break;
+            case ARC: layout = new float[capacity * 3]; placeArch(); break;
             case DIAMOND: layout = POINTS; break;
             case FEATURE: layout = LEAD; break;
             case STACK: layout = wide ? WIDE_CARDS : CARDS; break;
@@ -77,11 +95,37 @@ public final class LargeFolderGrid {
         return kind == FEATURE || kind == STACK ? slots - 1 - drawIndex : drawIndex;
     }
 
+    // The centerline is an ellipse through the centers of the two round caps.
+    // Recover the plate from the padded cells, then store the same coordinates
+    // for drawing, badges and hit testing. Partial rows always stay symmetric.
+    private void placeArch() {
+        float side = Math.min(width, height);
+        if (side <= 0) return;
+        float inset = side * (.052f / .896f);
+        float w = width + 2 * inset, h = height + 2 * inset;
+        float radius = archRadius(w, h), rise = archRise(w, h);
+        float span = w * .5f - radius;
+        // Flattening a semicircle would bunch the outer pairs together.
+        // Gradually move the shoulders towards the center for wide layouts.
+        float spread = Math.min(.707107f, .5f + .207107f * rise / span);
+        for (int slot = 0; slot < Math.max(1, visible); slot++) {
+            // Odd counts start at the apex. Each remaining pair reads left to right.
+            int pair = slot - visible % 2;
+            float x = visible == 4 ? .5f : spread;
+            if (pair < 0) x = 0;
+            else if (pair >= 2 || visible == 3) x = 1;
+            if (pair % 2 == 0) x = -x;
+            float y = (float) Math.sqrt(1 - x * x);
+            layout[slot * 3] = .5f + span * x / width;
+            layout[slot * 3 + 1] = .5f + rise * (.5f - y) / height;
+            layout[slot * 3 + 2] = 1.25f * radius / side;
+        }
+    }
+
     private int anchor(int slot) {
         if (visible == 2) {
             if (kind == DIAMOND) return slot + 1;
             if (kind == HONEYCOMB || kind == FEATURE) return slot * 3;
-            if (kind == ARC) return slot + 1;
         }
         if (visible == 3 && kind == HEART && slot == 2) return 4;
         return slot;
@@ -89,7 +133,9 @@ public final class LargeFolderGrid {
 
     private float position(int slot, boolean x) {
         if (layout != null) return layout[anchor(slot) * 3 + (x ? 0 : 1)];
-        if (kind == ONE_UI) return ((x ? slot % 3 : slot / 3) + .5f) / 3;
+        if (kind == ONE_UI || kind == CLASSIC && viewport != null) {
+            return ((x ? slot % cols : slot / cols) + .5f) / (x ? cols : rows);
+        }
         if (trio(kind)) {
             boolean top = visible != 2 && slot == 0;
             if (!x) return kind == CIRCLE ? (top ? .212f : .644f) : (top ? .218f : .774f);
@@ -121,15 +167,29 @@ public final class LargeFolderGrid {
     public float centerY(int slot) { return position(slot, false); }
 
     public float iconSize(float w, float h) {
+        boolean resize = width != w || height != h;
         width = Math.max(0, w);
         height = Math.max(0, h);
+        if (kind == ARC && resize) placeArch();
         return sizeAt(0);
     }
 
     public float sizeAt(int slot) {
+        float original = baseSize(slot);
+        if (viewport == null) return original;
+        // Shrink at the viewport edges instead of cropping a stationary icon.
+        float y = viewport.shift(start / capacity) + centerY(slot);
+        float room = Math.min(y, 1f - y) * height * 2;
+        // A single horizontal row cross-scales into the next row. Their
+        // available heights always sum to the viewport, including mid-drag.
+        if (viewport.step < 1) room *= .94f;
+        return Math.max(0f, Math.min(original, room));
+    }
+
+    private float baseSize(int slot) {
         float side = Math.min(width, height);
+        if (kind == CLASSIC && viewport != null) return Math.min(width / cols, height / rows) * .83f;
         if (layout != null) {
-            if (wide && kind == ARC) return Math.min(width * .224f, height * .31f);
             if (wide && kind == STACK) return Math.min(width * .365f, height * .65f);
             return layout[anchor(slot) * 3 + 2] * side;
         }
@@ -144,9 +204,21 @@ public final class LargeFolderGrid {
 
     public int indexAt(float x, float y, boolean rtl) {
         if (!(x >= 0 && x < 1 && y >= 0 && y < 1)) return -1;
-        if (kind == ONE_UI) {
-            int col = (int) (x * 3);
-            int slot = (int) (y * 3) * 3 + (rtl ? 2 - col : col);
+        int target = slotAt(x, y, rtl);
+        if (viewport == null || target < 0) return target;
+        // Don't launch a sliver or an invisible row beyond the edge.
+        float size = sizeAt(target);
+        float original = baseSize(target);
+        if (size < original * .5f) return -1;
+        if (size < original && (Math.abs(x - centerX(target, rtl)) * width > .62f * size
+                || Math.abs(y - centerY(target)) * height > .62f * size)) return -1;
+        return target;
+    }
+
+    private int slotAt(float x, float y, boolean rtl) {
+        if (kind == ONE_UI || kind == CLASSIC && viewport != null) {
+            int col = (int) (x * cols);
+            int slot = (int) (y * rows) * cols + (rtl ? cols - 1 - col : col);
             return slot < visible ? slot : -1;
         }
         if (layout != null) return targetAt(x, y, rtl);

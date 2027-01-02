@@ -1,7 +1,6 @@
 package app.lawnchair.personal;
 
 import android.app.AlarmManager;
-import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -15,13 +14,11 @@ import android.view.View;
 import android.widget.Toast;
 
 import app.lawnchair.hotseat.DockEditor;
-import app.lawnchair.hotseat.DockWidgets;
 import app.lawnchair.personal.QuickAction.Kind;
 import app.lawnchair.qsb.LawnQsbLayout;
 import app.lawnchair.qsb.providers.Google;
 import com.android.launcher3.Launcher;
 
-import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import static app.lawnchair.personal.QuickSystem.active;
@@ -50,6 +47,10 @@ final class QuickShortcuts {
         return QuickAction.decode(slot, prefs(context).getString(QuickDraft.key(slot), null));
     }
 
+    static QuickAction.Icon icon(Context context, int slot) {
+        return QuickAction.Icon.decode(prefs(context).getString(QuickDraft.iconKey(slot), null));
+    }
+
     static boolean editable(View source, boolean home) {
         if (!source.isAttachedToWindow()) return false;
         if (!home) return true;
@@ -76,6 +77,9 @@ final class QuickShortcuts {
                 .putString(QuickDraft.ORDER, draft.order());
         for (int i = 0; i < QuickAction.SLOTS; i++) {
             edit.putString(QuickDraft.key(draft.group(i)), draft.at(i).encode());
+            String key = QuickDraft.iconKey(draft.group(i));
+            if (draft.icon(i) == QuickAction.Icon.AUTO) edit.remove(key);
+            else edit.putString(key, draft.icon(i).name());
         }
         edit.apply();
         return true;
@@ -114,6 +118,7 @@ final class QuickShortcuts {
         try {
             switch (action.kind) {
                 case GOOGLE: google(c); return;
+                case CONTROLS: QuickPanels.controls(source, APPS); return;
                 case ADD: edit(source, true, position); return;
                 case SHORTCUT:
                     if (!QuickSystem.launch(c, action)) unavailable(c);
@@ -166,25 +171,11 @@ final class QuickShortcuts {
         void loaded(CharSequence label, Drawable icon);
     }
 
-    // A group takes its identity from its first widget. Read provider metadata
-    // off the UI thread without constructing widgets or starting a host.
+    // Never inflate a widget or start its host just to render the bar.
     static void resolveGroup(View target, int slot, AppReceiver receiver) {
         Context c = target.getContext().getApplicationContext();
-        APPS.execute(() -> {
-            try {
-                DockWidgets widgets = DockWidgets.INSTANCE;
-                QuickWidgetGroup group = new QuickWidgetGroup(widgets.prefs(c), slot);
-                List<Integer> order = group.items();
-                if (order.isEmpty()) return;
-                AppWidgetProviderInfo first = widgets.info(c, group.key(order.get(0)));
-                if (first == null || !active(c, c.getSystemService(LauncherApps.class), first.getProfile())) return;
-                CharSequence name = widgets.labelForProvider(c, first);
-                Drawable icon = first.loadIcon(c, 0);
-                if (name != null && icon != null) target.post(() -> receiver.loaded(name, icon));
-            } catch (RuntimeException removedOrLocked) {
-                // Keep the group glyph when the provider is unavailable.
-            }
-        });
+        APPS.execute(() -> QuickDeck.load(c, slot,
+                (name, icon) -> target.post(() -> receiver.loaded(name, icon))));
     }
 
     static void resolve(View target, QuickAction action, AppReceiver receiver) {

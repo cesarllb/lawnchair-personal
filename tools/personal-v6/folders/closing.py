@@ -12,7 +12,7 @@ motion = 'Lapp/lawnchair/personal/FolderMotion;'
 animator = 'Landroid/animation/AnimatorSet;'
 canvas = 'Landroid/graphics/Canvas;'
 paths = {base + name + ';': root / (name + '.smali')
-         for name in ('Folder', 'FolderIcon', 'Folder$4', 'Folder$5')}
+         for name in ('Folder', 'FolderIcon', 'Folder$4', 'Folder$5', 'PreviewBackground')}
 files = {owner: path.read_text() for owner, path in paths.items()}
 
 
@@ -168,5 +168,43 @@ files[icon] += f'''
     return-void
 .end method
 '''
+# The tap entry point is independent of the drag-and-drop open path.
+# Keep the full native editor and widget shelf reachable from any silhouette.
+info = 'Lcom/android/launcher3/model/data/FolderInfo;'
+opening = 'public animateOpen()V'
+edit(folder, opening, '.method ' + opening, '.method public openStandard()V')
+files[folder] += f"""
+.method {opening}
+    .locals 1
+    iget-object v0, p0, {folder}->mFolderIcon:{icon}
+    invoke-static {{v0}}, Lapp/lawnchair/personal/FolderPopup;->open({icon})Z
+    move-result v0
+    if-nez v0, :done
+    invoke-virtual {{p0}}, {folder}->openStandard()V
+    :done
+    return-void
+.end method
+"""
+
+# Select the anchor before the native bounding box and inset constraints.
+marker = '    .line 1448'
+edit(folder, 'private centerAboutIcon()V', marker, f"""    iget-object v11, v0, {folder}->mInfo:{info}
+    invoke-static {{v11}}, Lapp/lawnchair/personal/FolderPresentation;->contextual({info})Z
+    move-result v11
+    if-eqz v11, :keep_center
+    move v9, v7
+    move v10, v8
+    :keep_center
+""" + marker)
+
+# Constrain the native 1x1 preview before the layout rule receives its size.
+# Updating the background and rule together keeps the reveal and tap bounds aligned.
+background = base + 'PreviewBackground;'
+size = '    iget v4, v3, Lcom/android/launcher3/DeviceProfile;->folderIconSizePx:I'
+edit(background, 'public setup(', size, size + """
+    iget v5, v3, Lcom/android/launcher3/DeviceProfile;->folderIconOffsetYPx:I
+    invoke-static {p3, v4, v5}, Lapp/lawnchair/personal/FolderPopup;->compactSize(Landroid/view/View;II)I
+    move-result v4""")
+
 for owner, path in paths.items():
     path.write_text(files[owner])
