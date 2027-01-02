@@ -5,11 +5,8 @@ import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
-import android.content.pm.LauncherApps;
-import android.content.pm.LauncherApps.ShortcutQuery;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ShortcutInfo;
 import android.graphics.drawable.Drawable;
 import android.os.AsyncTask;
 import android.os.Handler;
@@ -25,9 +22,7 @@ import android.widget.TextView;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import java.text.DateFormat;
-import java.util.ArrayList;
 import java.util.Date;
-import java.util.List;
 import java.util.concurrent.FutureTask;
 
 /** Read-only fallback. It never starts an activity or requests a new widget binding. */
@@ -59,7 +54,7 @@ final class AppCard {
         }
         if (widgetId > 0 && live(widgetId)) return;
         panel.addView(line(es ? "Ficha de la app" : "App card", 16, theme.quiet), -1, -1);
-        // Widget resources and shortcut queries must not block the finger-up event.
+        // Widget resources must not block the finger-up event.
         task = new FutureTask<>(() -> {
             Data data = load();
             if (!closed) main.post(() -> {
@@ -103,7 +98,6 @@ final class AppCard {
 
     private static final class Data {
         Drawable sample;
-        final List<String> shortcuts = new ArrayList<>(3);
         String version, updated;
     }
 
@@ -122,24 +116,9 @@ final class AppCard {
         } catch (RuntimeException unavailable) {
             // Provider removed, or the launcher cannot read its preview.
         }
-        if (closed) return data;
-        try {
-            LauncherApps apps = home.getSystemService(LauncherApps.class);
-            if (apps != null && apps.hasShortcutHostPermission()) {
-                ShortcutQuery query = new ShortcutQuery().setPackage(pkg)
-                        .setQueryFlags(ShortcutQuery.FLAG_MATCH_DYNAMIC | ShortcutQuery.FLAG_MATCH_MANIFEST);
-                List<ShortcutInfo> actions = apps.getShortcuts(query, profile);
-                if (actions != null) for (ShortcutInfo action : actions) {
-                    if (!action.isEnabled() || !target.equals(action.getActivity())
-                            || TextUtils.isEmpty(action.getShortLabel())) continue;
-                    data.shortcuts.add(action.getShortLabel().toString());
-                    if (data.shortcuts.size() == 3) break;
-                }
-            }
-        } catch (RuntimeException unavailable) {
-            // Default home may have changed.
-        }
-        if (!closed && data.shortcuts.isEmpty()) {
+        // The interactive strip owns shortcut discovery, including when this
+        // fallback is shown. Never repeat those actions as inert text here.
+        if (!closed) {
             try {
                 PackageInfo info = home.getPackageManager().getPackageInfo(pkg, 0);
                 data.version = info.versionName;
@@ -178,9 +157,6 @@ final class AppCard {
             sample.setScaleType(ImageView.ScaleType.FIT_CENTER);
             sample.setImageDrawable(data.sample);
             body.addView(sample, new LinearLayout.LayoutParams(-1, 0, 1));
-        } else if (!data.shortcuts.isEmpty()) {
-            body.addView(line(es ? "Accesos de la app" : "App shortcuts", 14, theme.accent));
-            for (String action : data.shortcuts) body.addView(line(action, 17, theme.ink));
         } else {
             body.addView(line(es ? "Ficha de la app" : "App card", 14, theme.accent));
             if (target != null) body.addView(line(target.getPackageName(), 17, theme.ink));

@@ -76,7 +76,8 @@ public class View {
     public boolean configured=true, available=true, allowPost=true;
     public int clicks,runs;
     public boolean hold, canShow=true, longClickable=true;
-    public int shows,hides,haptics,menus;
+    public int shows,hides,haptics,menus,choices;
+    public boolean post(Runnable r){return postDelayed(r,0);}
     public final ViewParent parent=new ViewParent();
     public ViewParent getParent(){return parent;}
     public boolean isLongClickable(){return longClickable;}
@@ -116,7 +117,18 @@ public class View {
 import android.view.View;
 final class HoldPreview {
     final View cell;
+    final HoldAim aim=new HoldAim(true);
     HoldPreview(View v){cell=v;v.shows++;}
+    boolean move(android.view.MotionEvent e,float x,float y,int slop){
+        return aim.move(e.x-x,e.y-y,slop,e.y<0?e.x/50:-1);
+    }
+    Runnable release(android.view.MotionEvent e){
+        if(!aim.release(e.y<0?e.x/50:-1))return null;
+        return () -> {
+            assert cell.shows==cell.hides && !cell.parent.reserved;
+            cell.choices++;
+        };
+    }
     static boolean enabled(View v,String key){return v.hold;}
     static HoldPreview show(View v,String key){
         assert key.equals(v.app) && v.shows==v.hides;
@@ -208,14 +220,34 @@ public class Probe extends View {
                 p.advance(3000);p.e.x+=7;
                 assert !p.event(ACTION_MOVE) && p.hides==0;
                 p.release();p.advance(gap);
-                p.press(gap>1500);
-                if(gap>1500)p.release();
-                else {
-                    assert !p.event(ACTION_UP);
-                    p.press(true);p.release(); // shortcut is one-shot
-                }
+                p.press(true);p.release();
                 p.check(0,0);
             }
+            Probe slide=icon(both);
+            slide.press(true);
+            slide.e.y=-40;
+            assert !slide.event(ACTION_MOVE);
+            slide.e.x=150; // pass across the row to More, never hand off to drag
+            assert !slide.event(ACTION_MOVE) && slide.menus==0;
+            assert slide.event(ACTION_UP) && slide.choices==0;
+            slide.check(0,0);
+            assert slide.choices==1;
+            for(int i=0;i<5;i++){
+                Probe p=icon(both);
+                p.press(true);
+                p.e.y=-35;
+                if(i!=0)assert !p.event(ACTION_MOVE);
+                if(i==1)p.e.y=18; // back onto the icon
+                if(i==2)p.e.x+=60; // a different, never highlighted target
+                if(i==3)p.tag=new Object();
+                if(i==4)p.e.flags=FLAG_CANCELED;
+                p.release();p.check(0,0);
+                assert p.choices==0;
+            }
+            Probe side=icon(both);
+            side.press(true);side.e.x+=26;
+            assert side.event(ACTION_MOVE) && side.menus==1;
+            side.check(0,0);
             Probe drag=icon(both);
             drag.press(true);drag.e.y+=9;
             assert drag.event(ACTION_MOVE) && drag.menus==1;
@@ -234,7 +266,7 @@ public class Probe extends View {
             recycled.press(true);recycled.release();recycled.check(0,0);
         }
         Probe second=icon(true);second.tap(true);second.advance(80);
-        second.press(false);second.check(0,0);
+        second.press(true);second.release();second.check(0,0);
         for(int i=0;i<8;i++){
             Probe p=icon(false);
             switch(i){
@@ -267,6 +299,21 @@ public class Probe extends View {
         }
     }
     public static void main(String[] args){
+        for (boolean above:new boolean[]{true,false}) {
+            int sign=above?-1:1;
+            for (int side:new int[]{1,-1}) {
+                HoldAim a=new HoldAim(above);
+                assert !a.release(0);
+                assert a.move(side*6,sign*3,8,-1) && a.selected()==-1;
+                assert a.move(side*22,sign*9,8,-1);
+                assert a.move(side*250,sign*65,8,1) && a.selected()==1;
+                assert a.release(1) && !a.release(2);
+                assert a.move(-side*250,sign*63,8,0) && a.release(0);
+                assert a.move(0,0,8,-1) && !a.release(0);
+                assert !new HoldAim(above).move(side*26,0,8,-1);
+                assert !new HoldAim(above).move(0,-sign*16,8,-1);
+            }
+        }
         holds();
         for(int i=0;i<9;i++){
             Probe p=new Probe();
@@ -386,7 +433,7 @@ with tempfile.TemporaryDirectory() as folder:
     tmp = Path(folder)
     framework(tmp)
     (tmp / 'Probe.java').write_text(probe)
-    subprocess.run(['javac', '-d', tmp, source / 'DoubleTapGesture.java', *tmp.glob('*.java')], check=True)
+    subprocess.run(['javac', '-d', tmp, source / 'DoubleTapGesture.java', source / 'HoldAim.java', *tmp.glob('*.java')], check=True)
     subprocess.run(['java', '-ea', '-cp', tmp, 'app.lawnchair.personal.Probe'], check=True)
     if len(sys.argv) > 1:
         with zipfile.ZipFile(sys.argv[1]) as apk:

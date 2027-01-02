@@ -398,6 +398,15 @@ def check_dex(path):
            'HoldPreview;.hide:')
     method('HoldPreview.hide', 'AppWindow;.release:', 'AppWidgetHost;.stopListening:',
            'ViewGroup;.removeView:')
+    method('HoldPreview.move', 'HoldStrip;.move:')
+    method('HoldPreview.release', 'HoldStrip;.release:')
+    method('HoldStrip.move', 'HoldAim;.move:', 'HoldStrip$Tile;.highlight:')
+    method('HoldStrip.release', 'HoldStrip;.hit:', 'HoldAim;.release:')
+    method('HoldStrip.close', 'FutureTask;.cancel:', 'Handler;.removeCallbacksAndMessages:')
+    method('HoldActions.launch', 'HoldActions;.query:', 'LauncherApps;.startShortcut:')
+    for link in ('PopupContainerWithArrow;.showForIcon:', 'HoldActions;.launch:', 'HoldActions;.load:'):
+        assert link in dump, link
+    assert 'MENU_WINDOW_MS' not in dump and 'previewUp:' not in dump
     method('AppWindow.release', 'AppCard;.close:', 'AppWindow;.dropDisplay:')
     method('AppWindow.dropDisplay', 'AppWindow;.close:', 'Surface;.release:')
     method('AppWindow.fallback', 'AppWindow;.dropDisplay:', 'FrameLayout;.post:')

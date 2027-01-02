@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProviderInfo;
 import android.graphics.Rect;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -19,7 +20,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-/** A non-interactive child of the existing window. The icon owns the touch until release. */
+/** The icon owns the touch. Keep the shortcut strip next to it, outside the live content. */
 final class HoldPreview {
     private final ViewGroup decor;
     private final FrameLayout layer;
@@ -27,6 +28,7 @@ final class HoldPreview {
     private AppWidgetHost host;
     private AppWindow app;
     private boolean closed;
+    private HoldStrip strip;
 
     // Use a distinct picker slot in the same per-profile widget host, including its release guards.
     static String slot(String key) { return key + ":hold"; }
@@ -86,7 +88,6 @@ final class HoldPreview {
         int below = area.bottom - anchor.bottom - gap;
         WorkspaceItemInfo item = (WorkspaceItemInfo) cell.getTag();
         boolean live = action == AppDoubleTap.FLOATING;
-        boolean es = NestedFolders.es(home);
         int width = Math.min(area.width(), theme.dp(live ? 380 : 480));
         LinearLayout card = new LinearLayout(home);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -107,14 +108,22 @@ final class HoldPreview {
         title.setSingleLine();
         title.setEllipsize(TextUtils.TruncateAt.END);
         labels.addView(title);
-        labels.addView(theme.text(es ? "Suelta para ocultar" : "Release to hide", 13, theme.quiet, false));
+        TextView hint = theme.text("", 13, theme.quiet, false);
+        hint.setSingleLine();
+        hint.setEllipsize(TextUtils.TruncateAt.END);
+        labels.addView(hint);
+        boolean onTop = above >= below;
+        strip = new HoldStrip(home, cell, key, theme, hint, width, onTop);
+        if (!onTop) card.addView(strip.view(), MATCH_PARENT, strip.height());
         header.addView(labels, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         card.addView(header, MATCH_PARENT, WRAP_CONTENT);
         header.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(area.height(), View.MeasureSpec.AT_MOST));
-        int top = header.getMeasuredHeight();
+        int top = header.getMeasuredHeight() + strip.height();
         int free = Math.max(above, below);
-        int cap = (free >= top + theme.dp(live ? 224 : 144) ? free : area.height()) - top;
+        // Never cover the held icon, even in landscape. If the live card won't
+        // fit on either side, let Launcher3 open its ordinary shortcut menu.
+        int cap = free - top;
         if (cap < theme.dp(72)) return false;
         int height;
         if (live) {
@@ -138,6 +147,7 @@ final class HoldPreview {
             host = owner;
             owner.startListening();
         }
+        if (onTop) card.addView(strip.view(), MATCH_PARENT, strip.height());
         int total = top + height;
         int left = Math.max(area.left, Math.min(area.right - width, anchor.centerX() - width / 2));
         int y = above >= below ? anchor.top - gap - total : anchor.bottom + gap;
@@ -146,6 +156,7 @@ final class HoldPreview {
         lp.leftMargin = left;
         layer.addView(card, lp);
         decor.addView(layer, MATCH_PARENT, MATCH_PARENT);
+        strip.start();
         if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
             card.setPivotY(above >= below ? total : 0);
             card.setPivotX(Math.max(0, Math.min(width, anchor.centerX() - left)));
@@ -157,9 +168,16 @@ final class HoldPreview {
         return true;
     }
 
+    boolean move(MotionEvent e, float downX, float downY, int slop) {
+        return strip.move(e, downX, downY, slop);
+    }
+
+    Runnable release(MotionEvent e) { return strip.release(e); }
+
     void hide() {
         if (closed) return;
         closed = true;
+        if (strip != null) strip.close();
         if (app != null) app.release();
         if (host != null) {
             try { host.stopListening(); } catch (RuntimeException ignored) {}

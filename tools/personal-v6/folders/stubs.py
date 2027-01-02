@@ -66,6 +66,9 @@ define(base + '.model', 'DatabaseHelper', '''
     public native android.database.sqlite.SQLiteDatabase getWritableDatabase();
     public native int generateNewItemId();
 ''')
+define(base + '.popup', 'PopupContainerWithArrow', '''
+    public static native PopupContainerWithArrow showForIcon(com.android.launcher3.BubbleTextView icon);
+''')
 define(base, 'BubbleTextView extends android.widget.TextView', '''
     public BubbleTextView(android.content.Context c) { super(c); }
     public native int getIconSize();

@@ -10,12 +10,11 @@ import android.view.accessibility.AccessibilityManager;
 
 /** Per-cell touch state. Native keyboard, accessibility and non-touch clicks stay immediate. */
 public final class DoubleTapGesture implements Runnable {
-    private static final long MENU_WINDOW_MS = 1500;
     private final View cell;
     private final int slop, doubleSlop;
     private String key;
     private Object binding;
-    private long firstUp, previewUp = -1;
+    private long firstUp;
     private float x, y;
     private boolean tracking, second, posted, consumed, canTap, canHold;
     private HoldPreview preview;
@@ -72,15 +71,12 @@ public final class DoubleTapGesture implements Runnable {
         boolean match = same && tap && posted && !second
                 && elapsed >= 0 && elapsed <= ViewConfiguration.getDoubleTapTimeout()
                 && near(event, doubleSlop);
-        // Only the very next press on this same binding may take the menu shortcut.
-        long gap = event.getEventTime() - previewUp;
-        boolean menu = same && previewUp >= 0 && gap >= 0 && gap <= MENU_WINDOW_MS;
         // From the second DOWN onwards, a swipe or hold must cancel the first launch too.
         cancel();
         tracking = true;
         second = match;
         canTap = tap;
-        canHold = hold && !menu && !match;
+        canHold = hold;
         binding = cell.getTag();
         key = newKey;
         x = event.getX();
@@ -130,18 +126,22 @@ public final class DoubleTapGesture implements Runnable {
         boolean finger = event.getPointerCount() == 1
                 && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER
                 && (event.getFlags() & MotionEvent.FLAG_CANCELED) == 0;
-        boolean move = finger && action == MotionEvent.ACTION_MOVE;
-        if (move && near(event, slop) && binding == cell.getTag() && interactive(cell)) return this;
-        hidePreview();
-        if (finger && action == MotionEvent.ACTION_UP && current()) {
-            tracking = false;
-            previewUp = event.getEventTime();
-        } else {
-            boolean drag = move && current() && !near(event, slop);
-            // Recursive performLongClick must take the original workspace drag path.
-            cancel();
-            if (drag) cell.performLongClick();
+        boolean drag = false;
+        Runnable actionOnRelease = null;
+        if (finger && binding == cell.getTag() && interactive(cell)) {
+            if (action == MotionEvent.ACTION_MOVE) {
+                if (preview.move(event, x, y, slop)) return this;
+                drag = current();
+            } else if (action == MotionEvent.ACTION_UP && current()) {
+                actionOnRelease = preview.release(event);
+            }
         }
+        // A real drag must take over synchronously, with the preview already gone.
+        // A shortcut waits until BubbleTextView has cancelled the native UP.
+        hidePreview();
+        cancel();
+        if (drag) cell.performLongClick();
+        else if (actionOnRelease != null) cell.post(actionOnRelease);
         // Send TextView and CheckLongPressHelper a CANCEL to suppress a stray click.
         consumed = true;
         return this;
@@ -173,7 +173,6 @@ public final class DoubleTapGesture implements Runnable {
     public void cancel() {
         if (posted) cell.removeCallbacks(this);
         tracking = second = posted = consumed = canTap = canHold = false;
-        previewUp = -1;
         binding = null;
         key = null;
         hidePreview();

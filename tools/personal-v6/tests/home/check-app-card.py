@@ -1,4 +1,4 @@
-"""Run the production fallback against a private host, package and shortcut fixtures."""
+"""Run the production fallback against a private host and package fixtures."""
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
@@ -53,29 +53,13 @@ def fixtures():
             assert pkg.equals("daybook");return new PackageInfo();
         }
     }''')
-    stub('android.content.pm.LauncherApps', '''public class LauncherApps {
-        public static class ShortcutQuery {
-            public static int FLAG_MATCH_DYNAMIC=1,FLAG_MATCH_MANIFEST=2;
-            public ShortcutQuery setPackage(String pkg){assert pkg.equals("daybook");return this;}
-            public ShortcutQuery setQueryFlags(int flags){assert flags==3;return this;}
-        }
-        public List<ShortcutInfo> rows=new ArrayList<>();
-        public boolean hasShortcutHostPermission(){return true;}
-        public List<ShortcutInfo> getShortcuts(ShortcutQuery q,UserHandle user){
-            assert user==android.os.Process.myUserHandle();return rows;
-        }
-    }''')
-    stub('android.content.pm.ShortcutInfo', '''public record ShortcutInfo(
-            boolean isEnabled, ComponentName getActivity, String getShortLabel) {}''')
     stub('com.android.launcher3.model.data.WorkspaceItemInfo', '''public class WorkspaceItemInfo {
         public UserHandle user=android.os.Process.myUserHandle();
         public ComponentName getTargetComponent(){return new ComponentName("daybook");}
     }''')
     stub('com.android.launcher3.Launcher', '''public class Launcher {
-        public LauncherApps apps=new LauncherApps();
         public AppWidgetManager manager=new AppWidgetManager();
         public PackageManager getPackageManager(){return new PackageManager();}
-        public <T> T getSystemService(Class<T> type){return type.cast(apps);}
         public boolean isFinishing(){return false;}
         public boolean isDestroyed(){return false;}
         public Launcher getResources(){return this;}
@@ -191,11 +175,9 @@ def cases():
             home.manager.provider.provider=new ComponentName("other");
             expect(42,"1.2.3");
             assert AppWidgetHost.starts==2;
-            home.apps.rows.add(new ShortcutInfo(false,item.getTargetComponent(),"Disabled"));
-            home.apps.rows.add(new ShortcutInfo(true,new ComponentName("other"),"Wrong app"));
-            for (int i=0;i<5;i++) home.apps.rows.add(new ShortcutInfo(true,item.getTargetComponent(),"Action "+i));
-            expect(-1,"Action 2");
-            assert !panel.contains("Disabled") && !panel.contains("Wrong app") && !panel.contains("Action 3");
+            // The separate action strip owns shortcuts. Never duplicate its rows.
+            expect(-1,"1.2.3");
+            assert !panel.contains("App shortcuts");
             AppCard early=card(0);early.close();
             AsyncTask.next.run();
             assert Handler.next==null;
@@ -208,7 +190,7 @@ def cases():
             item.user=new UserHandle();
             card(42).close();
             assert AsyncTask.next==null && AppWidgetHost.starts==2;
-            System.out.println("AppCard OK: live widget, sample, package, shortcuts, profile, stale ID, cancellation");
+            System.out.println("AppCard OK: live widget, sample, package, profile, stale ID, cancellation");
         }
     }''')
 

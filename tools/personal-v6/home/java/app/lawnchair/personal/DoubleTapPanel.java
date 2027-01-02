@@ -105,8 +105,8 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         String slot = slot();
         int action = AppDoubleTap.action(source, slot);
         String hint = hold
-                ? (es ? "Mantén pulsado el icono para mirar. Suelta para ocultar."
-                      : "Hold the icon to peek. Release to hide.")
+                ? (es ? "Mantén pulsado para ver la vista previa. Desliza hasta un acceso y suelta para abrirlo."
+                      : "Hold to preview. Slide to a shortcut and release to open it.")
                 : (es ? "Un toque abre la app. Dos toques ejecutan la acción elegida."
                       : "Tap to open the app. Double tap to use the selected action.");
         add(theme.text(hint, 14, theme.quiet, false), 14);
@@ -140,8 +140,8 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
                     : "App preview opens a window when Android allows it. Otherwise it shows a widget or an app card.",
                     13, theme.quiet, false), 12);
             add(theme.text(es
-                    ? "Para abrir el menú, suelta y vuelve a mantener pulsado antes de 1,5 s."
-                    : "For the shortcut menu, release and hold again within 1.5 seconds.",
+                    ? "Suelta sobre el icono para cerrar. Desliza hasta «Más» para abrir el menú completo o empieza hacia un lado para mover el icono."
+                    : "Release on the icon to close. Slide to More for the full menu, or start sideways to move the icon.",
                     13, theme.quiet, false), 10);
         } else {
             add(theme.text(es ? "La ventana flotante solo se abre si Android y tu dispositivo lo permiten."

@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 9.0
+# Actualización de prueba de Personal 9.1
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -13,6 +13,7 @@ python3 tests/dock/check-layout.py
 python3 tests/dock/check-bar.py
 python3 tests/dock/check-controls.py
 python3 tests/home/check-app-card.py
+python3 tests/home/check-hold-actions.py
 python3 tests/dock/check-system.py
 python3 tests/dock/check-deck.py
 python3 tests/dock/check-intents.py
@@ -56,36 +57,46 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.0.apk
-python3 tests/home/check-stack.py /ruta/Personal-9.0.apk
-python3 tests/home/check-stack-pager.py /ruta/Personal-9.0.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-9.0.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-9.0.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-9.0.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-9.0.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-9.0.apk
-python3 tests/wall/check-dock.py /ruta/Personal-9.0.apk
-python3 tests/home/check-glance.py /ruta/Personal-9.0.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.0.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-9.0.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-9.0.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.0.apk
-python3 tests/folders/check-apk.py /ruta/Personal-9.0.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-9.0.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-9.0.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.0.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-9.0.apk
-python3 tests/redirect/check.py /ruta/Personal-9.0.apk
-python3 tests/dock/check-picker.py /ruta/Personal-9.0.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-9.0.apk
-python3 tests/dock/check-controls.py /ruta/Personal-9.0.apk
-python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.0.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.1.apk
+python3 tests/home/check-stack.py /ruta/Personal-9.1.apk
+python3 tests/home/check-stack-pager.py /ruta/Personal-9.1.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-9.1.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-9.1.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-9.1.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-9.1.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-9.1.apk
+python3 tests/wall/check-dock.py /ruta/Personal-9.1.apk
+python3 tests/home/check-glance.py /ruta/Personal-9.1.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.1.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-9.1.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-9.1.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.1.apk
+python3 tests/folders/check-apk.py /ruta/Personal-9.1.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-9.1.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-9.1.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.1.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-9.1.apk
+python3 tests/redirect/check.py /ruta/Personal-9.1.apk
+python3 tests/dock/check-picker.py /ruta/Personal-9.1.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-9.1.apk
+python3 tests/dock/check-controls.py /ruta/Personal-9.1.apk
+python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.1.apk
 python3 tests/folders/check-device-backup.py
 python3 tests/folders/check-studio-backup.py
-python3 tests/backup/check-backup-apk.py /ruta/Personal-9.0.apk
+python3 tests/backup/check-backup-apk.py /ruta/Personal-9.1.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Vista previa y accesos en 9.1
+
+En el dock, las sugerencias y el escritorio, elige **Gestos de la app → Mantener → Vista rápida de la app** o **Widget en vivo**. Al mantener pulsado el icono, la vista previa y una fila de accesos aparecen juntas. Si el contenido no está disponible o falta espacio para mantener libre el icono, se conserva la ruta del menú nativo.
+
+- Desliza el dedo hacia la fila. El acceso resaltado se abre al soltar. Si cambias de idea, vuelve al icono o suelta fuera de la fila. Cada pulsación funciona igual, incluso al repetirla inmediatamente.
+- La fila muestra hasta tres accesos publicados por la app para esa actividad y perfil. Si no hay ninguno, ofrece **Gestos de la app**. **Más** abre el menú completo de Launcher3 con los accesos y las opciones del sistema. Mantén **Menú de accesos** como acción para que aparezca directamente.
+- Para mover el icono, empieza el arrastre hacia un lado. Una vez que el dedo se dirige a la fila, recorrerla de lado a lado mantiene el icono en su sitio. El doble toque y el deslizamiento antes de mantener siguen funcionando por separado.
+
+Las consultas a LauncherApps para crear la fila se ejecutan en segundo plano. La selección se confirma tras cerrar la vista y cancelar el toque nativo, comprobando que siguen disponibles el icono, el perfil y el acceso. No se guardan los destinos en las preferencias. Teclado y exploración táctil conservan el menú de accesibilidad de Launcher3.
 
 ## Pila de widgets en 9.0
 
@@ -118,7 +129,7 @@ Para probarlo, aplica un fondo Material, coloca parejas de apps en la última fi
 
 - En **Editar dock → Diseño**, toca un diseño para aplicarlo. Prueba **Cápsula** con iconos redondos. **Isla** deja más espacio debajo, **Compacto** lo reduce y **Panel** se extiende hasta el borde inferior. Se conservan los iconos, las columnas y el color. En **Personalizar** puedes definir el estilo flotante o anclado, el radio, los cuatro márgenes, el espacio inferior y el indicador de páginas. Prueba **Cancelar** y comprueba que solo **Guardar** confirma los ajustes manuales. **Fondo** agrupa el color, la opacidad y el desenfoque.
 - En **Barra → Tipo de barra**, elige **Barra de accesos**. Toca un icono de la vista previa para editar esa posición. **Editar accesos** abre el editor completo. Comprueba el recuento tras reordenar, reducir posiciones o añadir widgets.
-- Mantén pulsada una app del escritorio, del dock o de sus sugerencias. En **Gestos de la app** prueba **Doble toque** y **Mantener**. Las preferencias siguen a la app en su perfil. Si configuraste **Mantener**, suelta y vuelve a mantener pulsado antes de 1,5 s para recuperar el menú.
+- Mantén pulsada una app del escritorio, del dock o de sus sugerencias. En **Gestos de la app** prueba **Doble toque** y **Mantener**. Las preferencias siguen a la app en su perfil. Si configuraste **Mantener**, desliza hasta **Más** y suelta para recuperar el menú.
 - **Vista rápida de la app** intenta abrir una actividad en una pantalla privada solo mientras el dedo está sobre el icono. Requiere Android 10 o superior, una actividad compatible y autorización del sistema. Al soltar, cancelar o perder el foco se elimina la vista. Si la ventana no es posible, se intenta mostrar el widget de doble toque de la misma app y perfil, una muestra de widget o una ficha con los accesos disponibles. Nunca se inicia la app a pantalla completa como alternativa. Prueba soltar antes de que termine de cargar.
 - Asigna **Controles del sistema** a una posición de la barra. El icono acciona el control o abre el panel permitido y el texto lleva a los ajustes. Prueba Wi-Fi, Bluetooth, internet, sonido multimedia, pantalla, batería, ubicación y notificaciones según disponibilidad. El cambio directo de Wi-Fi llega hasta Android 9 y el de Bluetooth hasta Android 12L. A partir de Android 10, Wi-Fi abre el panel del sistema. Con permiso de dispositivos cercanos y Bluetooth apagado en Android 13 o posterior, el icono ofrece la confirmación de Android para encenderlo. Para apagarlo, abre los ajustes de Bluetooth. Vuelve al panel para comprobar el estado actualizado.
 - Para mostrar la red, Android puede exigir permiso de ubicación precisa y que la ubicación esté activada. Para los detalles de Bluetooth puede pedir permiso de dispositivos cercanos. También puedes rechazarlos y seguir usando los controles. El panel consulta el estado mientras está visible y con foco. No busca redes, solicita coordenadas ni guarda los nombres de las conexiones.
@@ -170,7 +181,7 @@ La etiqueta del escritorio se desvanece con los iconos de la carpeta grande. Vue
 
 Mantén pulsada una app del escritorio o del dock y abre **Gestos de la app → Mantener**. Elige **Widget** para consultar uno durante la pulsación o **Vista rápida de la app** para ver una ventana temporal si está disponible. Al soltar el dedo, la vista se oculta. Para interactuar con el contenido, usa el toque normal o configura **Doble toque** por separado. Cada gesto tiene su propio ajuste para esa app y perfil.
 
-Para recuperar el menú tras ver la vista rápida, suelta y vuelve a mantener pulsado el mismo icono antes de que pasen 1,5 segundos. Para restaurar el comportamiento original, selecciona **Menú de accesos**. También puedes mover el dedo para empezar a arrastrar el icono.
+En la versión actual, desliza hasta **Más** y suelta para recuperar el menú desde la vista rápida. Para restaurar el comportamiento original, selecciona **Menú de accesos**. También puedes empezar el arrastre hacia un lado para mover el icono.
 
 La ventana de la app requiere Android 10 o posterior, aceleración gráfica y permiso del sistema para iniciar esa actividad en una pantalla virtual privada. Muchas instalaciones de Android restringen esa operación. El launcher comprueba la compatibilidad al editar y antes de abrir. Excluye otros perfiles y los modos de actividad que podrían reutilizar una tarea existente. Si la ventana no está disponible, puedes elegir un widget. La vista se libera al perder el foco, cancelar o retirar el icono.
 
@@ -181,7 +192,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.0.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.1.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
@@ -494,6 +505,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 61. Abre un grupo con correo y calendario. Prueba un gesto corto, otro rápido, una inversión de dirección, un segundo dedo y un arrastre desde la cabecera con el grupo a media altura. Comprueba que el cierre no abre mensajes y que el mismo acceso recupera los widgets y su orden.
 62. Desplázate dentro del correo y de la lista exterior hasta el principio. Ningún gesto iniciado a media altura debe cerrar el panel. Prueba un gesto nuevo hacia abajo. Repite con el editor abierto, con TalkBack y con las animaciones desactivadas. Revisa Editar, X y Atrás.
 63. Mantén pulsado un espacio libre del escritorio, elige Personalizar y abre Estudio de fondos. Cambia entre Estilos, Ajustar y Biblioteca. Vuelve con Atrás y repite desde la galería. Comprueba que el launcher no se reinicia y que salir sin aplicar mantiene el fondo anterior.
-64. Configura un widget en Mantener y otro en Doble toque. Comprueba que la vista rápida solo se ve mientras pulsas, que al soltar no se abre la aplicación y que el segundo gesto conserva su widget. Repite en el escritorio y en el dock. Vuelve a mantener pulsado antes de 1,5 segundos para recuperar el menú. Prueba también un arrastre y una pérdida de foco.
+64. Configura un widget en Mantener y otro en Doble toque. Comprueba que la vista rápida solo se ve mientras pulsas, que al soltar no se abre la aplicación y que el segundo gesto conserva su widget. Repite en el escritorio y en el dock. Repite la pulsación enseguida y comprueba que sigue apareciendo la vista previa. Desliza hasta **Más** y suelta. Verifica el menú completo, un acceso de la app, un deslizamiento de vuelta al icono, un arrastre lateral y una pérdida de foco.
 65. Si Android permite la vista de una app, mantenla pulsada y comprueba que la ventana desaparece al soltar y que la tarea anterior sigue intacta. Repite con una app incompatible y verifica que la opción queda desactivada y el selector de widgets sigue disponible.
 66. En el extremo derecho del escritorio, amplía una carpeta de cuatro apps a 2×2 y ponle un nombre corto. Activa el desenfoque de carpetas con un tinte del 60 %. Toca el espacio libre de la carpeta varias veces para abrirla y cerrarla. Comprueba que el fondo cubre hasta las cuatro esquinas, que aparece un solo nombre y que el del escritorio vuelve al cerrar. Repite a la izquierda, con un diseño de Estudio, con Atrás durante la apertura y con las animaciones desactivadas.
