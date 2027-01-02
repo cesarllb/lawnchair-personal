@@ -84,8 +84,22 @@ def check_shortcuts(code):
     assert google.index("Google;.createSearchIntent:") < google.index("Google;.createWebsiteIntent:")
     assert google.count(".startActivity:") == 2 and ".activateQuick:" not in google
     assert google.count(".setFlags:") == 2
-    assert "PersonalPopup;.choose:" in method(code, "QuickShortcuts.edit")
-    assert "PersonalPopup;.search:" in method(code, "QuickShortcuts.pick")
+    edit = method(code, "QuickShortcuts.edit")
+    assert edit.index(".editable:") < edit.index("QuickEditor;.<init>:") < edit.index("QuickEditor;.present:")
+    assert "PersonalPopup;.search:" in method(code, "QuickPicker.<init>")
+    assert "QuickSystem;.list:" in method(code, "QuickPicker.load")
+    assert "QuickPicker;.show:" in method(code, "QuickEditor.pick")
+    assert "QuickWidgets;.configure:" in method(code, "QuickEditor.pick")
+    assert ".move:" in method(code, "QuickEditor.move")
+    assert ".nextAlarm:" in method(code, "QuickEditor.select")
+    assert ".getNextAlarmClock:" in code and ".getTriggerTime:" in code
+    assert "QuickIntents;.open:" in method(code, "QuickEditor.testAlarm")
+    assert "QuickDraft;.logical:" in method(code, "QuickShortcuts.logical")
+    assert "QuickShortcuts;.logical:" in method(code, "QuickBar$Shortcut.bind")
+    assert "QuickShortcuts;.logical:" in method(code, "QuickShortcuts.open")
+    clock = method(code, "QuickIntents.alarms")
+    assert ".queryIntentActivities:" in clock and ".setClassName:" in clock
+    assert "android.intent.action.QUICK_CLOCK" not in code and "android.settings.DATE_SETTINGS" not in code
     dispatch = method(code, "QuickShortcuts.open")
     assert dispatch.index(".getUserForSerialNumber:") < dispatch.index(".startMainActivity:")
     assert ".activateQuick:" in dispatch and "QuickWidgets;.show:" in dispatch
@@ -96,14 +110,16 @@ def check_shortcuts(code):
     assert listing.index(".active:") < listing.index(".getShortcuts:") < listing.index(".isEnabled:")
     assert "QuickAction;.shortcut:" in listing
     resolve = method(code, "QuickSystem.resolve")
-    assert ".getShortcutBadgedIconDrawable:" in resolve and ".getBadgedIcon:" in resolve
+    icon = method(code, "QuickSystem.icon")
+    assert ".getShortcutBadgedIconDrawable:" in icon and ".getBadgedIcon:" in icon and ".icon:" in resolve
     assert resolve.index(".setPackage:") < resolve.index(".setShortcutIds:") < resolve.index(".getShortcuts:")
     start = method(code, "QuickSystem.launch")
     assert start.index(".getUserForSerialNumber:") < start.index(".active:") < start.index(".startShortcut:")
     assert ".hasShortcutHostPermission:" in start and ".pinShortcuts:" not in code
     assert "QuickSystem;.list:" in code and "QuickSystem;.resolve:" in code
     save = method(code, "QuickShortcuts.save")
-    assert save.index(".editable:") < save.index(".putString:") < save.index("QuickWidgets;.edit:")
+    assert save.index(".editable:") < save.index(".unchangedSinceOpen:") < save.index(".putString:") < save.index(".apply:")
+    assert save.count(".apply:") == 1 and "QuickDraft;.group:" in save
     assert ".canEdit$lawnchair:" in method(code, "QuickShortcuts.editable")
     assert ".getBadgedIcon:" in code
     binding = method(code, "QuickBar$Shortcut.bind")

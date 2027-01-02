@@ -58,5 +58,6 @@ if __name__ == '__main__':
         panel = dump(25)
         check(dump(13), panel)
         method(panel, 'QuickShortcuts.open', 'QuickWidgets;.show:')
-        method(panel, 'QuickShortcuts.save', 'QuickWidgets;.edit:')
+        method(panel, 'QuickEditor.pick', 'QuickDraft;.group:', 'QuickWidgets;.configure:')
+        method(panel, 'QuickWidgets.show', 'QuickShortcuts;.logical:', 'QuickWidgets;.open:')
     print('Compact widget groups, picker, ID ownership, listener and scrolling hooks verified')

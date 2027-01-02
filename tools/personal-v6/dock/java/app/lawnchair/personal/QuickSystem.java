@@ -50,8 +50,14 @@ final class QuickSystem {
         return c.getPackageManager().getUserBadgedLabel(app + " · " + label, user).toString();
     }
 
-    /** Called off the UI thread. False means Android requires a shortcut host. */
-    static boolean list(Context c, BiConsumer<QuickAction, String> result) {
+    interface Published {
+        void accept(QuickAction action, String publisher, String name,
+                    LauncherActivityInfo activity, ShortcutInfo shortcut);
+    }
+
+    /** Supply the metadata for lazy icon loading alongside each row. No icon
+     * queries or extra calls to getShortcuts are needed to build the list. */
+    static boolean list(Context c, Published result) {
         LauncherApps apps = c.getSystemService(LauncherApps.class);
         if (!apps.hasShortcutHostPermission()) return false;
         UserManager users = c.getSystemService(UserManager.class);
@@ -62,26 +68,43 @@ final class QuickSystem {
                 if (serial < 0) continue;
                 List<ShortcutInfo> items = apps.getShortcuts(new ShortcutQuery().setQueryFlags(FLAGS), user);
                 if (items == null || items.isEmpty()) continue;
-                HashMap<String, String> labels = new HashMap<>();
+                HashMap<String, LauncherActivityInfo> publishers = new HashMap<>();
                 for (LauncherActivityInfo app : apps.getActivityList(null, user)) {
-                    labels.putIfAbsent(app.getComponentName().getPackageName(), app.getLabel().toString());
+                    if (user.equals(app.getUser())) publishers.putIfAbsent(app.getComponentName().getPackageName(), app);
                 }
+                HashMap<String, String> labels = new HashMap<>();
                 Set<String> seen = new HashSet<>();
                 for (ShortcutInfo info : items) {
+                    if (Thread.currentThread().isInterrupted()) return true;
                     if (!user.equals(info.getUserHandle()) || !info.isEnabled()) continue;
                     String pkg = info.getPackage();
                     CharSequence name = label(info);
                     if (name == null || name.length() == 0) continue;
                     QuickAction action = QuickAction.shortcut(serial, pkg, info.getId());
-                    if (seen.add(action.encode())) {
-                        result.accept(action, title(c, user, labels.getOrDefault(pkg, pkg), name));
-                    }
+                    if (!seen.add(action.encode())) continue;
+                    LauncherActivityInfo activity = publishers.get(pkg);
+                    String publisher = labels.computeIfAbsent(pkg, key -> c.getPackageManager()
+                            .getUserBadgedLabel(activity != null ? activity.getLabel() : key, user).toString());
+                    result.accept(action, publisher, name.toString(), activity, info);
                 }
             } catch (RuntimeException locked) {
                 // The work profile can stop in the middle of a query.
             }
         }
         return true;
+    }
+
+    /** Call on a worker after verifying profile and host permission. */
+    static Drawable icon(Context c, LauncherApps apps, ShortcutInfo info, LauncherActivityInfo publisher) {
+        try {
+            Drawable icon = apps.getShortcutBadgedIconDrawable(info, c.getResources().getDisplayMetrics().densityDpi);
+            if (icon != null) return icon;
+        } catch (RuntimeException missing) {
+            // A publisher may remove its icon before we display it.
+        }
+        return publisher != null && info.getUserHandle().equals(publisher.getUser())
+                && info.getPackage().equals(publisher.getComponentName().getPackageName())
+                ? publisher.getBadgedIcon(0) : null;
     }
 
     /** Resolve on demand. Do not store icons or labels that can contain contact names. */
@@ -96,20 +119,16 @@ final class QuickSystem {
         for (ShortcutInfo info : items) {
             if (!info.isEnabled() || !user.equals(info.getUserHandle())
                     || !action.packageName.equals(info.getPackage()) || !action.shortcutId.equals(info.getId())) continue;
-            String appName = action.packageName;
-            Drawable icon = null;
-            try {
-                icon = apps.getShortcutBadgedIconDrawable(info, c.getResources().getDisplayMetrics().densityDpi);
-            } catch (RuntimeException missing) {
-                // A publisher may have removed its icon. Fall back to the app.
-            }
+            LauncherActivityInfo publisher = null;
             for (LauncherActivityInfo app : apps.getActivityList(action.packageName, user)) {
-                appName = app.getLabel().toString();
-                if (icon == null) icon = app.getBadgedIcon(0);
-                break;
+                if (user.equals(app.getUser()) && action.packageName.equals(app.getComponentName().getPackageName())) {
+                    publisher = app;
+                    break;
+                }
             }
+            String appName = publisher == null ? action.packageName : publisher.getLabel().toString();
             CharSequence name = label(info);
-            if (name != null) result.accept(title(c, user, appName, name), icon);
+            if (name != null) result.accept(title(c, user, appName, name), icon(c, apps, info, publisher));
             return;
         }
     }

@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.6
+# Actualización de prueba de Personal 7.7
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -39,23 +39,35 @@ javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockS
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
 javac -d "$out" dock/java/app/lawnchair/personal/QuickAction.java tests/dock/QuickActionTest.java
 java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.6.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-7.6.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.6.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-7.6.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-7.6.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.6.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.6.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-7.6.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.6.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.6.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.6.apk
-python3 tests/redirect/check.py /ruta/Personal-7.6.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.6.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.6.apk
+javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft}.java tests/dock/QuickDraftTest.java
+java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.7.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-7.7.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.7.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-7.7.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-7.7.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.7.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.7.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-7.7.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.7.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.7.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.7.apk
+python3 tests/redirect/check.py /ruta/Personal-7.7.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.7.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.7.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Barra de Google y Alarmas en 7.7
+
+Mantén pulsado un acceso de la barra o ve a **Dock → Buscar → Google y accesos → Editar accesos**. Elige una de las cuatro posiciones, asígnale contenido y usa las flechas para intercambiarla con la de al lado. Google permanece fijo. **Vaciar** deja una posición con el botón de añadir. **Guardar** aplica el conjunto en una operación. Cerrar el panel descarta el borrador de la barra.
+
+**Aplicación** muestra las apps y **Sistema** muestra los accesos que publican las apps de los perfiles activos. Busca por varias palabras, en cualquier orden y sin necesidad de escribir los acentos. Las filas cargan sus iconos en segundo plano cuando aparecen en pantalla. Si solo queda una coincidencia, puedes elegirla con la tecla de búsqueda del teclado. Se conserva el perfil al abrir un acceso.
+
+**Widgets** abre el grupo correspondiente. El orden de la barra se guarda por separado para que cada grupo conserve su anfitrión, sus proveedores y sus tamaños. Los cambios dentro de un grupo de widgets se guardan de inmediato. Cancelar el primer permiso sin añadir un widget conserva el acceso anterior.
+
+En **Alarmas**, el editor consulta la próxima alarma del usuario mediante `AlarmManager.getNextAlarmClock()`. Solo muestra el día y la hora si Android los facilita. El botón **Probar** y el acceso guardado usan la misma ruta. Buscan una actividad pública de reloj para mostrar las alarmas y, si hace falta, la entrada normal de la aplicación. Se excluyen los ajustes de fecha y hora y se elimina el uso de `ACTION_QUICK_CLOCK`. La acción `SET_ALARM` solo se consulta para identificar aplicaciones. El launcher no crea alarmas ni ejecuta el enlace de una notificación. Android no ofrece una lista pública de todas las alarmas de otras aplicaciones.
 
 ## Editor de Wallpaper Studio en 7.6
 
@@ -290,3 +302,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 43. Arrastra el tono sin soltarlo durante varios segundos. Pulsa Deshacer una sola vez y comprueba que recuperas el color inicial. Rehaz el cambio, prueba otra composición y verifica que el escritorio conserva el estilo anterior hasta que pulses Aplicar.
 44. Guarda un estilo con nombre, carga su miniatura y comprueba que se abre Ajustar. Cancela primero el reemplazo y luego la eliminación del estilo. Exporta un PNG e importa un código. Verifica que sigues teniendo la copia inicial.
 45. Alterna entre un patrón estático, Flow y un fondo 3D en los temas claro y oscuro. Revisa los controles de composición y movimiento, el contraste de los diálogos y el acceso a las acciones con una pantalla estrecha y el teclado visible.
+46. Instala sobre la versión 7.6 con una app, un acceso de trabajo y dos grupos de widgets configurados. Mueve los grupos, cierra sin guardar y comprueba el orden inicial. Repite, guarda, reinicia y comprueba el contenido, la numeración y los tamaños.
+47. Prueba Alarmas con un reloj que muestre la lista y otro que solo permita abrir la aplicación. Revisa el día y la hora de la próxima alarma en formatos de 12 y 24 horas. Repite sin alarma programada. Comprueba que ni Probar ni el acceso guardado abren los ajustes de hora o crean una alarma.
+48. Busca una acción por nombre de la app y parte de la acción sin acentos. Revisa los iconos al desplazarte y la tecla de búsqueda con un único resultado. Cambia de tema y de orientación. Con la pantalla de inicio bloqueada, comprueba la protección de la pulsación larga.

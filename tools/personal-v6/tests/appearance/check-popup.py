@@ -72,10 +72,10 @@ def check(peek, code):
             literal = '#int -1 ' if color == 'ffffffff' else '#' + color
             assert literal in theme, (name, color, 'packaged palette differs from source')
     method(peek, 'PeekWidgets.editFolder', '.peek_in_folder:', 'PersonalPopup;.widgets:')
-    method(code, 'QuickShortcuts.edit', 'PersonalPopup;.choose:')
-    method(code, 'QuickShortcuts.pick', 'PersonalPopup;.search:')
+    method(code, 'QuickShortcuts.edit', 'QuickEditor;.<init>:', 'QuickEditor;.present:')
+    method(code, 'QuickPicker.<init>', 'PersonalPopup;.search:')
     method(code, 'FolderOptions$Editor.apply', 'PersonalPopup;.confirm:')
-    assert code.count('PersonalPopup;.choose:') >= 2 and code.count('PersonalPopup;.confirm:') >= 2
+    assert code.count('PersonalPopup;.choose:') >= 1 and code.count('PersonalPopup;.confirm:') >= 2
     method(code, 'PersonalPopup.<init>', 'FolderTheme;.isDark:', '.ink:', '.text:', '.surface:', '.box:')
     method(code, 'PersonalPopup$Search.<init>', '.quiet:', '.setHintTextColor:', '.ink:', '.setTextColor:',
            '.card:', '.setBackground:', '.quiet:', '.text:', '.setEmptyView:')

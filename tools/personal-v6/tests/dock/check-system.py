@@ -51,6 +51,9 @@ stub('android.content.pm.LauncherUserInfo', '''
     public String getUserType(){return user.id==3?"private":"work";}
 ''')
 stub('android.content.pm.LauncherActivityInfo', '''
+    private final UserHandle user;
+    public LauncherActivityInfo(UserHandle user){this.user=user;}
+    public UserHandle getUser(){return user;}
     public LauncherActivityInfo getComponentName(){return this;}
     public String getPackageName(){return "org.example";}
     public CharSequence getLabel(){return "Mail";}
@@ -71,14 +74,15 @@ stub('android.content.pm.LauncherApps', '''
     public static List<UserHandle> profiles=Arrays.asList(home, work, hidden);
     public static Drawable app = new Drawable(), deep = new Drawable();
     public boolean permitted=true, noIcon=false, removed=false;
-    public int queries=0, starts=0;
+    public int queries=0, starts=0, catalogs=0, icons=0;
     public List<UserHandle> getProfiles(){return profiles;}
     public LauncherUserInfo getLauncherUserInfo(UserHandle u){
         LauncherUserInfo info=new LauncherUserInfo();info.user=u;return info;
     }
     public boolean hasShortcutHostPermission(){return permitted;}
     public List<LauncherActivityInfo> getActivityList(String pkg,UserHandle u){
-        return Arrays.asList(new LauncherActivityInfo());
+        catalogs++;
+        return Arrays.asList(new LauncherActivityInfo(hidden),new LauncherActivityInfo(u));
     }
     public List<ShortcutInfo> getShortcuts(ShortcutQuery q,UserHandle u){
         assert u!=hidden && permitted && q.flags==7;
@@ -90,6 +94,7 @@ stub('android.content.pm.LauncherApps', '''
     }
     public Drawable getShortcutBadgedIconDrawable(ShortcutInfo si,int dpi){
         assert dpi==420 && si.user==work && si.id.equals("write:a/b");
+        icons++;
         return noIcon?null:deep;
     }
     public void startShortcut(String pkg,String id,Object bounds,Object options,UserHandle user){
@@ -108,7 +113,19 @@ stub('app.lawnchair.personal.CheckSystem', '''
     public static void main(String[] args) {
         android.content.Context c=new android.content.Context();
         List<String> names=new ArrayList<>(); List<QuickAction> actions=new ArrayList<>();
-        assert QuickSystem.list(c,(action,name)->{actions.add(action);names.add(name);});
+        List<LauncherActivityInfo> owners=new ArrayList<>();
+        List<ShortcutInfo> shortcuts=new ArrayList<>();
+        assert QuickSystem.list(c,(action,publisher,name,owner,shortcut)->{
+            actions.add(action); names.add(publisher+" · "+name); owners.add(owner); shortcuts.add(shortcut);
+            assert owner.getUser()==shortcut.getUserHandle();
+        });
+        assert c.apps.catalogs==2 && c.apps.icons==0;
+        assert QuickSystem.icon(c,c.apps,shortcuts.get(3),owners.get(3))==LauncherApps.deep;
+        c.apps.noIcon=true;
+        assert QuickSystem.icon(c,c.apps,shortcuts.get(3),owners.get(3))==LauncherApps.app;
+        assert QuickSystem.icon(c,c.apps,shortcuts.get(3),owners.get(0))==null;
+        assert c.apps.catalogs==2 && c.apps.queries==2 && c.apps.icons==3;
+        c.apps.noIcon=false;
         assert names.equals(Arrays.asList("0:Mail · Read","0:Mail · Compose","2:Mail · Read","2:Mail · Compose"));
         assert c.apps.queries==2;
         QuickAction a=QuickAction.decode(0,actions.get(3).encode());
@@ -130,7 +147,7 @@ stub('app.lawnchair.personal.CheckSystem', '''
         assert !QuickSystem.launch(c,a);
         c.users.paused=false;c.apps.permitted=false;
         assert !QuickSystem.launch(c,a);
-        assert !QuickSystem.list(c,(action,name)->{throw new AssertionError();});
+        assert !QuickSystem.list(c,(action,publisher,name,owner,shortcut)->{throw new AssertionError();});
         assert c.apps.starts==1 && c.apps.queries==5;
         Build.VERSION.SDK_INT=26;
         c.apps.permitted=true;

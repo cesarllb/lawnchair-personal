@@ -10,7 +10,6 @@ import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.HorizontalScrollView;
@@ -29,13 +28,19 @@ public final class QuickBar extends LinearLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
     private final ImageView google;
+    private final boolean settings;
 
     private static int dp(Context c, float value) {
         return Math.round(c.getResources().getDisplayMetrics().density * value);
     }
 
     public QuickBar(Context c, boolean interactive) {
+        this(c, interactive, false);
+    }
+
+    private QuickBar(Context c, boolean interactive, boolean settings) {
         super(c);
+        this.settings = settings;
         setGravity(Gravity.CENTER_VERTICAL);
         setWillNotDraw(false);
         setPaddingRelative(dp(c, 3), 0, dp(c, 3), 0);
@@ -53,6 +58,8 @@ public final class QuickBar extends LinearLayout {
                 LawnQsbLayout.activatePill(c, true);
                 return true;
             });
+        } else if (settings) {
+            google.setContentDescription(QuickShortcuts.es(c) ? "Google fijo" : "Google pinned");
         } else {
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
@@ -61,10 +68,10 @@ public final class QuickBar extends LinearLayout {
         viewport.setHorizontalScrollBarEnabled(false);
         viewport.setOverScrollMode(OVER_SCROLL_NEVER);
         viewport.setFocusable(false);
-        if (!interactive) viewport.setEnabled(false);
+        if (!interactive && !settings) viewport.setEnabled(false);
         LinearLayout strip = new LinearLayout(c);
         for (int slot = 0; slot < QuickAction.SLOTS; slot++) {
-            strip.addView(new Shortcut(c, slot, false, interactive),
+            strip.addView(new Shortcut(c, slot, settings, interactive),
                     new LayoutParams(dp(c, 48), LayoutParams.MATCH_PARENT, 1f));
         }
         viewport.addView(strip, LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT);
@@ -80,7 +87,9 @@ public final class QuickBar extends LinearLayout {
 
     @Override protected void onDraw(Canvas canvas) {
         Context c = getContext();
-        int tint = SurfaceEffects.alpha(c, "search", 165);
+        // A transparent dock can sit over white settings. Keep the configuration
+        // preview legible without requesting a copy of a different window.
+        int tint = settings ? 255 : SurfaceEffects.alpha(c, "search", 165);
         if (tint < 255) SurfaceEffects.backdrop(this, canvas, "search", capsule);
         paint.setColor(0xff161824);
         paint.setAlpha(tint);
@@ -119,18 +128,20 @@ public final class QuickBar extends LinearLayout {
             box.setBackgroundColor(theme.surface);
             int side = dp(c, 16);
             box.setPadding(side, dp(c, 6), side, dp(c, 4));
-            TextView help = new TextView(c);
-            help.setTextSize(14);
-            help.setTextColor(theme.quiet);
-            help.setText(QuickShortcuts.es(c)
-                    ? "Google queda fijo. Toca un acceso aquí o mantenlo pulsado en el dock para cambiarlo."
-                    : "Google stays pinned. Tap a shortcut here or long-press it in the dock to change it.");
+            boolean spanish = QuickShortcuts.es(c);
+            TextView help = theme.text(spanish
+                    ? "Google queda fijo. Toca un acceso para cambiarlo o moverlo."
+                    : "Google stays pinned. Tap a shortcut to change or move it.", 14, theme.quiet, false);
             help.setPadding(0, dp(c, 6), 0, dp(c, 10));
             box.addView(help);
-            for (int slot = 0; slot < QuickAction.SLOTS; slot++) {
-                box.addView(new Shortcut(c, slot, true, true),
-                        LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            }
+            box.addView(new QuickBar(c, false, true), LayoutParams.MATCH_PARENT, dp(c, 48));
+            TextView edit = theme.button(spanish ? "Editar accesos" : "Edit shortcuts",
+                    () -> QuickShortcuts.edit(box, false, 0));
+            edit.setTextColor(theme.accent);
+            edit.setBackground(theme.touch(theme.selected, 20));
+            LayoutParams lp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(c, 10);
+            box.addView(edit, lp);
             return box;
         };
     }
@@ -140,7 +151,6 @@ public final class QuickBar extends LinearLayout {
             implements SharedPreferences.OnSharedPreferenceChangeListener {
         final int slot;
         final Glyph glyph;
-        final TextView title;
         final SharedPreferences preferences;
         QuickAction bound;
 
@@ -151,30 +161,11 @@ public final class QuickBar extends LinearLayout {
             setGravity(Gravity.CENTER);
             glyph = new Glyph(c);
             addView(glyph, dp(c, 32), dp(c, 32));
-            if (settings) {
-                FolderTheme theme = new FolderTheme(c);
-                setBackground(theme.touch(theme.surface, 16));
-                setFocusable(true);
-                setMinimumHeight(dp(c, 56));
-                title = new TextView(c);
-                title.setTextSize(16);
-                title.setMaxLines(2);
-                title.setTextColor(theme.ink);
-                title.setEllipsize(TextUtils.TruncateAt.END);
-                title.setPaddingRelative(dp(c, 14), 0, dp(c, 6), 0);
-                glyph.ink.setColor(title.getCurrentTextColor());
-                addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-                TextView arrow = new TextView(c);
-                arrow.setTextSize(22);
-                arrow.setTextColor(theme.quiet);
-                arrow.setText(getLayoutDirection() == LAYOUT_DIRECTION_RTL ? "‹" : "›");
-                arrow.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-                addView(arrow);
-                setOnClickListener(v -> QuickShortcuts.edit(v, false, slot));
-            } else {
-                title = null;
-                if (interactive) {
-                    touch(this);
+            if (settings || interactive) {
+                touch(this);
+                if (settings) {
+                    setOnClickListener(v -> QuickShortcuts.edit(v, false, slot));
+                } else {
                     setOnClickListener(v -> QuickShortcuts.open(v, slot));
                     setOnLongClickListener(v -> {
                         QuickShortcuts.edit(v, true, slot);
@@ -203,24 +194,25 @@ public final class QuickBar extends LinearLayout {
         }
 
         @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-            if (isAttachedToWindow() && (key == null || key.equals("slot_" + slot))) bind();
+            if (isAttachedToWindow() && (key == null || QuickDraft.ORDER.equals(key)
+                    || key.equals(QuickDraft.key(QuickShortcuts.logical(getContext(), slot))))) bind();
         }
 
         private void describe(CharSequence name) {
             String summary = QuickShortcuts.slotTitle(getContext(), slot) + " · " + name;
             setContentDescription(summary);
-            if (title != null) title.setText(summary);
         }
 
         private void bind() {
             Context c = getContext();
             boolean spanish = QuickShortcuts.es(c);
-            QuickAction action = QuickShortcuts.read(c, slot);
+            int group = QuickShortcuts.logical(c, slot);
+            QuickAction action = QuickShortcuts.read(c, group);
             bound = action;
             glyph.kind = action.kind;
             glyph.setImageDrawable(null);
             glyph.invalidate();
-            int count = action.kind == Kind.WIDGETS ? QuickWidgets.count(c, slot) : 0;
+            int count = action.kind == Kind.WIDGETS ? QuickWidgets.count(c, group) : 0;
             glyph.count = count > 0 ? Integer.toString(count) : null;
             String label = action.kind.label(spanish) + (count == 0 ? "" : " (" + count + ")");
             describe(label);
@@ -230,14 +222,14 @@ public final class QuickBar extends LinearLayout {
                     describe(count > 0 ? name + " · " + label : name);
                     glyph.setImageDrawable(icon);
                 };
-                if (count > 0) QuickShortcuts.resolveGroup(this, slot, receiver);
+                if (count > 0) QuickShortcuts.resolveGroup(this, group, receiver);
                 else QuickShortcuts.resolve(this, action, receiver);
             }
         }
     }
 
     /** Stroke coordinates are in a 24-unit icon viewport. App icons retain their native badges. */
-    private static final class Glyph extends ImageView {
+    static final class Glyph extends ImageView {
         final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint badge = new Paint(Paint.ANTI_ALIAS_FLAG);
         String count;
@@ -302,9 +294,13 @@ public final class QuickBar extends LinearLayout {
                     canvas.drawLine(12, 18, 12, 22, ink);
                     break;
                 case CLOCK:
-                    canvas.drawCircle(12, 12, 9.4f, ink);
-                    canvas.drawLine(12, 7, 12, 12, ink);
-                    canvas.drawLine(12, 12, 16, 14, ink);
+                    canvas.drawCircle(12, 13, 8, ink);
+                    canvas.drawLine(2, 6, 6, 2, ink);
+                    canvas.drawLine(18, 2, 22, 6, ink);
+                    canvas.drawLine(6, 19, 4, 22, ink);
+                    canvas.drawLine(18, 19, 20, 22, ink);
+                    canvas.drawLine(12, 9, 12, 13, ink);
+                    canvas.drawLine(12, 13, 15, 15, ink);
                     break;
                 case CALENDAR:
                     canvas.drawRoundRect(2.5f, 4, 21.5f, 21, 3, 3, ink);

@@ -43,7 +43,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final DockWidgets WIDGETS = DockWidgets.INSTANCE;
     private final Activity owner;
-    private final int slot;
+    private final int position;
     private final QuickWidgetGroup group;
     private final FolderTheme theme;
     private final boolean es;
@@ -57,13 +57,20 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     private boolean editing;
     private int picking = -1;
 
-    public static void show(Context context, int slot) { open(context, slot, false); }
-    public static void edit(Context context, int slot) { open(context, slot, true); }
+    public static void show(Context context, int position) {
+        if (position >= 0 && position < 4) open(context, QuickShortcuts.logical(context, position), position, false, null);
+    }
+    public static void edit(Context context, int position) {
+        if (position >= 0 && position < 4) open(context, QuickShortcuts.logical(context, position), position, true, null);
+    }
+    static void configure(Context context, int slot, int position, Runnable closed) {
+        open(context, slot, position, true, closed);
+    }
     public static int count(Context context, int slot) {
         return slot < 0 || slot >= 4 ? 0 : new QuickWidgetGroup(WIDGETS.prefs(context), slot).items().size();
     }
 
-    private static void open(Context context, int slot, boolean edit) {
+    private static void open(Context context, int slot, int position, boolean edit, Runnable closed) {
         while (!(context instanceof Activity) && context instanceof ContextWrapper) {
             Context base = ((ContextWrapper) context).getBaseContext();
             if (base == context) return;
@@ -72,13 +79,14 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         if (!(context instanceof Activity) || slot < 0 || slot >= 4) return;
         Activity owner = (Activity) context;
         if (owner.isFinishing() || owner.isDestroyed()) return;
-        QuickWidgets dialog = new QuickWidgets(owner, slot);
+        QuickWidgets dialog = new QuickWidgets(owner, slot, position, closed != null);
         dialog.editing = edit || dialog.group.items().isEmpty();
         if (dialog.editing && !dialog.editable()) {
             dialog.message(dialog.str("Desbloquea el escritorio para editar widgets.",
                     "Unlock the home screen to edit widgets."));
             return;
         }
+        if (closed != null) dialog.setOnDismissListener(d -> closed.run());
         dialog.show();
         dialog.getWindow().setLayout(Math.min(dialog.dp(560),
                 dialog.dp(context.getResources().getConfiguration().screenWidthDp)), WRAP);
@@ -93,10 +101,10 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     private int dp(float value) { return theme.dp(value); }
     private void message(String text) { Toast.makeText(owner, text, Toast.LENGTH_SHORT).show(); }
 
-    private QuickWidgets(Activity owner, int slot) {
+    private QuickWidgets(Activity owner, int slot, int position, boolean configuring) {
         super(owner);
         this.owner = owner;
-        this.slot = slot;
+        this.position = position;
         group = new QuickWidgetGroup(WIDGETS.prefs(owner), slot);
         Context c = getContext();
         theme = new FolderTheme(c);
@@ -141,6 +149,12 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         header.addView(mode);
         header.addView(symbol(FolderTheme.CLOSE, str("Cerrar", "Close"), this::dismiss), dp(48), dp(48));
         root.addView(header, MATCH, WRAP);
+        if (configuring) {
+            TextView notice = theme.text(str("Los cambios en los widgets se guardan al momento.",
+                    "Changes to widgets are saved immediately."), 13, theme.quiet, false);
+            notice.setPadding(dp(18), 0, dp(18), dp(8));
+            root.addView(notice, MATCH, WRAP);
+        }
         scroll = new WidgetScroll(c);
         page = column();
         page.setPadding(dp(12), 0, dp(12), dp(2));
@@ -216,7 +230,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         page.removeAllViews();
         List<Integer> items = group.items();
         if (items.isEmpty()) editing = true;
-        subtitle.setText(str("Acceso ", "Shortcut ") + (slot + 1) + "  ·  " + items.size()
+        subtitle.setText(str("Acceso ", "Shortcut ") + (position + 1) + "  ·  " + items.size()
                 + str(" de ", " of ") + QuickWidgetGroup.LIMIT);
         mode.setVisibility(!items.isEmpty() && editable() ? View.VISIBLE : View.GONE);
         mode.setText(editing ? str("Listo", "Done") : str("Editar", "Edit"));
