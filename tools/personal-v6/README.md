@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.5
+# Actualización de prueba de Personal 8.6
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -52,27 +52,56 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.5.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.5.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-8.5.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.5.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.5.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.5.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.5.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.5.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.5.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.5.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.5.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.5.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.5.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.5.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.5.apk
-python3 tests/redirect/check.py /ruta/Personal-8.5.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.5.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.5.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.6.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.6.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-8.6.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.6.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.6.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.6.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.6.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.6.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.6.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.6.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.6.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.6.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.6.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.6.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.6.apk
+python3 tests/redirect/check.py /ruta/Personal-8.6.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.6.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.6.apk
+python3 tests/folders/check-device-backup.py
+python3 tests/folders/check-studio-backup.py
+python3 tests/backup/check-backup-apk.py /ruta/Personal-8.6.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Copias de seguridad en 8.6
+
+En **Copia de seguridad y restauración → Crear copia de seguridad**, guarda un archivo nuevo fuera de la carpeta de datos de Lawnchair.
+
+- **Diseño y configuración** conserva la cuadrícula y la base del escritorio, incluidos los contenedores anidados, tamaños, opciones de apertura y desplazamiento. También guarda el orden y los iconos de los accesos del dock, los ajustes de los gestos y grupos de widgets, la vista de widgets de las carpetas, los efectos y las preferencias del Estudio con sus diseños y adornos.
+- **Fondo de pantalla** incluye la imagen fija si Android permite leerla. Con ambas opciones se incluyen además hasta cuatro imágenes del historial de la galería. Con solo fondo se omiten las bases de datos, las preferencias y la captura del escritorio.
+- En otro teléfono, instala primero las aplicaciones y proveedores necesarios. Los permisos, los datos privados de otras apps y las sesiones de un perfil de trabajo pertenecen a Android. Un widget personalizado se reutiliza solo si el dispositivo reconoce la posición, el host, el proveedor y el perfil. Si falta el vínculo, vuelve a elegir el widget. Puede ser necesario volver a activar el fondo animado.
+- La restauración de un archivo anterior a 8.6 usa la ruta nativa para los datos disponibles. Para recuperar los nuevos ajustes en otro dispositivo hay que crear una copia con 8.6 o posterior.
+
+La extensión conserva el formato de Lawnchair. El índice de archivos comprueba integridad con SHA-256 antes de marcar el diseño como listo para el siguiente arranque. No aporta cifrado ni identifica al autor. Guarda las copias de forma privada y restaura solo archivos de confianza.
+
+### Repetir la verificación
+
+Las pruebas de dispositivo y Estudio usan dobles de Android. La segunda necesita los JAR de `org.xerial:sqlite-jdbc` y `net.sf.kxml:kxml2` en la caché local de Gradle. Usa SQLite para comprobar transacciones pendientes, contenido de los ZIP, selecciones parciales, rechazo de entradas dañadas y compatibilidad con archivos antiguos. La prueba de la APK revisa las llamadas entre los DEX 15 y 25 y el orden de la restauración.
+
+Para ejecutar los métodos de Lawnchair con la instrumentación de prueba usa exclusivamente un emulador desechable. Instala la APK de prueba y prepara un escritorio de ejemplo. Define `PERSONAL_KEYSTORE` con la misma clave de prueba. El paso `suite` sustituye el fondo, crea los tres archivos y prepara la restauración completa. Después se pueden cambiar los archivos de ejemplo con el proceso detenido, conservando `files/pending_restore`. El paso `inspect` arranca la aplicación para que ejecute el intercambio. Compara la base y los ajustes resultantes con los archivos de ejemplo. La instrumentación nunca se incorpora al lanzador.
+
+```sh
+bash tests/backup/build-probe.sh /tmp/personal-probe
+adb -e install -r -t /tmp/personal-probe/probe.apk
+adb -e shell run-as app.lawnchair.debu6 touch files/disposable-backup-test
+adb -e shell am instrument -w -e step suite personal.backupcheck/.BackupProbe
+adb -e shell am force-stop app.lawnchair.debu6
+adb -e shell am instrument -w -e step inspect personal.backupcheck/.BackupProbe
+```
 
 ## Popups, desplazamiento e iconos del dock en 8.5
 
@@ -106,7 +135,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.5.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.6.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
