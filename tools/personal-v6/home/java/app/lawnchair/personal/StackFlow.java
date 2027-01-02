@@ -6,27 +6,29 @@ import java.util.List;
 /** A picker result belongs to exactly one allocation. Never adopt or release a returned ID. */
 final class StackFlow {
     static final int LIMIT = 8;
-    static final int IDLE = 0, PICK = 601, HOME = 602, BIND = 603, CONFIGURE = 604,
-            CHECK_BOUND = 605, CHECK_CONFIGURED = 606;
+    static final int IDLE = 0, HOME = 602, BIND = 603, CONFIGURE = 604,
+            CHECK_BOUND = 605, CHECK_CONFIGURED = 606, LOCAL = 608;
     enum Result { IGNORE, CANCEL, INVALID, BIND_PROVIDER, VERIFY }
     int id, stage;
 
-    void start(int allocated, int base, List<Integer> members, boolean home) {
+    void start(int allocated, int base, List<Integer> members) {
         if (stage != IDLE || allocated <= 0 || allocated == base || members.contains(allocated)
                 || members.size() >= LIMIT - 1) throw new IllegalStateException("Invalid allocation");
         id = allocated;
-        stage = home ? HOME : PICK;
+        stage = HOME;
     }
 
-    Result result(int request, boolean ok, int returned, boolean provider, boolean bound) {
-        if (id <= 0 || request != stage || request < PICK || request > CONFIGURE) return Result.IGNORE;
+    Result result(int request, boolean ok, int returned, boolean provider) {
+        if (id <= 0 || request != stage || (request != HOME && request != LOCAL
+                && request != BIND && request != CONFIGURE)) return Result.IGNORE;
         if (!ok) return Result.CANCEL;
         if (returned > 0 && returned != id) return Result.INVALID;
-        if ((request == PICK || request == HOME) && provider && !bound) {
+        // Both browsers return a component, never a bound widget ID.
+        if (request == HOME || request == LOCAL) {
+            if (!provider) return Result.INVALID;
             stage = BIND;
             return Result.BIND_PROVIDER;
         }
-        if (request == HOME && !bound) return Result.INVALID;
         stage = request == CONFIGURE ? CHECK_CONFIGURED : CHECK_BOUND;
         return Result.VERIFY;
     }

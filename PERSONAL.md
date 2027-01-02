@@ -2,7 +2,7 @@
 
 Esta rama reconstruye el dock sobre el commit `a3b81d8` de Lawnchair 16. El proyecto Gradle incluye el editor del dock, la píldora de búsqueda, los widgets y la apertura de aplicaciones con Enter desde la búsqueda. El menú de Inicio ya omite el acceso «App list» y conserva la acción de accesibilidad. La migración de las demás personalizaciones de Personal v6 a Android Studio sigue pendiente.
 
-Para generar la actualización de prueba **9.1**, sigue [las instrucciones de Personal 9.1](tools/personal-v6/README.md). El kit requiere una copia local de la APK Personal v6 original. Incluye las carpetas Destacada, Círculo, Triángulo y Cápsula, los adornos adaptados a cada forma, la carpeta Radial con giro directo en el escritorio y carga de iconos en segundo plano, el panel de edición con pestañas deslizables, los ajustes de fondo para la rueda y las carpetas, los tiradores de tamaño y ambos estilos de fondo del dock. El proyecto Gradle y el kit comparten la píldora de búsqueda, la vista previa del dock y el cálculo de altura de sus filas. La actualización 7.3 del kit también corrige el cierre de las carpetas y la rueda, renueva Flow y retira Liquid Glass del Estudio.
+Para generar la actualización de prueba **9.2**, sigue [las instrucciones de Personal 9.2](tools/personal-v6/README.md). El kit requiere una copia local de la APK Personal v6 original. Incluye las carpetas Destacada, Círculo, Triángulo y Cápsula, los adornos adaptados a cada forma, la carpeta Radial con giro directo en el escritorio y carga de iconos en segundo plano, el panel de edición con pestañas deslizables, los ajustes de fondo para la rueda y las carpetas, los tiradores de tamaño y ambos estilos de fondo del dock. El proyecto Gradle y el kit comparten la píldora de búsqueda, la vista previa del dock y el cálculo de altura de sus filas. La actualización 7.3 del kit también corrige el cierre de las carpetas y la rueda, renueva Flow y retira Liquid Glass del Estudio.
 
 La versión 7.4 del kit integra nueve diseños con vistas previas en **Estudio de fondos → Estilos → Colección Flow**. Limita cada pulsación a un efecto y reutiliza fotogramas del fondo. En **Dock → Buscar → Google y accesos** puedes combinar la búsqueda de Google con cuatro accesos configurables a apps, acciones o grupos de hasta seis widgets.
 
@@ -36,9 +36,13 @@ En la versión 8.8, los fondos dinámicos generan formas alrededor de los elemen
 
 La versión 8.9 activa por defecto el fondo transparente de **At a Glance**. Mantén pulsado el widget fijo y elige **Personalizar → Ancho en el escritorio → Mitad** para liberar las últimas columnas de la primera fila. El control de ancho también está en el proyecto Gradle. El control de los patrones pertenece al Estudio del kit Personal.
 
-En **9.0** del kit, mantén pulsado un widget del escritorio y toca el icono de capas. **Añadir widget** abre el selector de Android o, cuando no está disponible, el de Inicio. Al completar la configuración verás la nueva página seleccionada. Desliza el widget a los lados en el escritorio o toca una fila en el editor para cambiar la página visible.
+En **9.0** del kit, mantén pulsado un widget del escritorio y toca el icono de capas. Desde 9.2, **Añadir widget** abre el selector de Inicio con buscador y grupos por app. Al completar la configuración verás la nueva página seleccionada. Desliza el widget a los lados en el escritorio o toca una fila en el editor para cambiar la página visible.
 
 En **9.1** del kit, las vistas previas del dock y el escritorio incluyen accesos de la app. Mantén pulsado, desliza el dedo hasta que se ilumine un acceso y suelta para abrirlo. **Más** abre el menú completo de Lawnchair. Suelta en el icono para cerrar o empieza moviendo el dedo hacia un lado para arrastrarlo.
+
+En **9.2**, mantén pulsado un icono y abre **Gestos de la app → ↑ Deslizar**. Asigna un widget a un icono fijo del dock o del escritorio. El icono de Teléfono del perfil personal también ofrece **Contactos favoritos** al deslizar o al tocar dos veces. Si ya tienes una vista previa, desliza hasta **Favoritos** para consultar la lista o hasta **Más** para editar los gestos.
+
+**Favoritos** usa los contactos de Android marcados con estrella que tienen teléfono. Puedes abrir el marcador, redactar un SMS o abrir el chat de WhatsApp. **Llamar directamente** requiere activación y permiso. La lista se lee al abrirla y queda fuera de las copias de seguridad, igual que la opción de llamar directamente.
 
 ## Compilar el proyecto Gradle
 

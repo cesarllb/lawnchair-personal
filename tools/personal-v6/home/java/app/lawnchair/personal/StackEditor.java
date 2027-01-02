@@ -4,12 +4,11 @@ import static android.appwidget.AppWidgetManager.*;
 import static android.appwidget.AppWidgetProviderInfo.*;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -36,6 +35,7 @@ public class StackEditor extends Activity {
     private AppWidgetManager manager;
     private WidgetStacks.StackHost host;
     private StackPanel panel;
+    private Dialog localPicker;
     private int base, removed, removedAt;
     private boolean restoreSelection;
     private final Runnable expire = () -> { releaseRemoved(); panel.hideUndo(); };
@@ -60,8 +60,11 @@ public class StackEditor extends Activity {
             return;
         }
         panel = new StackPanel(this);
+        // Discard an allocation restored from the retired flat picker.
+        if (flow.stage == 601) discard();
         refresh();
         if (removed > 0) offerUndo();
+        if (flow.stage == StackFlow.LOCAL) main.post(this::chooseLocal);
         if (flow.stage == StackFlow.CHECK_BOUND || flow.stage == StackFlow.CHECK_CONFIGURED)
             main.post(() -> verify(0));
     }
@@ -111,37 +114,44 @@ public class StackEditor extends Activity {
         return options;
     }
 
-    void add(boolean home) {
+    void add(boolean retryHome) {
         if (flow.id != 0 || members().size() >= StackFlow.LIMIT - 1) return;
         releaseRemoved();
         panel.hideUndo();
         try {
             List<Integer> current = members();
-            flow.start(host.allocateAppWidgetId(), base, current, home);
+            flow.start(host.allocateAppWidgetId(), base, current);
             panel.busy();
-            if (!home) {
-                Intent pick = new Intent(ACTION_APPWIDGET_PICK)
-                        .putExtra(EXTRA_APPWIDGET_ID, flow.id)
-                        .putExtra(EXTRA_APPWIDGET_OPTIONS, sizeOptions())
-                        .putExtra("categoryFilter", WIDGET_CATEGORY_HOME_SCREEN);
-                // Some OEMs omit or restrict the framework picker. Never send the
-                // allocated ID to an arbitrary third-party intent handler.
-                for (ResolveInfo item : getPackageManager().queryIntentActivities(pick,
-                        PackageManager.MATCH_SYSTEM_ONLY | PackageManager.MATCH_DEFAULT_ONLY)) {
-                    if (!item.activityInfo.exported) continue;
-                    pick.setClassName(item.activityInfo.packageName, item.activityInfo.name);
-                    try { startActivityForResult(pick, StackFlow.PICK); return; }
-                    catch (RuntimeException e) { Log.i(TAG, "System picker unavailable", e); }
-                }
-            }
-            flow.stage = StackFlow.HOME;
+            // Quickstep hosts the same searchable, per-app sheet as the desktop.
+            // It returns a provider and profile. Only this host may bind its ID.
             Intent launcher = new Intent(Intent.ACTION_PICK)
                     .setClassName(this, "com.android.launcher3.QuickstepWidgetPickerActivity")
+                    .putExtra("stack_picker", true)
                     .putExtra("picker_title", text("Añadir widget", "Add widget"))
                     .putExtra("picker_description", text("Toca un widget para añadirlo a la pila",
                             "Tap a widget to add it to the stack"))
                     .putExtra("categoryFilter", WIDGET_CATEGORY_HOME_SCREEN);
-            startActivityForResult(launcher, StackFlow.HOME);
+            try { startActivityForResult(launcher, StackFlow.HOME); }
+            catch (RuntimeException | LinkageError unavailable) {
+                Log.i(TAG, "Launcher widget sheet unavailable", unavailable);
+                chooseLocal();
+            }
+        } catch (RuntimeException e) { fail(e); }
+    }
+
+    private void chooseLocal() {
+        if (isFinishing() || isDestroyed() || flow.id <= 0 || localPicker != null) return;
+        flow.stage = StackFlow.LOCAL;
+        try {
+            localPicker = StackPicker.show(this, widget -> {
+                localPicker = null;
+                if (isFinishing() || isDestroyed() || flow.stage != StackFlow.LOCAL) return;
+                try {
+                    handleResult(StackFlow.LOCAL, widget != null, 0,
+                            widget == null ? null : widget.provider,
+                            widget == null ? null : widget.getProfile());
+                } catch (RuntimeException e) { fail(e); }
+            });
         } catch (RuntimeException e) { fail(e); }
     }
 
@@ -153,29 +163,35 @@ public class StackEditor extends Activity {
             int returned = data == null ? 0 : data.getIntExtra(EXTRA_APPWIDGET_ID, 0);
             ComponentName provider = null;
             UserHandle profile = null;
-            if (ok && data != null && (request == StackFlow.PICK || request == StackFlow.HOME)) {
-                provider = data.getParcelableExtra(EXTRA_APPWIDGET_PROVIDER);
-                if (provider == null) provider = data.getParcelableExtra(COMPONENT);
-                profile = data.getParcelableExtra(EXTRA_APPWIDGET_PROVIDER_PROFILE);
-                if (profile == null) profile = data.getParcelableExtra(USER);
+            if (ok && data != null && request == StackFlow.HOME) {
+                // The sheet can also return a drag token. A stack accepts taps only.
+                ok = !data.getBooleanExtra("is_pending_widget_drag", false);
+                provider = data.getParcelableExtra(COMPONENT);
+                profile = data.getParcelableExtra(USER);
             }
-            switch (flow.result(request, ok, returned, provider != null, ok && info(flow.id) != null)) {
-                case CANCEL:
-                    discard();
-                    refresh();
-                    break;
-                case INVALID:
-                    fail(new IllegalStateException("Unexpected picker result"));
-                    break;
-                case BIND_PROVIDER:
-                    bind(provider, profile == null ? Process.myUserHandle() : profile);
-                    break;
-                case VERIFY:
-                    verify(0);
-                    break;
-                default: break;
-            }
+            handleResult(request, ok, returned, provider, profile);
         } catch (RuntimeException e) { fail(e); }
+    }
+
+    private void handleResult(int request, boolean ok, int returned,
+            ComponentName provider, UserHandle profile) {
+        switch (flow.result(request, ok, returned, provider != null)) {
+            case CANCEL:
+                discard();
+                refresh();
+                break;
+            case INVALID:
+                if (request == StackFlow.HOME && returned == 0 && provider == null) chooseLocal();
+                else fail(new IllegalStateException("Unexpected picker result"));
+                break;
+            case BIND_PROVIDER:
+                bind(provider, profile == null ? Process.myUserHandle() : profile);
+                break;
+            case VERIFY:
+                verify(0);
+                break;
+            default: break;
+        }
     }
 
     private void bind(ComponentName provider, UserHandle profile) {
@@ -243,7 +259,7 @@ public class StackEditor extends Activity {
 
     private void fail(RuntimeException e) {
         Log.w(TAG, "Widget setup failed at stage " + flow.stage, e);
-        boolean alternate = flow.stage == StackFlow.PICK || flow.stage == StackFlow.CHECK_BOUND;
+        boolean alternate = flow.stage == StackFlow.LOCAL;
         discard();
         refresh();
         panel.error(alternate);
@@ -313,6 +329,7 @@ public class StackEditor extends Activity {
 
     @Override protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
+        if (localPicker != null) localPicker.dismiss();
         if (isFinishing()) {
             discard();
             releaseRemoved();

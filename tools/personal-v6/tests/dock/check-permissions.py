@@ -34,9 +34,9 @@ assert found == expected, found
 assert len(retained) == len(before)
 for old, new in zip(before, retained):
     if 'android:versionCode(' in old:
-        assert new.endswith(hex(1600020131))
+        assert new.endswith(hex(1600020132))
     elif 'android:versionName(' in old:
-        assert 'Personal-v9.1' in new
+        assert 'Personal-v9.2' in new
     else:
         assert old.replace('app.lawnchair.debug', 'app.lawnchair.debu6').replace(
             'Lawnchair Personal v6', 'Lawnchair Dock Test 6') == new, (old,new)

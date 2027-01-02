@@ -43,6 +43,8 @@ public final class DeviceBackup {
     private static final String COMPONENT = "[A-Za-z_][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+";
     private static final Pattern PROVIDER = Pattern.compile(COMPONENT);
     private static final Pattern TAP = Pattern.compile("double_widget:[0-9]{1,19}:" + COMPONENT + "(?::hold)?");
+    private static final Pattern FAVORITE_SWIPE = Pattern.compile(
+            "favorite_swipe:(?:-103|[0-9]{1,10}):[0-9]{1,10}:" + COMPONENT);
     private static final Pattern PEEK = Pattern.compile(
             "peek_v4:(folder:[0-9]{1,10}:[0-3]|icon:[0-9]{1,10}:[0-9]{1,10}:" + COMPONENT + ")");
     private static final Pattern QUICK = Pattern.compile("compact_widget:[0-7]:[0-5]");
@@ -50,11 +52,12 @@ public final class DeviceBackup {
     private static final int DOCK_HOST = 1029, PEEK_HOST = 3405;
     private static final int MAX_BYTES = 2 * 1024 * 1024;
 
-    private enum Type { SPLIT, MODE, ORDER, SIZE, SLOT }
+    private enum Type { SPLIT, MODE, FAVORITE_SWIPE, ORDER, SIZE, SLOT }
 
     private static Type type(String key) {
         if (key.length() > 768) return null;
         if (SPLIT.equals(key)) return Type.SPLIT;
+        if (FAVORITE_SWIPE.matcher(key).matches()) return Type.FAVORITE_SWIPE;
         if (ORDER.matcher(key).matches()) return Type.ORDER;
         if (key.endsWith(":size") && QUICK.matcher(key.substring(0, key.length()-5)).matches())
             return Type.SIZE;
@@ -91,6 +94,11 @@ public final class DeviceBackup {
                 break;
             case MODE:
                 if ("-1".equals(value)) return -1;
+                if ("-2".equals(value) && !key.endsWith(":hold:mode")) return -2;
+                break;
+            case FAVORITE_SWIPE:
+                // Only the gesture preference travels. People remain on the device.
+                if ("true".equals(value)) return Boolean.TRUE;
                 break;
             case SLOT:
                 // Only the original dock row has built-in web and app search actions.

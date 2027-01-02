@@ -6,7 +6,34 @@ def editor_class(name):
     return (name.startswith("Lapp/lawnchair/stack/WidgetStackActivity$") or
             name.startswith("Lapp/lawnchair/stack/ComposableSingletons$WidgetStackActivityKt"))
 
+def stack_picker(root):
+    picker = root / "smali_classes7/com/android/launcher3/QuickstepWidgetPickerActivity.smali"
+    code = picker.read_text()
+    start = code.index('.method private synthetic lambda$refreshAndBindWidgets$5()V')
+    end = code.index('.end method', start)
+    method = code[start:end]
+    anchor = 'invoke-direct {p0}, Lcom/android/launcher3/QuickstepWidgetPickerActivity;->openWidgetsSheet()V'
+    assert method.count(anchor) == 1 and '.locals 6' in method
+    assert method.index(anchor) < method.index('new-instance v2, Lcom/android/launcher3/model/WidgetPredictionsRequester;')
+    # The stack needs the search sheet but no predictions. Their requester
+    # implements AppPredictor.Callback, absent on Android 8 and 9. v2–v4
+    # are free here and overwritten before use in the original continuation.
+    guard = """
+
+    invoke-virtual {p0}, Landroid/app/Activity;->getIntent()Landroid/content/Intent;
+    move-result-object v2
+    const-string v3, "stack_picker"
+    const/4 v4, 0x0
+    invoke-virtual {v2, v3, v4}, Landroid/content/Intent;->getBooleanExtra(Ljava/lang/String;Z)Z
+    move-result v2
+    if-eqz v2, :normal_predictions
+    return-void
+
+    :normal_predictions"""
+    picker.write_text(code[:start] + method.replace(anchor, anchor + guard) + code[end:])
+
 def install(root):
+    stack_picker(root)
     directory = root / "smali_classes12/app/lawnchair/stack"
     activity = directory / "WidgetStackActivity.smali"
     original = activity.read_text()

@@ -88,6 +88,8 @@ public class Check {
     static File incoming=new File("personal-device-v1.xml"), output=new File("replacement.xml");
     static Path local=Path.of("shared_prefs/com.android.launcher3.device.prefs.xml");
     static String tap="double_widget:42:example.work/example.work.Home", hold=tap+":hold";
+    static String phone="double_widget:0:dial/dial.Home", swipe="favorite_swipe:7:0:dial/dial.Home";
+    static String prediction="favorite_swipe:-103:10:dial/dial.Home";
     static String group="compact_widget:7:", slot=group+"2", icon="peek_v4:icon:54:10:pkg/pkg.Main";
     static String folder="peek_v4:folder:125:0", first="dock_widget_first", second="dock_widget_second";
     static String split="dock_widgets_split", prefix="personal_rebind:";
@@ -127,6 +129,13 @@ public class Check {
         store.put("unrelated_boolean",true);
         store.put(first,-2);store.put(second,8013);store.put(split,true);
         store.put(tap+":mode",-1);store.put(hold,8014);
+        store.put(phone+":mode",-2);store.put(phone+":hold:mode",-2);
+        store.put(swipe,true);store.put(prediction,true);
+        store.put("favorite_swipe:8:0:dial/dial.Home",false);
+        store.put("favorite_swipe:-102:0:dial/dial.Home",true);
+        store.put("favorite_swipe:3:0:dial/dial.Home","true");
+        store.put(swipe+":person","local-only");
+        store.put("favorite_direct_call:7:0:dial/dial.Home",true);
         store.put("double_widget:0:pkg/pkg.Main:hold:mode",-1);
         store.put(group+"order","20");store.put(slot+":size",4);
         store.put(slot,8015);store.put(group+"0",8016);
@@ -140,6 +149,9 @@ public class Check {
         String xml=Files.readString(incoming.toPath());
         assert !xml.contains("801") && !xml.contains("private_device_token") && !xml.contains("not-exported");
         assert !xml.contains("bad:mode") && !xml.contains(":6:order") && !xml.contains(":0:1:size");
+        assert !xml.contains(phone+":hold:mode") && !xml.contains("favorite_swipe:8:");
+        assert !xml.contains("favorite_swipe:-102:") && !xml.contains("favorite_swipe:3:");
+        assert !xml.contains("local-only") && !xml.contains("favorite_direct_call");
         assert xml.contains("weather/.Card") && xml.contains("profile=\"42\"");
         // Fresh installation: numeric ID matches in another host are not evidence.
         Map<String,String> fields=merge();
@@ -148,6 +160,8 @@ public class Check {
         assert fields.get(prefix+hold).equals("string:42:weather/.Card");
         assert fields.get("double_widget:0:pkg/pkg.Main:hold:mode").equals("int:-1");
         assert fields.get(tap+":mode").equals("int:-1") && fields.get(first).equals("int:-2");
+        assert fields.get(phone+":mode").equals("int:-2") && !fields.containsKey(phone+":hold:mode");
+        assert fields.get(swipe).equals("boolean:true") && fields.get(prediction).equals("boolean:true");
         assert fields.get(split).equals("boolean:true") && fields.get(group+"order").equals("string:20");
         assert fields.get(slot+":size").equals("int:4");
         // Existing logical slots survive visual reordering. Native local values stay intact.
@@ -185,9 +199,13 @@ public class Check {
         String start="<device version='1'>";
         Files.writeString(incoming.toPath(),start+"<item key='"+slot+"' value='8015'/>"
             +"<item key='private_device_token' value='0'/><item key='"+first+"' value='-1'/>"
+            +"<item key='"+phone+":hold:mode' value='-2'/><item key='"+swipe+"' value='false'/>"
+            +"<item key='"+prediction+"' value='1'/><item key='"+swipe+":person' value='true'/>"
             +"<item key='"+tap+":mode' value='5'/></device>");
         fields=merge();
         assert !fields.containsKey(slot) && !fields.containsKey(tap+":mode");
+        assert !fields.containsKey(phone+":hold:mode") && !fields.containsKey(swipe);
+        assert !fields.containsKey(prediction) && !fields.containsKey(swipe+":person");
         assert fields.get(first).equals("int:-1") && fields.get("private_device_token").equals("long:784");
         invalid("<device version='2'/>");
         invalid(start+"<item key='"+first+"'/><item key='"+first+"'/></device>");

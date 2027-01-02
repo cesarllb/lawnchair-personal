@@ -13,6 +13,7 @@ personal = 'app.lawnchair.personal.'
 launcher = 'com.android.launcher3.'
 imports = '''
 import android.appwidget.AppWidgetHost;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.*;
 import android.content.pm.LauncherApps;
 import android.graphics.Rect;
@@ -173,6 +174,8 @@ public class DockWidgets {
     public static final DockWidgets INSTANCE=new DockWidgets();
     final SharedPreferences storage=new SharedPreferences();
     public SharedPreferences prefs(Context c){return storage;}
+    public AppWidgetProviderInfo info(Context c,String key){return null;}
+    public CharSequence labelForProvider(Context c,AppWidgetProviderInfo provider){return "Widget";}
     public void replace(Context c,AppWidgetHost host,String key,int id){
         assert host.host==QuickWidgetGroup.hostId(key);
         int old=storage.getInt(key,0);
@@ -191,21 +194,81 @@ class QuickShortcuts {
     static boolean editable(View cell,boolean notify){return allow;}
 }''')
     stub(personal + 'NestedFolders', 'class NestedFolders {static boolean es(Context c){return true;}}')
+    stub(personal + 'PhoneFavorites', '''
+class PhoneFavorites {
+    static boolean available=true, swipe;
+    static View last;
+    static int calls;
+    static boolean isDialer(Launcher home,WorkspaceItemInfo item){return available;}
+    static boolean open(View cell){calls++; last=cell; return available;}
+    static boolean swipeEnabled(View cell){return swipe;}
+    static void setSwipe(Launcher home,WorkspaceItemInfo item,boolean enabled){swipe=enabled;}
+}''')
+    stub(personal + 'SwipeWidget', '''
+class SwipeWidget {
+    static int widget;
+    static int id(Launcher home,WorkspaceItemInfo item){return widget;}
+    static boolean supported(WorkspaceItemInfo item){return item.container!=-103;}
+    static void clear(Launcher home,WorkspaceItemInfo item){widget=0;}
+    static String label(Launcher home,WorkspaceItemInfo item){return "Weather";}
+}
+class PeekWidgets {
+    static int requests;
+    static void configureIcon(Launcher home,WorkspaceItemInfo item){requests++;}
+}''')
     # Use the actual slot and enablement policies without booting the UI.
     preview = (home / 'HoldPreview.java').read_text()
     policy = preview[preview.index('    static String slot('):preview.index('    static HoldPreview show(')]
     stub(personal + 'HoldPreview', 'class HoldPreview {\n' + policy + '}')
     panel = (home / 'DoubleTapPanel.java').read_text()
-    slot = panel[panel.index('    private String slot('):panel.index('    private void tab(')]
+    # Keep the actual option builders, picker transition and lifecycle checks.
+    options = panel[panel.index('    private void renderTap('):panel.index('    private void tab(')]
+    choose = panel[panel.index('    private boolean valid('):panel.index('    private void pick(')]
+    resumed = panel[panel.index('    @Override public void onActivityResumed('):
+                    panel.index('    @Override public void onActivityDestroyed(')]
+    resumed = resumed.replace('@Override public void onActivityResumed(Activity a)',
+                              'public void onActivityResumed(Launcher a)')
     stub(personal + 'DoubleTapPanel', '''
 class DoubleTapPanel {
     static int edits,requests,result,lastId;
     static String lastKey;
     final String key;
-    boolean hold;
-    DoubleTapPanel(Launcher home,View cell,String key){lastKey=this.key=key;}
+    final Launcher home;
+    final View source;
+    WorkspaceItemInfo pendingSwipe;
+    boolean hold,picking,closed,es;
+    int previousId;
+    final Map<Integer,Runnable> choices=new HashMap<>();
+    int selected;
+    static class WidgetSymbol {static final int OFF=1,WINDOW=2,EMPTY=3,STAR=4;}
+    static class Button {void setTextColor(int v){} void setBackground(Object v){}}
+    static class Theme {
+        int quiet,ink,accent,surface;
+        Button button(String label,Runnable action){return new Button();}
+        String text(String label,int size,int color,boolean bold){return label;}
+        Object touch(int color,int dp){return null;}
+    }
+    final Theme theme=new Theme();
+    void add(Object obj,int space){}
+    void option(String label,int kind,boolean active,Runnable choose){
+        if(active) {assert selected==0; selected=kind;}
+        choices.put(kind,choose);
+    }
+    void display(boolean up,boolean phone){
+        choices.clear();selected=0;
+        if(up)renderSwipe((WorkspaceItemInfo)source.getTag(),phone);
+        else renderTap(phone);
+    }
+    boolean isShowing(){return !closed;}
+    void dismiss(){closed=true;}
+    void pick(){}
+    void render(){}
+    void failedPicker(){throw new AssertionError();}
+    DoubleTapPanel(Launcher home,View cell,String key){
+        this.home=home; this.source=cell; lastKey=this.key=key;
+    }
     String page(boolean peek){hold=peek;return slot();}
-''' + slot + '''
+''' + options + choose + resumed + '''
     void edit(){edits++;}
     boolean widget(int id){
         requests++;lastId=id;
@@ -217,6 +280,8 @@ class DoubleTapPanel {
 
 probe = '''
 import static app.lawnchair.personal.AppDoubleTap.*;
+import static app.lawnchair.personal.DoubleTapPanel.WidgetSymbol.STAR;
+import static app.lawnchair.personal.DoubleTapPanel.WidgetSymbol.EMPTY;
 public class Check {
     static Launcher home=new Launcher();
     static WorkspaceItemInfo icon=new WorkspaceItemInfo(-100,0);
@@ -343,9 +408,87 @@ public class Check {
         select(home,workPeek,OFF);select(home,personal,OFF);
         assert storage.getAll().isEmpty();
     }
+    static void favorites(){
+        AppWidgetHost.deleted.clear();
+        AppWidgetHost host=new AppWidgetHost(home,QuickWidgetGroup.TAP_HOST);
+        DockWidgets widgets=DockWidgets.INSTANCE;
+        DoubleTapPanel panel=new DoubleTapPanel(home,source,personal);
+        String peek=panel.page(true);
+        panel.display(false,true);
+        assert !panel.choices.containsKey(STAR);
+        select(home,peek,FAVORITES);
+        assert !storage.getAll().containsKey(peek+":mode");
+        storage.edit().putInt(peek+":mode",-2).apply();
+        assert action(source,peek)==OFF && !HoldPreview.enabled(source,personal);
+        widgets.replace(home,host,peek,101);
+        widgets.replace(home,host,personal,102);
+        panel.page(false);
+        panel.display(false,false);
+        assert !panel.choices.containsKey(STAR);
+        panel.display(false,true);
+        assert panel.selected==EMPTY;
+        panel.choices.get(STAR).run();
+        panel.display(false,true);
+        assert panel.selected==STAR && action(source,personal)==-2;
+        assert storage.getInt(personal+":mode",0)==-2 && !enabled(work,managed);
+        assert action(source,peek)==101 && AppWidgetHost.deleted.equals(List.of(102));
+        int windows=home.apps.launches, requests=DoubleTapPanel.requests;
+        assert run(duplicate,personal) && PhoneFavorites.last==duplicate;
+        assert !run(work,personal) && !run(source,peek);
+        home.locked=true;assert !run(source,personal);home.locked=false;
+        assert PhoneFavorites.calls==1;
+        PhoneFavorites.available=false;assert !run(source,personal);PhoneFavorites.available=true;
+        assert PhoneFavorites.calls==2 && home.apps.launches==windows && DoubleTapPanel.requests==requests;
+        widgets.replace(home,host,personal,0);
+        assert action(source,personal)==FAVORITES;
+        widgets.replace(home,host,personal,103);
+        assert action(source,personal)==103 && !storage.getAll().containsKey(personal+":mode");
+        select(home,personal,OFF);select(home,peek,OFF);
+        assert storage.getAll().isEmpty();
+    }
+    static void swipe(){
+        DoubleTapPanel panel=new DoubleTapPanel(home,source,personal);
+        panel.display(true,false);
+        assert !panel.choices.containsKey(STAR);
+        SwipeWidget.widget=55;
+        panel.display(true,true);
+        assert panel.selected==EMPTY;
+        PhoneFavorites.available=false;
+        panel.choices.get(STAR).run();
+        assert !PhoneFavorites.swipe && SwipeWidget.widget==55;
+        PhoneFavorites.available=true;
+        panel.choices.get(STAR).run();
+        assert PhoneFavorites.swipe && SwipeWidget.widget==0;
+        // A dormant widget may predate the favorite. Only a fresh ID changes mode.
+        SwipeWidget.widget=55;
+        panel.display(true,true);
+        assert panel.selected==STAR;
+        panel.choices.get(EMPTY).run();panel.choices.get(EMPTY).run();
+        assert panel.picking && PeekWidgets.requests==1;
+        panel.onActivityResumed(new Launcher());
+        assert panel.picking;
+        panel.onActivityResumed(home);
+        assert !panel.picking && PhoneFavorites.swipe;
+        panel.choices.get(EMPTY).run(); SwipeWidget.widget=56;
+        panel.onActivityResumed(home);
+        assert !PhoneFavorites.swipe && SwipeWidget.widget==56;
+        panel.display(true,true);
+        panel.choices.get(STAR).run();
+        panel.choices.get(EMPTY).run();
+        source.tag=duplicate.tag;SwipeWidget.widget=57;
+        panel.onActivityResumed(home);
+        assert panel.closed && PhoneFavorites.swipe;
+        source.tag=icon;
+        View predicted=new View(home,new WorkspaceItemInfo(-103,0));
+        panel=new DoubleTapPanel(home,predicted,personal);
+        panel.display(true,true);
+        assert panel.choices.containsKey(STAR) && !panel.choices.containsKey(EMPTY);
+        panel.display(true,false);
+        assert panel.choices.isEmpty();
+    }
     public static void main(String[] args){
-        keys();floating();widget();holds();
-        System.out.println("AppDoubleTap OK: profiles, independent tap/hold modes, bounds, fallback and widget ownership");
+        keys();floating();widget();holds();favorites();swipe();
+        System.out.println("AppDoubleTap OK: profiles, tap/hold modes, favorites, swipe picker and widget ownership");
     }
 }
 '''
@@ -364,13 +507,22 @@ def check_dex(path):
             assert link in body, (name, link)
             body = body.split(link, 1)[1]
 
-    # Follow both pages from the actual launcher popup to the picker and policy.
+    # Follow all three pages from the actual launcher popup to picker and policy.
     method('TapMenu.onClick', 'AppDoubleTap;.edit:')
     method('AppDoubleTap.edit', 'QuickShortcuts;.editable:', 'DoubleTapPanel;.edit:')
     method('DoubleTapPanel.edit', 'DoubleTapPanel;.render:')
+    method('AppDoubleTap.run', 'AppDoubleTap;.action:', 'PhoneFavorites;.open:')
     method('DoubleTapPanel.render', 'DoubleTapPanel;.tab:', 'DoubleTapPanel;.tab:',
-           'DoubleTapPanel;.slot:', 'AppDoubleTap;.action:', 'PeekWidgets;.hasSwipeWidget:')
-    method('DoubleTapPanel.swipe', 'DoubleTapPanel;.valid:', 'PeekWidgets;.configureIcon:')
+           'DoubleTapPanel;.tab:', 'PhoneFavorites;.isDialer:')
+    method('DoubleTapPanel.renderTap', 'DoubleTapPanel;.slot:', 'AppDoubleTap;.action:',
+           'DoubleTapPanel;.favorites:')
+    method('DoubleTapPanel.renderSwipe', 'SwipeWidget;.supported:', 'PhoneFavorites;.swipeEnabled:',
+           'SwipeWidget;.id:', 'DoubleTapPanel;.favorites:', 'SwipeWidget;.label:')
+    method('DoubleTapPanel.chooseSwipe', 'DoubleTapPanel;.valid:', 'PhoneFavorites;.isDialer:',
+           'SwipeWidget;.clear:', 'PhoneFavorites;.setSwipe:')
+    method('DoubleTapPanel.swipe', 'DoubleTapPanel;.valid:', 'SwipeWidget;.id:', 'PeekWidgets;.configureIcon:')
+    method('DoubleTapPanel.onActivityResumed', 'DoubleTapPanel;.pendingSwipe:', 'DoubleTapPanel;.valid:',
+           'SwipeWidget;.id:', 'DoubleTapPanel;.previousId:', 'PhoneFavorites;.setSwipe:')
     assert 'AppWindow;.supported:' not in dump
     method('DoubleTapPanel.slot', 'DoubleTapPanel;.hold:Z', 'HoldPreview;.slot:')
     method('DoubleTapPanel.choose', 'DoubleTapPanel;.valid:', 'DoubleTapPanel;.slot:',

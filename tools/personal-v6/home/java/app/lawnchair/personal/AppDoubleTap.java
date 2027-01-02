@@ -17,7 +17,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 
 /** Per launch component and profile, shared by duplicates on the home screen and dock. */
 public final class AppDoubleTap {
-    static final int OFF = 0, FLOATING = -1;
+    static final int OFF = 0, FLOATING = -1, FAVORITES = -2;
     private static final DockWidgets WIDGETS = DockWidgets.INSTANCE;
 
     private AppDoubleTap() {}
@@ -41,7 +41,9 @@ public final class AppDoubleTap {
 
     static int action(View cell, String key) {
         SharedPreferences prefs = WIDGETS.prefs(cell.getContext());
-        if (prefs.getInt(key + ":mode", OFF) == FLOATING) return FLOATING;
+        int mode = prefs.getInt(key + ":mode", OFF);
+        if (mode == FLOATING) return FLOATING;
+        if (mode == FAVORITES && !key.endsWith(":hold")) return FAVORITES;
         return Math.max(OFF, prefs.getInt(key, 0));
     }
 
@@ -54,7 +56,8 @@ public final class AppDoubleTap {
         if (prefs.getInt(key, 0) > 0) {
             WIDGETS.replace(home, new AppWidgetHost(home, QuickWidgetGroup.TAP_HOST), key, 0);
         }
-        if (mode == FLOATING) prefs.edit().putInt(key + ":mode", FLOATING).apply();
+        if (mode == FLOATING || (mode == FAVORITES && !key.endsWith(":hold")))
+            prefs.edit().putInt(key + ":mode", mode).apply();
         else prefs.edit().remove(key + ":mode").apply();
     }
 
@@ -74,6 +77,7 @@ public final class AppDoubleTap {
         if (home == null || home.isFinishing() || home.isDestroyed() || home.isWorkspaceLocked()) return false;
         int action = action(cell, key);
         if (action == OFF) return false;
+        if (action == FAVORITES) return PhoneFavorites.open(cell);
         try {
             if (action == FLOATING) return launch(home, cell);
             if (new DoubleTapPanel(home, cell, key).widget(action)) return true;

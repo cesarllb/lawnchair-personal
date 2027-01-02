@@ -35,7 +35,10 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
     private final FolderTheme theme;
     private final LinearLayout page;
     private final boolean es;
+    private static final int DOUBLE = 0, HOLD = 1, UP = 2;
     private boolean picking, hold;
+    private int selectedTab, previousId;
+    private WorkspaceItemInfo pendingSwipe;
     private final ScrollView scroll;
     private AppWidgetHost host;
 
@@ -80,7 +83,7 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
 
     private void render() {
         page.removeAllViews();
-        int pad = theme.dp(20);
+        int pad = theme.dp(home.getResources().getConfiguration().screenWidthDp < 360 ? 14 : 20);
         page.setPadding(pad, pad, pad, pad);
         WorkspaceItemInfo item = (WorkspaceItemInfo) source.getTag();
         LinearLayout header = new LinearLayout(getContext());
@@ -97,11 +100,23 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         add(header, 0);
         LinearLayout tabs = new LinearLayout(getContext());
         tabs.setBackground(theme.box(theme.segment, 24));
+        tabs.setGravity(Gravity.CENTER_VERTICAL);
         int inset = theme.dp(4);
         tabs.setPadding(inset, inset, inset, inset);
-        tab(tabs, es ? "Doble toque" : "Double tap", false);
-        tab(tabs, es ? "Mantener" : "Hold", true);
+        tab(tabs, es ? "Doble toque" : "Double tap", DOUBLE);
+        tab(tabs, es ? "Mantener" : "Hold", HOLD);
+        tab(tabs, es ? "↑ Deslizar" : "↑ Swipe", UP);
         add(tabs, 16);
+        boolean phone = PhoneFavorites.isDialer(home, item);
+        if (selectedTab == UP) renderSwipe(item, phone);
+        else renderTap(phone);
+        Button done = theme.button(es ? "Listo" : "Done", this::dismiss);
+        done.setBackground(theme.touch(theme.accent, 24));
+        done.setTextColor(theme.onAccent);
+        add(done, 16);
+    }
+
+    private void renderTap(boolean phone) {
         String slot = slot();
         int action = AppDoubleTap.action(source, slot);
         String hint = hold
@@ -120,6 +135,8 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
                 : (es ? "Desactivado" : "Off");
         option(normal, WidgetSymbol.OFF, action == AppDoubleTap.OFF,
                 () -> choose(AppDoubleTap.OFF));
+        if (!hold && phone) favorites(action == AppDoubleTap.FAVORITES,
+                () -> choose(AppDoubleTap.FAVORITES));
         if (hold) {
             option(es ? "Vista rápida de la app" : "App preview",
                     WidgetSymbol.WINDOW, action == AppDoubleTap.FLOATING,
@@ -147,32 +164,65 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
             add(theme.text(es ? "La ventana flotante solo se abre si Android y tu dispositivo lo permiten."
                     : "Floating windows require support from Android and your device.", 13, theme.quiet, false), 12);
         }
-        if (item.id >= 0 && (item.container == -100 || item.container == -101)) {
-            add(theme.text(es ? "Deslizar hacia arriba" : "Swipe up", 14, theme.quiet, true), 16);
-            boolean configured = PeekWidgets.INSTANCE.hasSwipeWidget(source);
-            option(configured ? (es ? "Cambiar widget" : "Change widget")
-                            : (es ? "Elegir widget" : "Choose widget"),
-                    WidgetSymbol.EMPTY, configured, () -> swipe(item));
+    }
+
+    private void favorites(boolean selected, Runnable choose) {
+        option(es ? "Contactos favoritos" : "Favorite contacts", WidgetSymbol.STAR, selected, choose);
+        Button tryIt = theme.button(es ? "Ver favoritos" : "View favorites", () -> {
+            if (valid()) PhoneFavorites.open(source);
+        });
+        tryIt.setTextColor(theme.accent);
+        tryIt.setBackground(theme.touch(theme.surface, 22));
+        add(tryIt, 0);
+    }
+
+    private void renderSwipe(WorkspaceItemInfo item, boolean phone) {
+        add(theme.text(es ? "Deslizar hacia arriba" : "Swipe up", 17, theme.ink, true), 16);
+        boolean fixed = SwipeWidget.supported(item);
+        String hint = fixed
+                ? (es ? "Desliza hacia arriba desde este icono para abrir la opción elegida."
+                      : "Swipe up from this icon to open the selected action.")
+                : (es ? "Fija el icono en el dock o en el escritorio para asignarle un widget."
+                      : "Pin the icon to the dock or home screen to assign a widget.");
+        add(theme.text(hint, 14, theme.quiet, false), 6);
+        if (!fixed && !phone) return;
+        boolean favorite = phone && PhoneFavorites.swipeEnabled(source);
+        boolean hasWidget = SwipeWidget.id(home, item) > 0;
+        option(es ? "Desactivado" : "Off", WidgetSymbol.OFF, !favorite && !hasWidget,
+                () -> chooseSwipe(item, false));
+        if (phone) favorites(favorite, () -> chooseSwipe(item, true));
+        if (fixed) {
+            String name = hasWidget ? SwipeWidget.label(home, item) : null;
+            String label = hasWidget ? (es ? "Cambiar widget" : "Change widget")
+                    + "\n" + (name != null ? name : (es ? "No disponible" : "Unavailable"))
+                    : (es ? "Elegir widget" : "Choose widget");
+            option(label, WidgetSymbol.EMPTY, !favorite && hasWidget, () -> swipe(item));
         }
-        Button done = theme.button(es ? "Listo" : "Done", this::dismiss);
-        done.setBackground(theme.touch(theme.accent, 24));
-        done.setTextColor(theme.onAccent);
-        add(done, 16);
+    }
+
+    private void chooseSwipe(WorkspaceItemInfo item, boolean favorites) {
+        if (!valid() || source.getTag() != item) { dismiss(); return; }
+        if (favorites && !PhoneFavorites.isDialer(home, item)) return;
+        SwipeWidget.clear(home, item);
+        PhoneFavorites.setSwipe(home, item, favorites);
+        render();
     }
 
     private String slot() { return hold ? HoldPreview.slot(key) : key; }
 
-    private void tab(LinearLayout row, String title, boolean target) {
+    private void tab(LinearLayout row, String title, int target) {
         Button tab = theme.button(title, () -> {
-            if (hold == target) return;
+            if (selectedTab == target) return;
             if (!valid()) { dismiss(); return; }
-            hold = target;
+            selectedTab = target;
+            hold = target == HOLD;
             render();
             scroll.scrollTo(0, 0);
         });
-        boolean selected = hold == target;
+        boolean selected = selectedTab == target;
         tab.setSelected(selected);
-        tab.setTextSize(15);
+        tab.setTextSize(14);
+        if (target == UP) tab.setContentDescription(es ? "Deslizar hacia arriba" : "Swipe up");
         tab.setPadding(theme.dp(4), 0, theme.dp(4), 0);
         tab.setTextColor(selected ? theme.onAccent : theme.ink);
         tab.setBackground(theme.touch(selected ? theme.accent : theme.segment, 22));
@@ -212,6 +262,8 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         if (picking) return;
         picking = true;
         try {
+            pendingSwipe = item;
+            previousId = SwipeWidget.id(home, item);
             PeekWidgets.configureIcon(home, item);
         } catch (RuntimeException unavailable) {
             failedPicker();
@@ -232,6 +284,7 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
 
     private void failedPicker() {
         picking = false;
+        pendingSwipe = null;
         Toast.makeText(home, es ? "No se pudo abrir el selector." : "Could not open the widget picker.",
                 Toast.LENGTH_SHORT).show();
     }
@@ -298,8 +351,14 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
     @Override public void onActivityResumed(Activity a) {
         if (a != home || !picking || !isShowing()) return;
         picking = false;
-        if (valid()) render();
-        else dismiss();
+        WorkspaceItemInfo item = pendingSwipe;
+        pendingSwipe = null;
+        if (!valid() || (item != null && source.getTag() != item)) { dismiss(); return; }
+        if (item != null) {
+            int after = SwipeWidget.id(home, item);
+            if (after > 0 && after != previousId) PhoneFavorites.setSwipe(home, item, false);
+        }
+        render();
     }
     @Override public void onActivityDestroyed(Activity a) { if (a == home) dismiss(); }
     @Override public void onActivityStarted(Activity a) {}

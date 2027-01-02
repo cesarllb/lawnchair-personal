@@ -3,6 +3,7 @@ package app.lawnchair.personal;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
@@ -10,6 +11,7 @@ import android.graphics.drawable.Drawable;
 /** Small monochrome vectors for the widget controls. Heights share a baseline. */
 final class WidgetSymbol extends Drawable {
     static final int PLUS = 5, DONE = 6, REPLACE = 7, REMOVE = 8, EMPTY = 9, OFF = 10, WINDOW = 11;
+    static final int STAR = 12, CALL = 13, SMS = 14, CHAT = 15;
     private final int kind, size;
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -65,6 +67,56 @@ final class WidgetSymbol extends Drawable {
             case OFF:
                 c.drawCircle(12, 12, 9, ink);
                 c.drawLine(5.7f, 5.7f, 18.3f, 18.3f, ink);
+                break;
+            case STAR:
+                Path star = new Path();
+                for (int n = 0; n < 10; n++) {
+                    double angle = n * Math.PI / 5;
+                    float radius = n % 2 == 0 ? 10 : 5;
+                    float x = 12 + radius * (float)Math.sin(angle);
+                    float y = 12 - radius * (float)Math.cos(angle);
+                    if (n == 0) star.moveTo(x, y);
+                    else star.lineTo(x, y);
+                }
+                star.close();
+                c.drawPath(star, ink);
+                break;
+            case SMS:
+                Path message = new Path();
+                message.moveTo(3, 21);
+                message.lineTo(3, 6);
+                message.quadTo(3, 3, 6, 3);
+                message.lineTo(18, 3);
+                message.quadTo(21, 3, 21, 6);
+                message.lineTo(21, 14);
+                message.quadTo(21, 17, 18, 17);
+                message.lineTo(8, 17);
+                message.close();
+                c.drawPath(message, ink);
+                c.drawLine(8, 8, 16, 8, ink);
+                c.drawLine(8, 12, 13, 12, ink);
+                break;
+            case CHAT:
+            case CALL:
+                if (kind == CHAT) {
+                    c.drawArc(2.5f, 2, 22, 21.5f, 120, 300, false, ink);
+                    c.drawLine(3.8f, 16.6f, 2, 22, ink);
+                    c.drawLine(2, 22, 7.4f, 20.2f, ink);
+                    c.scale(.58f, .58f, 12, 12);
+                }
+                Path receiver = new Path();
+                receiver.moveTo(5, 3);
+                receiver.lineTo(8, 3);
+                receiver.lineTo(10, 8);
+                receiver.lineTo(8, 10);
+                receiver.quadTo(9.8f, 14.2f, 14, 16);
+                receiver.lineTo(16, 14);
+                receiver.lineTo(21, 16);
+                receiver.lineTo(21, 19);
+                receiver.quadTo(21, 21, 19, 21);
+                receiver.cubicTo(11, 21, 3, 13, 3, 5);
+                receiver.quadTo(3, 3, 5, 3);
+                c.drawPath(receiver, ink);
                 break;
             case WINDOW:
                 c.drawRoundRect(2, 4, 22, 20, 3, 3, ink);

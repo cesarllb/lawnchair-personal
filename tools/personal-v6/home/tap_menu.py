@@ -4,6 +4,7 @@ import sys
 
 FACTORY = 'Lcom/android/launcher3/popup/SystemShortcut$Factory;'
 ACTION = 'Lapp/lawnchair/personal/TapMenu;->factory(II)' + FACTORY
+PHONE = 'Lapp/lawnchair/personal/TapMenu;->phone(II)' + FACTORY
 LAUNCHER = 'smali_classes17/app/lawnchair/LawnchairLauncher.smali'
 
 
@@ -18,7 +19,7 @@ def patch(source):
         raise ValueError('Unexpected app shortcut factories')
     # Keep the original slots and their ordering. v4 and v5 are free after
     # storing the dock editor. Resolve resources from the installed APK.
-    method = method.replace(allocation, allocation.replace('0x4', '0x5'))
+    method = method.replace(allocation, allocation.replace('0x4', '0x6'))
     method = method.replace(last, f'''{last}
 
     sget v4, Lcom/android/launcher3/R$drawable;->ic_touch:I
@@ -26,6 +27,13 @@ def patch(source):
     invoke-static {{v4, v5}}, {ACTION}
     move-result-object v4
     const/4 v5, 0x4
+    aput-object v4, v3, v5
+
+    sget v4, Lcom/android/launcher3/R$drawable;->ic_phone:I
+    sget v5, Lcom/android/launcher3/R$string;->all_apps_search_result_contacts_from_device:I
+    invoke-static {{v4, v5}}, {PHONE}
+    move-result-object v4
+    const/4 v5, 0x5
     aput-object v4, v3, v5''')
     return source[:start] + method + source[end:]
 

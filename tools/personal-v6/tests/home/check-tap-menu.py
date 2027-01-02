@@ -70,7 +70,7 @@ public abstract class SystemShortcut implements View.OnClickListener {
     }
     final int label;
     public SystemShortcut(int icon,int label,ActivityContext target,ItemInfo item,View source,boolean collapse){
-        assert icon==7 && label==13 && !collapse && source.getTag()==item;
+        assert (icon==7 && label==13 || icon==8 && label==14) && !collapse && source.getTag()==item;
         this.label=label;
     }
     public void setIconAndLabelFor(View icon,android.widget.TextView text){text.setText("Double tap");}
@@ -94,6 +94,17 @@ public class AppDoubleTap {
     public static String key(View source){return source.key;}
     public static void edit(View source){edited=source; clicks++;}
 }''')
+    stub('app.lawnchair.personal.PhoneFavorites', '''
+import android.view.View;
+import com.android.launcher3.Launcher;
+import com.android.launcher3.model.data.WorkspaceItemInfo;
+public class PhoneFavorites {
+    public static WorkspaceItemInfo dialer;
+    public static int opened;
+    public static View last;
+    public static boolean isDialer(Launcher home,WorkspaceItemInfo item){return item==dialer;}
+    public static boolean open(View source){opened++;last=source;return true;}
+}''')
     stub('probe.Check', '''
 import android.view.View;
 import android.widget.*;
@@ -104,27 +115,39 @@ import java.util.Locale;
 public class Check {
     public static void main(String[] args){
         var factory=TapMenu.factory(7,13);
+        var phone=TapMenu.phone(8,14);
         Launcher launcher=new Launcher();
         WorkspaceItemInfo item=new WorkspaceItemInfo();
         View source=new View(), row=new View();
         source.key="person:one"; source.tag=item;
+        PhoneFavorites.dialer=item;
         for(int container:new int[]{-102,0,35}){
             item.container=container;
             assert factory.getShortcut(launcher,item,source)==null;
+            assert phone.getShortcut(launcher,item,source)==null;
         }
         item.container=-100;
         launcher.locked=true;
         assert factory.getShortcut(launcher,item,source)==null;
+        assert phone.getShortcut(launcher,item,source)!=null;
         launcher.locked=false;
         ItemInfo folder=new ItemInfo(); folder.container=-100; source.tag=folder;
         assert factory.getShortcut(launcher,folder,source)==null;
         assert factory.getShortcut(launcher,item,source)==null;
+        assert phone.getShortcut(launcher,folder,source)==null;
+        assert phone.getShortcut(launcher,item,source)==null;
         source.tag=item; source.key=null;
         assert factory.getShortcut(launcher,item,source)==null;
+        assert phone.getShortcut(launcher,item,source)==null;
         for(int container:new int[]{-100,-101,-103}) {
             item.container=container; source.key="work:two"; source.tag=item; source.attached=true;
+            PhoneFavorites.dialer=null;
+            assert phone.getShortcut(launcher,item,source)==null;
             var shortcut=factory.getShortcut(launcher,item,source);
             assert shortcut!=null;
+            PhoneFavorites.dialer=item;
+            var favorite=phone.getShortcut(launcher,item,source);
+            assert favorite!=null && TapMenu.hasGestureRow(java.util.List.of(favorite));
             assert TapMenu.hasGestureRow(java.util.List.of(shortcut));
             assert !TapMenu.hasGestureRow(java.util.List.of(item));
             for(String lang:new String[]{"es-MX","es-ES","en-US"}){
@@ -135,14 +158,25 @@ public class Check {
                 var action=shortcut.createAccessibilityAction(launcher);
                 assert text.label.equals(lang.startsWith("es")?"Gestos de la app":"App gestures");
                 assert action.id==13 && text.label.equals(action.label) && image.label.equals(action.label);
+                favorite.setIconAndLabelFor(image,text);
+                favorite.setIconAndContentDescriptionFor(image);
+                var star=favorite.createAccessibilityAction(launcher);
+                assert text.label.equals(lang.startsWith("es")?"Favoritos":"Favorites");
+                assert star.id==14 && star.id!=action.id && text.label.equals(star.label)
+                        && image.label.equals(star.label);
             }
             int before=AppDoubleTap.clicks;
+            int opened=PhoneFavorites.opened;
+            favorite.onClick(row);
+            assert PhoneFavorites.opened==opened+1 && PhoneFavorites.last==source;
+            assert AppDoubleTap.clicks==before;
             shortcut.onClick(row);
             assert AppDoubleTap.clicks==before+1 && AppDoubleTap.edited==source;
-            source.tag=new WorkspaceItemInfo(); shortcut.onClick(row);
-            source.tag=item; source.key="other"; shortcut.onClick(row);
-            source.key="work:two"; source.attached=false; shortcut.onClick(row);
+            source.tag=new WorkspaceItemInfo(); shortcut.onClick(row); favorite.onClick(row);
+            source.tag=item; source.key="other"; shortcut.onClick(row); favorite.onClick(row);
+            source.key="work:two"; source.attached=false; shortcut.onClick(row); favorite.onClick(row);
             assert factory.getShortcut(launcher,item,source)==null;
+            assert phone.getShortcut(launcher,item,source)==null && PhoneFavorites.opened==opened+1;
             assert AppDoubleTap.clicks==before+1;
         }
     }
@@ -150,7 +184,7 @@ public class Check {
     menu = HOME / 'java/app/lawnchair/personal/TapMenu.java'
     subprocess.run(['javac', '-d', tmp, menu, *tmp.glob('*.java')], check=True)
     subprocess.run(['java', '-ea', '-cp', tmp, 'probe.Check'], check=True)
-    print('Desktop and dock, locale, TalkBack, locks and recycled icons OK')
+    print('App gestures and dialer-only favorites, locale, TalkBack, locks and recycled icons OK')
 
 
 def test_dex(tmp, apk):
@@ -164,8 +198,11 @@ def test_dex(tmp, apk):
     start = native.index('app.lawnchair.LawnchairLauncher.getSupportedShortcuts:(I)')
     method = native[start:native.index('      catches ', start)]
     factory = 'factory:(II)Lcom/android/launcher3/popup/SystemShortcut$Factory;'
+    phone = 'phone:(II)Lcom/android/launcher3/popup/SystemShortcut$Factory;'
     assert method.count('Lapp/lawnchair/personal/TapMenu;.' + factory) == 1
+    assert method.count('Lapp/lawnchair/personal/TapMenu;.' + phone) == 1
     for token in ('R$drawable;.ic_touch:I', 'R$string;.gesture_double_tap:I',
+                  'R$drawable;.ic_phone:I', 'R$string;.all_apps_search_result_contacts_from_device:I',
                   'DesktopIconActions;.getFactory:', 'DecorEditor;.getFactory:', 'DockEditor;.getFactory:'):
         assert token in method, token
     popup = dump(7)
@@ -180,8 +217,11 @@ def test_dex(tmp, apk):
     helpers = dump(25)
     assert 'app.lawnchair.personal.TapMenu.hasGestureRow:(Ljava/util/List;)Z' in helpers
     assert 'app.lawnchair.personal.TapMenu.' + factory in helpers
+    assert 'app.lawnchair.personal.TapMenu.' + phone in helpers
     start = helpers.index('app.lawnchair.personal.TapMenu.onClick:(Landroid/view/View;)V')
     click = helpers[start:helpers.index('      catches ', start)]
+    assert 'PhoneFavorites;.open:(Landroid/view/View;)Z' in click
+    assert 'app.lawnchair.personal.PhoneFavorites.open:(Landroid/view/View;)Z' in helpers
     for signature in ('key:(Landroid/view/View;)Ljava/lang/String;', 'edit:(Landroid/view/View;)V'):
         assert 'Lapp/lawnchair/personal/AppDoubleTap;.' + signature in click
         assert 'app.lawnchair.personal.AppDoubleTap.' + signature in helpers

@@ -25,7 +25,7 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 /** Slide targets adjacent to the pressed icon. The icon still owns the original event stream. */
 final class HoldStrip {
-    private static final int MORE = 3, GESTURES = 4;
+    private static final int MORE = 3, GESTURES = 4, FAVORITES = 5;
     private final Launcher home;
     private final View source;
     private final WorkspaceItemInfo item;
@@ -36,7 +36,7 @@ final class HoldStrip {
     private final LinearLayout row, actions;
     private final TextView hint;
     private final int capacity, height;
-    private final Tile[] tiles = new Tile[5];
+    private final Tile[] tiles = new Tile[6];
     private final Rect bounds = new Rect();
     private final int[] origin = new int[2];
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -93,11 +93,16 @@ final class HoldStrip {
 
     private void populate(List<HoldActions.Entry> list) {
         actions.removeAllViews();
-        if (list.isEmpty()) {
+        boolean phone = PhoneFavorites.isDialer(home, item);
+        if (phone) {
+            actions.addView(tile(FAVORITES, es ? "Favoritos" : "Favorites", null),
+                    new LinearLayout.LayoutParams(0, MATCH_PARENT, 1f));
+        }
+        if (list.isEmpty() && !phone) {
             actions.addView(tile(GESTURES, es ? "Gestos de la app" : "App gestures", null),
                     MATCH_PARENT, MATCH_PARENT);
         } else {
-            for (int i = 0; i < Math.min(capacity, list.size()); i++) {
+            for (int i = 0; i < Math.min(capacity - (phone ? 1 : 0), list.size()); i++) {
                 HoldActions.Entry entry = list.get(i);
                 actions.addView(tile(i, entry.label, entry), new LinearLayout.LayoutParams(0, MATCH_PARENT, 1f));
             }
@@ -125,8 +130,8 @@ final class HoldStrip {
             face.setGravity(Gravity.CENTER);
             face.setPadding(theme.dp(3), 0, theme.dp(3), 0);
             addView(face, MATCH_PARENT, MATCH_PARENT);
-            if (id == MORE || id == GESTURES) {
-                symbol = theme.text(id == MORE ? "•••" : "⚙", id == MORE ? 16 : 18, theme.ink, true);
+            if (action == null) {
+                symbol = theme.text(id == MORE ? "•••" : id == FAVORITES ? "★" : "⚙", id == MORE ? 16 : 18, theme.ink, true);
                 symbol.setGravity(Gravity.CENTER);
                 face.addView(symbol, MATCH_PARENT, theme.dp(24));
             } else {
@@ -196,6 +201,8 @@ final class HoldStrip {
             } else if (hit == GESTURES) {
                 AppDoubleTap.edit(source);
                 return;
+            } else if (hit == FAVORITES) {
+                if (PhoneFavorites.open(source)) return;
             } else if (HoldActions.launch(home, item, entry, start)) return;
             Toast.makeText(home, es ? "Acceso no disponible" : "Shortcut unavailable",
                     Toast.LENGTH_SHORT).show();
