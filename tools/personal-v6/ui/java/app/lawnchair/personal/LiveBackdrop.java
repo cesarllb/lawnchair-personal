@@ -369,7 +369,7 @@ public final class LiveBackdrop {
                     location[0] -= x;
                     location[1] -= y;
                 } else {
-                    view.getLocationInWindow(location);
+                    DockSample.wallpaperOffset(view, window, location);
                 }
                 int save = canvas.save();
                 if (clip != null) canvas.clipPath(clip);

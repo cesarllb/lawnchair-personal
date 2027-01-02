@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
+import com.android.launcher3.folder.Folder;
 
 /** Size a launcher preview to its actual hotseat. Keep the original icon layout and
  * insets, but never paint a second workspace or its widgets behind the dock. */
@@ -65,6 +66,16 @@ public final class DockSample extends FrameLayout {
             ((ViewGroup) root).offsetDescendantRectToMyCoords(view, bounds);
             offset[0] = bounds.left;
             offset[1] = bounds.top;
+        } else if (view instanceof Folder && view.getParent() instanceof View
+                && (view.getScaleX() != 1f || view.getScaleY() != 1f)) {
+            // The blur fills the full local bounds. The first display list can be
+            // recorded while the folder is still scaled over its workspace icon.
+            // Sample at the laid-out position, then let Android transform the
+            // panel and wallpaper together. Keep window insets and parent scroll.
+            View parent = (View) view.getParent();
+            parent.getLocationInWindow(offset);
+            offset[0] += view.getLeft() - parent.getScrollX();
+            offset[1] += view.getTop() - parent.getScrollY();
         } else {
             view.getLocationInWindow(offset);
         }

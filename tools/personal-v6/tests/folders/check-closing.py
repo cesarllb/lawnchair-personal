@@ -58,7 +58,7 @@ stub('android.view.View', '''{
     public float getPivotX(){return px;} public float getPivotY(){return py;}
     public void setTranslationX(float v){x=v;} public void setTranslationY(float v){y=v;}
     public float getTranslationX(){return x;} public float getTranslationY(){return y;}
-    public void invalidate(){}
+    public int invalidations; public void invalidate(){invalidations++;}
 }''')
 stub('com.android.launcher3.views.BaseDragLayer', '''{
     public static class LayoutParams { public int x=160,y=430,width=760,height=1040; }
@@ -101,7 +101,9 @@ class Check {
             open.tick(frame/20f);
             float x=panel.x,y=panel.y,s=panel.sx,a=panel.alpha;
             int fade=icon.previewFade;
+            int before=panel.invalidations;
             open.finish(); // End callback is also delivered when cancelling entry.
+            assert icon.previewFade==255 && !icon.visible && panel.invalidations==before+1;
             AnimatorSet close=motion.create(panel,icon,0,false);
             close.tick(0);
             eq(x,panel.x);eq(y,panel.y);eq(s,panel.sx);eq(a,panel.alpha);
@@ -114,7 +116,7 @@ class Check {
             eq(panel.alpha,0);assert icon.previewFade==0;
             close.finish();
             eq(panel.alpha,1);eq(panel.sx,1);eq(panel.sy,1);eq(panel.x,0);eq(panel.y,-101);
-            eq(panel.px,17);eq(panel.py,19);assert icon.visible;
+            eq(panel.px,17);eq(panel.py,19);assert icon.visible && icon.previewFade==0;
         }
         icon.expanded=false;
         assert motion.create(panel,icon,0,true)==null;

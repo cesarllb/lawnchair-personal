@@ -141,16 +141,17 @@ edit(folder, complete, marker, f'''    iget-object v2, p0, {folder}->motion:{mot
     :stock_badges
 ''' + marker)
 
-# Blend just the plate and icons. The shared label and any alpha applied by
-# the workspace are not owned by this transition.
+# FolderMotion owns the entire workspace preview, including the child that
+# draws its name. Keep FrameLayout.dispatchDraw in the original draw method
+# so the label fades with the plate, without changing size or visibility.
+# Reset on closeComplete too: an immediate close has no final animation frame.
 edit(icon, '', '# instance fields', '# instance fields\n.field public previewFade:I')
-parent = f'    invoke-super {{p0, p1}}, Landroid/widget/FrameLayout;->dispatchDraw({canvas})V'
-edit(icon, draw, parent, '')
+restore = f'    invoke-virtual {{v2, v3}}, {icon}->setIconVisible(Z)V'
+edit(folder, complete, restore, f'    iput v0, v2, {icon}->previewFade:I\n' + restore)
 files[icon] = files[icon].replace('.method ' + draw, f'''.method private drawPreviewContent({canvas})V''')
 files[icon] += f'''
 .method {draw}
     .locals 2
-{parent}
     iget v0, p0, {icon}->previewFade:I
     if-eqz v0, :normal
     rsub-int v0, v0, 0xff

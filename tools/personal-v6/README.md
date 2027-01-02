@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.3
+# Actualización de prueba de Personal 8.4
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -51,27 +51,33 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.3.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.3.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-8.3.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.3.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.3.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.3.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.3.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.3.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.3.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.3.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.3.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.3.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.3.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.3.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.3.apk
-python3 tests/redirect/check.py /ruta/Personal-8.3.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.3.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.3.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.4.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.4.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-8.4.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.4.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.4.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.4.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.4.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.4.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.4.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.4.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.4.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.4.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.4.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.4.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.4.apk
+python3 tests/redirect/check.py /ruta/Personal-8.4.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.4.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.4.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Fondo y nombre de las carpetas abiertas en 8.4
+
+Durante la ampliación, el desenfoque de la carpeta usa el origen del panel en la vista que lo contiene. Así la imagen cubre todo el panel aunque la carpeta esté en el borde del escritorio. El fondo estático y el de Estudio comparten el cálculo. Al terminar la apertura se vuelve a dibujar el panel en su posición final.
+
+La etiqueta del escritorio se desvanece con los iconos de la carpeta grande. Vuelve al cerrar, incluso cuando se cancela la animación o el cierre es inmediato. No hace falta modificar las preferencias de las carpetas.
 
 ## Vista rápida al mantener pulsado un icono en 8.3
 
@@ -88,7 +94,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.3.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.4.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
@@ -403,3 +409,4 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 63. Mantén pulsado un espacio libre del escritorio, elige Personalizar y abre Estudio de fondos. Cambia entre Estilos, Ajustar y Biblioteca. Vuelve con Atrás y repite desde la galería. Comprueba que el launcher no se reinicia y que salir sin aplicar mantiene el fondo anterior.
 64. Configura un widget en Mantener y otro en Doble toque. Comprueba que la vista rápida solo se ve mientras pulsas, que al soltar no se abre la aplicación y que el segundo gesto conserva su widget. Repite en el escritorio y en el dock. Vuelve a mantener pulsado antes de 1,5 segundos para recuperar el menú. Prueba también un arrastre y una pérdida de foco.
 65. Si Android permite la vista de una app, mantenla pulsada y comprueba que la ventana desaparece al soltar y que la tarea anterior sigue intacta. Repite con una app incompatible y verifica que la opción queda desactivada y el selector de widgets sigue disponible.
+66. En el extremo derecho del escritorio, amplía una carpeta de cuatro apps a 2×2 y ponle un nombre corto. Activa el desenfoque de carpetas con un tinte del 60 %. Toca el espacio libre de la carpeta varias veces para abrirla y cerrarla. Comprueba que el fondo cubre hasta las cuatro esquinas, que aparece un solo nombre y que el del escritorio vuelve al cerrar. Repite a la izquierda, con un diseño de Estudio, con Atrás durante la apertura y con las animaciones desactivadas.

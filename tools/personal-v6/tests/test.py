@@ -47,6 +47,12 @@ make('android.view.View','''
  public void getLocationInWindow(int[] loc){loc[0]=x;loc[1]=y;}
  public void getLocationOnScreen(int[] loc){loc[0]=x+windowX;loc[1]=y+windowY;}
 ''')
+make('app.lawnchair.personal.DockSample','''
+ public static void wallpaperOffset(android.view.View view,android.view.View root,int[] location){
+    assert root==view.getRootView();
+    view.getLocationInWindow(location);
+ }
+''')
 make('android.view.Window','public int radius=-1; public void setBackgroundBlurRadius(int r){radius=r;}')
 make('android.view.WindowManager','public boolean enabled=true; public boolean isCrossWindowBlurEnabled(){return enabled;}')
 make('android.app.Activity','''

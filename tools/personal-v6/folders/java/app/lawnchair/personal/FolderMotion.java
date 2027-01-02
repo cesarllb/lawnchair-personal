@@ -100,7 +100,10 @@ public final class FolderMotion {
                 panel.setPivotX(pivotX);
                 panel.setPivotY(pivotY);
                 panel.setAlpha(alpha);
-                icon.previewFade = 0;
+                // Translation and scale alone can reuse a display list recorded
+                // during the reveal. Re-record once at the settled coordinates.
+                if (opening) panel.invalidate();
+                icon.previewFade = opening ? 255 : 0;
                 icon.setIconVisible(!opening);
             }
         });

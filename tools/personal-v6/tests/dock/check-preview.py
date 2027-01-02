@@ -55,6 +55,10 @@ public class View {
     public ViewGroup parent;
     public ViewGroup.LayoutParams params;
     public int width,height,left,top,id,visibility,paddingBottom;
+    public int scrollX,scrollY;
+    public int getLeft(){return left;} public int getTop(){return top;}
+    public int getScrollX(){return scrollX;} public int getScrollY(){return scrollY;}
+    public float getScaleX(){return sx;} public float getScaleY(){return sy;}
     public int getPaddingBottom(){return paddingBottom;}
     public float sx=1,sy=1,dy;
     public View(Context c){this.c=c;}
@@ -104,6 +108,11 @@ public class ViewGroup extends View {
 public class FrameLayout extends android.view.ViewGroup {
     public FrameLayout(android.content.Context c){super(c);}
 }''')
+    stub('com.android.launcher3.folder.Folder', '''
+public class Folder extends android.view.ViewGroup {
+    public Folder(android.content.Context c){super(c);}
+    @Override public void getLocationInWindow(int[] loc){loc[0]=313;loc[1]=510;}
+}''')
     stub('app.lawnchair.personal.CheckDock', '''
 import android.content.Context;
 import android.graphics.Canvas;
@@ -146,6 +155,30 @@ public class CheckDock {
         View outer=new View(context);
         DockSample.wallpaperOffset(outer,DockSample.wallpaperRoot(outer),offset);
         assert offset[0]==88 && offset[1]==123 : "Changed normal launcher coordinates";
+    }
+    static void folderReveal() {
+        Context c = new Context();
+        ViewGroup layer = new ViewGroup(c);
+        com.android.launcher3.folder.Folder panel = new com.android.launcher3.folder.Folder(c);
+        layer.addView(panel);
+        // Non-zero window origin and scroll. A sample taken at the right-hand
+        // icon (x=313) would exhaust a 591 px wallpaper 73 px before the edge.
+        layer.scrollX=18; layer.scrollY=23;
+        panel.layout(50,332,401,748);
+        int[] offset=new int[2];
+        for(float scale : new float[]{.42f,.62f,.85f,.999f}) {
+            panel.sx=panel.sy=scale;
+            DockSample.wallpaperOffset(panel,layer,offset);
+            assert offset[0]==120 && offset[1]==432;
+            assert offset[0]+panel.width<=591 && offset[1]+panel.height<=1280;
+        }
+        panel.sx=panel.sy=1;
+        DockSample.wallpaperOffset(panel,layer,offset);
+        assert offset[0]==313 && offset[1]==510 : "Preserve actual position for IME shifts";
+        panel.sx=panel.sy=.68f;
+        panel.parent=null;
+        DockSample.wallpaperOffset(panel,panel,offset);
+        assert offset[0]==313 && offset[1]==510 : "Detached panel";
     }
     static int quickProfiles(){
         Context context = new Context();
@@ -226,7 +259,8 @@ public class CheckDock {
             preview(h,1080,2400);
             preview(h,1600,2160);
         }
-        System.out.println(checked+" dock profiles, "+quickProfiles()+" quick layouts and 8 preview crops OK");
+        folderReveal();
+        System.out.println(checked+" dock profiles, "+quickProfiles()+" quick layouts and 8 preview crops plus folder reveal OK");
     }
 }''')
     run(['javac', '--release', '8', '-Xlint:-options', '-d', out,

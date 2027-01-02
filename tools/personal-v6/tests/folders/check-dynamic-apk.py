@@ -52,6 +52,10 @@ def check(dump):
            'FolderScene;.inside:', '.drawPath:', 'FolderArt;.draw:')
     method(code, 'FolderOptions$Editor.select', '.finishName:', 'FolderTabs;.select:', '.render:')
     method(code, 'FolderOptions$Editor.size', '.fits:', 'FolderSizes;.bit:', '.axis:', '.axis:')
+    method(code, 'LiveBackdrop$Api31.overlay', 'DockSample;.wallpaperOffset:', '.translate:', '.paint:')
+    method(code, 'DockSample.wallpaperOffset', 'Lcom/android/launcher3/folder/Folder;',
+           '.getScaleX:', '.getScaleY:', '.getLocationInWindow:', '.getLeft:', '.getScrollX:',
+           '.getTop:', '.getScrollY:')
     method(code, 'LiveBackdrop.refresh', '.revision:', '.clear:', '.rebind:')
     method(code, 'LiveBackdrop.rebind', '.surfaces:', '.invalidate:')
     method(code, 'LiveBackdrop.popup', '.isHardwareAccelerated:', '.getRootView:', '.getRootView:',

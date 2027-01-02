@@ -119,7 +119,8 @@ define(base + '.touch', 'ItemClickHandler', '''
     public static native void onClickAppShortcut(android.view.View source,
         com.android.launcher3.model.data.WorkspaceItemInfo item, com.android.launcher3.Launcher launcher);
 ''')
-define(base + '.folder', 'Folder', '''
+define(base + '.folder', 'Folder extends android.view.View', '''
+    public Folder(android.content.Context c) { super(c); }
     public native FolderPagedView getContent();
     public native FolderIcon getFolderIcon();
     public native void removeFolderContent(boolean animate, com.android.launcher3.model.data.ItemInfo... items);

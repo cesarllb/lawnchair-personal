@@ -26,20 +26,22 @@ def check(native, personal):
         method(native, f'Folder${index}.onAnimationCancel', '.cancelled:')
         method(native, f'Folder${index}.onAnimationEnd', '.cancelled:', 'if-eqz', 'return-void')
     method(native, 'Folder.closeComplete', '.removeView:', '.removeDropTarget:', '.setTranslationY:',
-           '.setIconVisible:', 'FolderMotion;.custom:', '.animateDotScale:', '.requestFocus:')
+           '.previewFade:', '.setIconVisible:', 'FolderMotion;.custom:', '.animateDotScale:', '.requestFocus:')
     draw = method(native, 'Folder.dispatchDraw', '.clipPath:', 'GradientDrawable;.draw:',
                   'AbstractFloatingView;.dispatchDraw:', '.restoreToCount:', '.round:',
                   'GradientDrawable;.draw:', 'AbstractFloatingView;.dispatchDraw:')
     assert draw.count('AbstractFloatingView;.dispatchDraw:') == 2
-    method(native, 'FolderIcon.dispatchDraw', 'FrameLayout;.dispatchDraw:', '.previewFade:',
-           '.saveLayerAlpha:', '.drawPreviewContent:', '.restoreToCount:', '.drawPreviewContent:')
-    method(native, 'FolderIcon.drawPreviewContent', 'ExpandedFolderPreview;.draw:', '.drawCoverIcon:',
+    icon = method(native, 'FolderIcon.dispatchDraw', '.previewFade:', 'if-lez',
+                  '.saveLayerAlpha:', '.drawPreviewContent:', '.restoreToCount:', '.drawPreviewContent:')
+    assert 'FrameLayout;.dispatchDraw:' not in icon, "Label drawn outside preview fade"
+    method(native, 'FolderIcon.drawPreviewContent', 'FrameLayout;.dispatchDraw:',
+           '.mBackgroundIsVisible:', 'ExpandedFolderPreview;.draw:', '.drawCoverIcon:',
            'PreviewItemManager;.draw:')
     method(personal, 'FolderMotion.create', '.isExpandedFolder:', '.hasConfiguredVerticalIconSwipeGesture:',
            '.getDescendantRectRelativeToSelf:', '.getStudioBounds:', '.addUpdateListener:',
            'AnimatorSet;.play:', '.addListener:')
     method(personal, 'FolderMotion$1.onAnimationEnd', '.setScaleX:', '.setScaleY:', '.setTranslationX:',
-           '.setTranslationY:', '.setPivotX:', '.setPivotY:', '.setAlpha:', '.previewFade:', '.setIconVisible:')
+           '.setTranslationY:', '.setPivotX:', '.setPivotY:', '.setAlpha:', '.invalidate:', '.previewFade:', '.setIconVisible:')
     method(native, 'ExpandedFolderPreview.dispose', 'RadialFolder;.dispose:', '.releaseGesture:')
     method(personal, 'RadialFolder.dispose', '.removeOnAttachStateChangeListener:', '.onViewDetachedFromWindow:')
     method(personal, 'RadialFolder.onViewDetachedFromWindow', '.stop:', '.release:', 'RadialFolder$Slot;.clear:')
