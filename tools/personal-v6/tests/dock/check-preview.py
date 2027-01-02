@@ -10,6 +10,12 @@ with TemporaryDirectory() as out:
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text('package ' + name.rsplit('.', 1)[0] + ';\n' + body, encoding='utf-8')
 
+    stub('app.lawnchair.personal.QuickBar', '''
+public class QuickBar extends android.view.View {
+    boolean stacked;
+    public QuickBar(android.content.Context c){super(c);}
+    boolean stacked(int width,int touch){stacked=true;return false;}
+}''')
     stub('android.util.DisplayMetrics', '''
 public class DisplayMetrics {
     public int widthPixels = 1080, heightPixels = 2400;
@@ -183,7 +189,7 @@ public class CheckDock {
     static int quickProfiles(){
         Context context = new Context();
         ViewGroup host = new ViewGroup(context);
-        View bar = new View(context);
+        QuickBar bar = new QuickBar(context);
         host.addView(bar);
         android.graphics.Rect system = new android.graphics.Rect();
         int checked = 0;
@@ -220,7 +226,9 @@ public class CheckDock {
                         for(int side : new int[]{-touch, 0, Math.round(d*42)}) {
                             bar.measure(makeMeasureSpec(width-2*side,EXACTLY), makeMeasureSpec(touch,EXACTLY));
                             slot.layout(bar,side,width-side);
-                            assert bar.left >= system.left && bar.left + bar.width <= width - system.right;
+                            int edge = Math.round(touch * (20f / 48));
+                            assert bar.stacked && bar.left >= system.left + edge;
+                            assert bar.left + bar.width <= width - system.right - edge;
                             assert bar.top == icons + Math.round(touch/12f);
                             assert bar.height == touch && bar.top + bar.height == height - bottom;
                             assert bar.top + bar.height <= height - system.bottom;

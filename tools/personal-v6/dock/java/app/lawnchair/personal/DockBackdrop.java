@@ -136,6 +136,11 @@ public final class DockBackdrop extends Drawable implements
         }
         box.update(w, h, density, floating, cornerDp, l, t, r, b,
                 safe.left, safe.top, safe.right, safe.bottom, left, top, right, bottom);
+        if (includeSearch && search instanceof QuickBar && ((QuickBar) search).isStacked()
+                && search.getTop() >= icons.getBottom() && icons.getHeight() > 0) {
+            box.fitShortcuts(density, safe.left, w - safe.right, h - safe.bottom,
+                    search.getLeft(), search.getTop(), search.getRight(), search.getBottom());
+        }
         corners[0] = corners[1] = corners[2] = corners[3] = box.topRadius;
         corners[4] = corners[5] = corners[6] = corners[7] = box.bottomRadius;
         shape.rewind();

@@ -28,7 +28,7 @@ final class DockSpacing extends Dialog {
     private final Button floating, panel;
     private final boolean es;
 
-    DockSpacing(FolderTheme source, DockLayout.Settings settings, boolean es) {
+    DockSpacing(FolderTheme source, DockLayout.Settings settings, boolean es, int slots, int columns, int rows) {
         super(source.context, FolderTheme.isDark(source.context) ? android.R.style.Theme_Material_Dialog
                 : android.R.style.Theme_Material_Light_Dialog);
         this.es = es;
@@ -56,6 +56,7 @@ final class DockSpacing extends Dialog {
         LinearLayout head = shortWindow ? fields : body;
         head.addView(header, MATCH_PARENT, WRAP_CONTENT);
         sketch = new DockGallery.Sketch(t, draft, true);
+        sketch.content(slots, columns, rows);
         sketch.setBackground(t.box(t.card, 20));
         head.addView(sketch, MATCH_PARENT, t.dp(shortWindow ? 82 : 110));
         body.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));

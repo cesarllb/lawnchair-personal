@@ -28,6 +28,8 @@ import kotlin.jvm.functions.Function1;
 public final class QuickBar extends LinearLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
+    private final LinearLayout strip;
+    private boolean stacked;
 
     private static int dp(Context c, float value) {
         return Math.round(c.getResources().getDisplayMetrics().density * value);
@@ -47,7 +49,7 @@ public final class QuickBar extends LinearLayout {
         viewport.setOverScrollMode(OVER_SCROLL_NEVER);
         viewport.setFocusable(false);
         if (!interactive) viewport.setEnabled(false);
-        LinearLayout strip = new LinearLayout(c);
+        strip = new LinearLayout(c);
         for (int slot = 0; slot < QuickAction.SLOTS; slot++) {
             strip.addView(new Shortcut(c, slot, interactive),
                     new LayoutParams(dp(c, 48), LayoutParams.MATCH_PARENT, 1f));
@@ -56,8 +58,42 @@ public final class QuickBar extends LinearLayout {
         addView(viewport, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
     }
 
+    // Called only on the stacked phone path. The native inline and side
+    // layouts continue to use the original capsule.
+    boolean isStacked() { return stacked; }
+
+    boolean stacked(int width, int touch) {
+        if (!stacked) {
+            stacked = true;
+            outline(getWidth(), getHeight());
+            invalidate();
+        }
+        int viewport = width - getPaddingLeft() - getPaddingRight();
+        boolean changed = false;
+        for (int i = 0; i < strip.getChildCount(); i++) {
+            android.view.ViewGroup.LayoutParams params = strip.getChildAt(i).getLayoutParams();
+            int slot = QuickGeometry.slotWidth(viewport, touch, i);
+            if (params.width == slot) continue;
+            params.width = slot;
+            changed = true;
+        }
+        // Hotseat calls this just before measuring the final slot. Avoid
+        // scheduling another parent layout from inside the current pass.
+        if (changed) {
+            strip.forceLayout();
+            getChildAt(0).forceLayout();
+            forceLayout();
+        }
+        return changed;
+    }
+
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-        float radius = Math.min(h * .5f, dp(getContext(), 24));
+        outline(w, h);
+    }
+
+    private void outline(int w, int h) {
+        float radius = stacked ? DockShape.shortcutRadius(getResources().getDisplayMetrics().density, w, h)
+                : Math.min(h * .5f, dp(getContext(), 24));
         capsule.rewind();
         capsule.addRoundRect(0, h * .5f - radius, w, h * .5f + radius,
                 radius, radius, Path.Direction.CW);

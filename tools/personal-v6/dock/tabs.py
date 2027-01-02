@@ -75,30 +75,33 @@ def gallery():
     pref = "Lapp/lawnchair/preferences/PrefEntry;"
     names = ("HotseatBackgroundCornerRadius", "HotseatBGHorizontalInsetLeft",
              "HotseatBGVerticalInsetTop", "HotseatBGHorizontalInsetRight",
-             "HotseatBGVerticalInsetBottom", "HotseatBottomFactor", "PageIndicatorHeightFactor")
+             "HotseatBGVerticalInsetBottom", "HotseatBottomFactor", "PageIndicatorHeightFactor",
+             "HotseatMode", "HotseatColumns", "HotseatRows")
     setup = ""
     for slot, name in enumerate(names, 2):
-        if slot in (2, 7, 8):
+        if slot in (2, 7, 8, 9):
             register, cls, actual = "p1", SETTINGS2, "Lcom/patrykmichalik/opto/core/PreferenceImpl;"
             base, getter = opto, "getDockAdapter"
         else:
             register, cls, actual = "p0", SETTINGS, "Lapp/lawnchair/preferences/BasePreferenceManager$IntPref;"
             base, getter = pref, "getAdapter"
+        flags = "v11" if slot < 11 else "p0"
         setup += f"""    invoke-virtual {{{register}}}, {cls}->get{name}(){actual}
     move-result-object v{slot}
     check-cast v{slot}, {base}
-    invoke-static {{v{slot}, p3, v9}}, {PREFS}->{getter}({base}{COMPOSER}I){ADAPTER}
+    const/4 {flags}, 0x0
+    invoke-static {{v{slot}, p3, {flags}}}, {PREFS}->{getter}({base}{COMPOSER}I){ADAPTER}
     move-result-object v{slot}
 """
     return f"""
 .method private static {LAYOUT}
-    .locals 10
+    .locals 12
     move-object v0, p2
     invoke-static {{p3}}, Lapp/lawnchair/personal/DockControls;->floating({COMPOSER}){ADAPTER}
     move-result-object v1
-    const/4 v9, 0x0
-{setup}    invoke-static/range {{v0 .. v8}}, {view}->bind({ADAPTER * 9}){FN}1;
+{setup}    invoke-static/range {{v0 .. v11}}, {view}->bind({ADAPTER * 12}){FN}1;
     move-result-object v2
+    const/4 v9, 0x0
     invoke-static {{}}, {view}->factory(){FN}1;
     move-result-object v0
     sget-object v1, {MODIFIER}->Companion:Landroidx/compose/ui/Modifier$Companion;

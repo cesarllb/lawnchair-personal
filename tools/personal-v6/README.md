@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 9.2
+# Actualización de prueba de Personal 9.3
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -10,6 +10,7 @@ Usa Python 3.10 o posterior, JDK 21, Apktool 2.12.1 y el SDK de Android con plat
 python3 tests/test.py
 python3 tests/dock/check-preview.py
 python3 tests/dock/check-layout.py
+python3 tests/dock/check-shortcut-fit.py
 python3 tests/dock/check-bar.py
 python3 tests/dock/check-controls.py
 python3 tests/home/check-app-card.py
@@ -57,39 +58,47 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.2.apk
-python3 tests/home/check-favorites.py /ruta/Personal-9.2.apk
-python3 tests/home/check-swipe-widget.py /ruta/Personal-9.2.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.3.apk
+python3 tests/home/check-favorites.py /ruta/Personal-9.3.apk
+python3 tests/home/check-swipe-widget.py /ruta/Personal-9.3.apk
 python3 tests/folders/check-device-backup.py
-python3 tests/home/check-stack.py /ruta/Personal-9.2.apk
-python3 tests/home/check-stack-pager.py /ruta/Personal-9.2.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-9.2.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-9.2.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-9.2.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-9.2.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-9.2.apk
-python3 tests/wall/check-dock.py /ruta/Personal-9.2.apk
-python3 tests/home/check-glance.py /ruta/Personal-9.2.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.2.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-9.2.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-9.2.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.2.apk
-python3 tests/folders/check-apk.py /ruta/Personal-9.2.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-9.2.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-9.2.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.2.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-9.2.apk
-python3 tests/redirect/check.py /ruta/Personal-9.2.apk
-python3 tests/dock/check-picker.py /ruta/Personal-9.2.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-9.2.apk
-python3 tests/dock/check-controls.py /ruta/Personal-9.2.apk
-python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.2.apk
+python3 tests/home/check-stack.py /ruta/Personal-9.3.apk
+python3 tests/home/check-stack-pager.py /ruta/Personal-9.3.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-9.3.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-9.3.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-9.3.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-9.3.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-9.3.apk
+python3 tests/wall/check-dock.py /ruta/Personal-9.3.apk
+python3 tests/home/check-glance.py /ruta/Personal-9.3.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.3.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-9.3.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-9.3.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.3.apk
+python3 tests/folders/check-apk.py /ruta/Personal-9.3.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-9.3.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-9.3.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.3.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-9.3.apk
+python3 tests/redirect/check.py /ruta/Personal-9.3.apk
+python3 tests/dock/check-picker.py /ruta/Personal-9.3.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-9.3.apk
+python3 tests/dock/check-controls.py /ruta/Personal-9.3.apk
+python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.3.apk
 python3 tests/folders/check-device-backup.py
 python3 tests/folders/check-studio-backup.py
-python3 tests/backup/check-backup-apk.py /ruta/Personal-9.2.apk
+python3 tests/backup/check-backup-apk.py /ruta/Personal-9.3.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Diseños del dock con barra de accesos en 9.3
+
+En **Editar dock → Barra → Tipo de barra**, elige **Barra de accesos**. Abre **Diseño** y prueba **Cápsula**, **Isla**, **Compacto** y **Panel**. Las miniaturas y **Personalizar** usan un teléfono de referencia, las filas y columnas del dock y la cantidad de accesos. La vista previa superior conserva el contenido real de la barra.
+
+- La barra situada debajo de las apps mantiene su zona táctil de 48 dp y dibuja el fondo interior con 40 dp de alto. El contorno del dock se amplía donde haga falta para que las esquinas y el borde inferior encierren la barra. **Panel** conserva la base plana hasta el borde de la pantalla.
+- Si hay más acciones de las que caben, desliza la barra en horizontal. La distribución reparte el ancho sobrante para que los iconos de ambos extremos se vean completos al principio y al final del recorrido.
+- Para verificar en un teléfono, compara los cuatro diseños con una y dos filas de apps, cinco y ocho accesos, etiquetas activas e inactivas y ambos modos de navegación. Al cambiar de diseño, confirma que se conservan los accesos, sus iconos, el orden y los grupos de widgets. Comprueba también la búsqueda normal, la píldora y el dock sin barra.
 
 ## Gestos y favoritos en 9.2
 
@@ -207,7 +216,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.2.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.3.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
@@ -287,7 +296,7 @@ La lista se obtiene en segundo plano con `LauncherApps`. Incluye acciones estát
 
 **Alarmas** intenta abrir la lista de alarmas y, si el teléfono la bloquea o no la ofrece, intenta abrir Reloj. El acceso no crea alarmas ni requiere nuevos permisos. Cámara, voz, calendario y ajustes también disponen de rutas alternativas. El resultado depende de las apps que puedan atender cada acción. Google conserva el historial de tareas del navegador al recurrir a la búsqueda web.
 
-Los selectores de accesos, aplicaciones y widgets, las confirmaciones de carpetas y el campo de nombre usan colores de texto y fondo coordinados. Las listas cortas se ajustan al contenido. La barra compacta bajo los iconos ocupa 48 dp y, con el margen al 100 %, deja 8 dp sobre el área reservada para navegar. El ajuste de margen inferior sigue disponible.
+Los selectores de accesos, aplicaciones y widgets, las confirmaciones de carpetas y el campo de nombre usan colores de texto y fondo coordinados. Las listas cortas se ajustan al contenido. La zona táctil de la barra bajo los iconos ocupa 48 dp y, con el margen al 100 %, deja 8 dp sobre el área reservada para navegar. El ajuste de margen inferior sigue disponible.
 
 ## Colección Flow y accesos del dock en 7.4
 

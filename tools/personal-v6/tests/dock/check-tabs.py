@@ -67,8 +67,9 @@ def verify(apk, work):
             ".getHotseatBGHorizontalInsetLeft:", ".getHotseatBGVerticalInsetTop:",
             ".getHotseatBGHorizontalInsetRight:", ".getHotseatBGVerticalInsetBottom:",
             ".getHotseatBottomFactor:", ".getDockAdapter:", ".getPageIndicatorHeightFactor:",
-            ".getDockAdapter:", "DockGallery;.bind:", "DockGallery;.factory:", ".AndroidView:")
-    assert gallery.count(".getAdapter:") == 4
+            ".getDockAdapter:", ".getHotseatMode:", ".getDockAdapter:", ".getHotseatColumns:",
+            ".getHotseatRows:", "DockGallery;.bind:", "DockGallery;.factory:", ".AndroidView:")
+    assert gallery.count(".getAdapter:") == 6
     background = method(screens, "DockPreferencesKt.HotseatBackgroundSettings$lambda$0")
     ordered(background, ".getHotseatBackgroundColor:", ".ColorPreference:", "DockControls;.effects:")
     assert ".SliderPreference:" not in background
@@ -95,6 +96,10 @@ def verify(apk, work):
     helper = read(25)
     ordered(method(helper, "QuickGeometry.layout"), ".getParent:", ".getWidth:", ".getHeight:",
             ".bottom:", ".getPaddingBottom:", ".measure:", ".layout:")
+    ordered(method(helper, "DockBackdrop.rebuild"), "DockShape;.update:", "DockShape;.fitShortcuts:")
+    ordered(method(helper, "DockGallery$Sketch.shortcuts"), "QuickGeometry;.margin:",
+            "DockMetrics;.height:", "DockShape;.update:", "DockShape;.fitShortcuts:")
+    assert "DockShape;.shortcutRadius:" in method(helper, "QuickBar.outline")
     ordered(method(helper, "DockSample.onMeasure"), ".findViewById:", ".setVisibility:", ".measure:",
             ".getMeasuredHeight:", ".setMeasuredDimension:")
     ordered(method(helper, "PreferenceTabs.row"), ".rememberSaveable:", ".getIntValue:", ".preferenceTabRow:")
