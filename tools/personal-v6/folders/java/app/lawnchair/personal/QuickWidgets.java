@@ -1,7 +1,6 @@
 package app.lawnchair.personal;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Application;
 import android.app.Dialog;
 import android.appwidget.AppWidgetHost;
@@ -54,7 +53,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     private final TextView subtitle;
     private final Button mode, add;
     private AppWidgetHost host;
-    private AlertDialog prompt;
+    private Dialog prompt;
     private boolean editing;
     private int picking = -1;
 
@@ -331,13 +330,12 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         }
         Button height = button(str("Altura · ", "Height · ") + sizes[group.size(index)], () -> {
             if (!editable() || id != group.id(index)) return;
-            prompt = new AlertDialog.Builder(getContext()).setTitle(str("Altura del widget", "Widget height"))
-                    .setSingleChoiceItems(sizes, group.size(index), (dialog, which) -> {
-                        dialog.dismiss();
+            prompt = PersonalPopup.choose(getContext(), str("Altura del widget", "Widget height"),
+                    sizes, group.size(index), which -> {
                         if (!editable() || id != group.id(index)) return;
                         group.resize(index, which);
                         render(index);
-                    }).setNegativeButton(android.R.string.cancel, null).show();
+                    });
         });
         height.setBackground(new InsetDrawable(theme.touch(theme.selected, 16), dp(12), dp(2), dp(12), dp(2)));
         height.setPadding(dp(18), dp(6), dp(18), dp(6));
@@ -346,14 +344,13 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         controls.addView(button(str("Cambiar", "Replace"), () -> pick(index, id)), weight());
         controls.addView(button(str("Quitar", "Remove"), () -> {
             if (!editable() || group.id(index) != id) return;
-            prompt = new AlertDialog.Builder(getContext()).setTitle(label)
-                    .setMessage(str("¿Quitar este widget del grupo?", "Remove this widget from the group?"))
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(str("Quitar", "Remove"), (dialog, which) -> {
+            prompt = PersonalPopup.confirm(getContext(), label,
+                    str("¿Quitar este widget del grupo?", "Remove this widget from the group?"),
+                    str("Quitar", "Remove"), () -> {
                         if (!editable() || group.id(index) != id) return;
                         WIDGETS.replace(owner, new AppWidgetHost(owner, group.hostId()), group.key(index), 0);
                         render(-1);
-                    }).show();
+                    });
         }), weight());
         card.addView(controls, MATCH, WRAP);
     }

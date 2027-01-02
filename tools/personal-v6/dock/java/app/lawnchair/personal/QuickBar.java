@@ -11,7 +11,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.HorizontalScrollView;
@@ -116,10 +115,13 @@ public final class QuickBar extends LinearLayout {
         return c -> {
             LinearLayout box = new LinearLayout(c);
             box.setOrientation(VERTICAL);
+            FolderTheme theme = new FolderTheme(c);
+            box.setBackgroundColor(theme.surface);
             int side = dp(c, 16);
-            box.setPadding(side, dp(c, 6), side, dp(c, 12));
+            box.setPadding(side, dp(c, 6), side, dp(c, 4));
             TextView help = new TextView(c);
             help.setTextSize(14);
+            help.setTextColor(theme.quiet);
             help.setText(QuickShortcuts.es(c)
                     ? "Google queda fijo. Toca un acceso aquí o mantenlo pulsado en el dock para cambiarlo."
                     : "Google stays pinned. Tap a shortcut here or long-press it in the dock to change it.");
@@ -150,20 +152,21 @@ public final class QuickBar extends LinearLayout {
             glyph = new Glyph(c);
             addView(glyph, dp(c, 32), dp(c, 32));
             if (settings) {
-                TypedValue selectable = new TypedValue();
-                c.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, selectable, true);
-                if (selectable.resourceId != 0) setBackgroundResource(selectable.resourceId);
+                FolderTheme theme = new FolderTheme(c);
+                setBackground(theme.touch(theme.surface, 16));
                 setFocusable(true);
                 setMinimumHeight(dp(c, 56));
                 title = new TextView(c);
                 title.setTextSize(16);
-                title.setSingleLine();
+                title.setMaxLines(2);
+                title.setTextColor(theme.ink);
                 title.setEllipsize(TextUtils.TruncateAt.END);
                 title.setPaddingRelative(dp(c, 14), 0, dp(c, 6), 0);
                 glyph.ink.setColor(title.getCurrentTextColor());
                 addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
                 TextView arrow = new TextView(c);
                 arrow.setTextSize(22);
+                arrow.setTextColor(theme.quiet);
                 arrow.setText(getLayoutDirection() == LAYOUT_DIRECTION_RTL ? "‹" : "›");
                 arrow.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
                 addView(arrow);
@@ -195,7 +198,8 @@ public final class QuickBar extends LinearLayout {
 
         @Override public void onWindowFocusChanged(boolean hasFocus) {
             super.onWindowFocusChanged(hasFocus);
-            if (hasFocus && bound != null && (bound.kind == Kind.APP || bound.kind == Kind.WIDGETS)) bind();
+            if (hasFocus && bound != null && (bound.kind == Kind.APP || bound.kind == Kind.SHORTCUT
+                    || bound.kind == Kind.WIDGETS)) bind();
         }
 
         @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
@@ -220,7 +224,7 @@ public final class QuickBar extends LinearLayout {
             glyph.count = count > 0 ? Integer.toString(count) : null;
             String label = action.kind.label(spanish) + (count == 0 ? "" : " (" + count + ")");
             describe(label);
-            if (action.kind == Kind.APP || count > 0) {
+            if (action.kind == Kind.APP || action.kind == Kind.SHORTCUT || count > 0) {
                 QuickShortcuts.AppReceiver receiver = (name, icon) -> {
                     if (bound != action || !isAttachedToWindow()) return;
                     describe(count > 0 ? name + " · " + label : name);
@@ -315,6 +319,12 @@ public final class QuickBar extends LinearLayout {
                         canvas.drawCircle(x, y, 2.5f, ink);
                         canvas.drawLine(x + 3, y, 22, y, ink);
                     }
+                    break;
+                case SHORTCUT:
+                    canvas.drawRoundRect(2, 7, 17, 22, 4, 4, ink);
+                    canvas.drawLine(10, 14, 22, 2, ink);
+                    canvas.drawLine(14, 2, 22, 2, ink);
+                    canvas.drawLine(22, 2, 22, 10, ink);
                     break;
                 case APP: canvas.drawRoundRect(2, 2, 22, 22, 6, 6, ink); break;
                 case ADD:

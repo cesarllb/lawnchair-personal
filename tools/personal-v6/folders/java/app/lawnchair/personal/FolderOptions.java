@@ -3,7 +3,6 @@ package app.lawnchair.personal;
 import static app.lawnchair.personal.FolderSession.*;
 
 import android.animation.ValueAnimator;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -161,7 +160,9 @@ public final class FolderOptions implements View.OnLongClickListener {
             name.setMaxWidth(dp(Math.max(140, c.getResources().getConfiguration().screenWidthDp - 90)));
             name.setCompoundDrawablesRelative(null, null, theme.symbol(FolderTheme.EDIT, Color.WHITE, 17), null);
             name.setCompoundDrawablePadding(dp(9));
-            name.setBackground(null);
+            name.setBackgroundTintList(null);
+            name.setBackground(new InsetDrawable(theme.box(0xb8100c25, 20), 0, dp(2), 0, dp(8)));
+            name.setHighlightColor(0xff574e75);
             name.setMinHeight(dp(48));
             name.setPadding(dp(20), 0, dp(20), dp(6));
             name.setOnEditorActionListener((field, action, event) -> {
@@ -215,12 +216,11 @@ public final class FolderOptions implements View.OnLongClickListener {
 
         private void apply() {
             if (d.all) {
-                new AlertDialog.Builder(c).setTitle(str("¿Cambiar los adornos de todas las carpetas?",
-                        "Change decorations on all folders?"))
-                        .setMessage(str("Se sustituirán los adornos individuales de las demás carpetas.",
-                                "This replaces individual decorations on other folders."))
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(str("Aplicar", "Apply"), (box, which) -> save()).show();
+                PersonalPopup.confirm(c, str("¿Cambiar los adornos de todas las carpetas?",
+                        "Change decorations on all folders?"),
+                        str("Se sustituirán los adornos individuales de las demás carpetas.",
+                                "This replaces individual decorations on other folders."),
+                        str("Aplicar", "Apply"), this::save);
             } else save();
         }
 

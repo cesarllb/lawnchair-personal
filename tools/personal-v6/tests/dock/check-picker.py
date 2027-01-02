@@ -83,9 +83,25 @@ def check_shortcuts(code):
     google = method(code, "QuickShortcuts.google")
     assert google.index("Google;.createSearchIntent:") < google.index("Google;.createWebsiteIntent:")
     assert google.count(".startActivity:") == 2 and ".activateQuick:" not in google
+    assert google.count(".setFlags:") == 2
+    assert "PersonalPopup;.choose:" in method(code, "QuickShortcuts.edit")
+    assert "PersonalPopup;.search:" in method(code, "QuickShortcuts.pick")
     dispatch = method(code, "QuickShortcuts.open")
     assert dispatch.index(".getUserForSerialNumber:") < dispatch.index(".startMainActivity:")
     assert ".activateQuick:" in dispatch and "QuickWidgets;.show:" in dispatch
+    assert "QuickIntents;.open:" in dispatch and "QuickSystem;.launch:" in dispatch
+    assert "QuickShortcuts;.edit:" in dispatch
+    listing = method(code, "QuickSystem.list")
+    assert listing.index(".hasShortcutHostPermission:") < listing.index(".getProfiles:")
+    assert listing.index(".active:") < listing.index(".getShortcuts:") < listing.index(".isEnabled:")
+    assert "QuickAction;.shortcut:" in listing
+    resolve = method(code, "QuickSystem.resolve")
+    assert ".getShortcutBadgedIconDrawable:" in resolve and ".getBadgedIcon:" in resolve
+    assert resolve.index(".setPackage:") < resolve.index(".setShortcutIds:") < resolve.index(".getShortcuts:")
+    start = method(code, "QuickSystem.launch")
+    assert start.index(".getUserForSerialNumber:") < start.index(".active:") < start.index(".startShortcut:")
+    assert ".hasShortcutHostPermission:" in start and ".pinShortcuts:" not in code
+    assert "QuickSystem;.list:" in code and "QuickSystem;.resolve:" in code
     save = method(code, "QuickShortcuts.save")
     assert save.index(".editable:") < save.index(".putString:") < save.index("QuickWidgets;.edit:")
     assert ".canEdit$lawnchair:" in method(code, "QuickShortcuts.editable")
@@ -93,7 +109,7 @@ def check_shortcuts(code):
     binding = method(code, "QuickBar$Shortcut.bind")
     assert "QuickWidgets;.count:" in binding and "QuickShortcuts;.resolveGroup:" in binding
     assert "QuickBar$Glyph;.count:" in method(code, "QuickBar$Glyph.onDraw")
-    assert "QuickShortcuts;.active:" in code and ".loadIcon:" in code
+    assert "QuickSystem;.active:" in code and ".loadIcon:" in code
     for callback in ["register", "unregister"]:
         assert f".{callback}OnSharedPreferenceChangeListener:" in code
 
@@ -105,4 +121,4 @@ if __name__ == "__main__":
                              (18, check_search), (25, check_shortcuts)]:
             dex = apk.extract(f"classes{index}.dex", tmp)
             check(subprocess.check_output([tool, "-d", dex], encoding="utf-8", errors="replace"))
-    print("Search modes, preview, shortcuts and Google fallback verified in DEX 7/12/13/18/25")
+    print("Search modes, preview, system shortcuts, profiles, popup routes and Google fallback verified in DEX 7/12/13/18/25")

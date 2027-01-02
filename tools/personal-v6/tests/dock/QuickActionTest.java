@@ -15,7 +15,7 @@ public final class QuickActionTest {
         }
         for (Kind kind : Kind.values()) {
             assert !kind.label(true).isEmpty() && !kind.label(false).isEmpty();
-            if (kind != Kind.APP) {
+            if (kind != Kind.APP && kind != Kind.SHORTCUT) {
                 stored.put(2, QuickAction.of(kind).encode());
                 assert QuickAction.decode(2, stored.get(2)).kind == kind;
             }
@@ -30,7 +30,17 @@ public final class QuickActionTest {
         assert app.kind == Kind.APP && app.serial == work && app.component.equals(id);
         stored.put(0, QuickAction.of(Kind.WIDGETS).encode());
         assert QuickAction.decode(1, stored.get(1)).encode().equals(app.encode());
+        String shortcutId = "not/a:component:correo/📧\u0001";
+        stored.put(2, QuickAction.shortcut(work, "com.mail", shortcutId).encode());
+        QuickAction saved = QuickAction.decode(2, stored.get(2));
+        assert saved.kind == Kind.SHORTCUT && saved.serial == work;
+        assert saved.packageName.equals("com.mail") && saved.shortcutId.equals(shortcutId);
+        assert !saved.encode().equals(QuickAction.shortcut(0, "com.mail", shortcutId).encode());
+        assert !saved.encode().equals(QuickAction.shortcut(work, "other", shortcutId).encode());
+        assert saved.encode().indexOf(1) < 0;
         for (String bad : new String[]{"APP", "APP:", "APP:-4:pkg/App", "APP:not-an-id:pkg/App",
+                "SHORTCUT", "SHORTCUT:1", "SHORTCUT:-1:pkg:YQ", "SHORTCUT:1:pkg:", "SHORTCUT:2::YQ",
+                "SHORTCUT:1:pkg:^^", "SHORTCUT:1:pkg:ab:c", "SHORTCUT:x:pkg:YQ",
                 "APP:1:pkg", "APP:7:/something", "APP:0:pkg/", "", "Unknown", "CAMERA:fake"}) {
             assert QuickAction.decode(1, bad).kind == Kind.ADD : bad;
         }

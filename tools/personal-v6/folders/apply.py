@@ -55,6 +55,44 @@ patch(14, PEEK, [
 ''' + edit),
 ])
 
+# If the current provider vanished, keep Peek's add/replace callback and
+# permissions, but draw the fallback list on the same surface as the editor.
+builder = 'Landroid/app/AlertDialog$Builder;'
+action = 'Landroid/content/DialogInterface$OnClickListener;'
+labels = '[Ljava/lang/CharSequence;'
+patch(14, PEEK, [
+    (f'''    new-instance v5, {builder}
+
+    move-object v7, v0
+
+    check-cast v7, {CTX}
+
+    invoke-direct {{v5, v7}}, {builder}-><init>({CTX})V
+
+    .line 109
+    sget v7, Lcom/android/launcher3/R$string;->peek_in_folder:I
+
+    invoke-virtual {{v5, v7}}, {builder}->setTitle(I){builder}
+
+    move-result-object v5''', '    sget v5, Lcom/android/launcher3/R$string;->peek_in_folder:I'),
+    (f'''    invoke-virtual {{v5, v7, v8}}, {builder}->setItems({labels}{action}){builder}
+
+    move-result-object v5
+
+    .line 114
+    const/high16 v7, 0x1040000
+
+    const/4 v8, 0x0
+
+    invoke-virtual {{v5, v7, v8}}, {builder}->setNegativeButton(I{action}){builder}
+
+    move-result-object v5
+
+    .line 115
+    invoke-virtual {{v5}}, {builder}->show()Landroid/app/AlertDialog;''',
+     f'    invoke-static {{v0, v5, v7, v8}}, Lapp/lawnchair/personal/PersonalPopup;->widgets({CTX}I{labels}{action})V'),
+])
+
 # Only the inline panel uses the 48dp header and 96..220dp content bounds.
 # The original measured free space still caps the total panel height.
 source = '.source "PeekWidgets.kt"'

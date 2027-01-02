@@ -1,6 +1,5 @@
 package app.lawnchair.personal;
 
-import android.app.AlertDialog;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
 import android.content.Context;
@@ -8,24 +7,16 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
-import android.content.pm.LauncherUserInfo;
 import android.graphics.drawable.Drawable;
-import android.os.Build;
-import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
-import android.provider.AlarmClock;
-import android.provider.MediaStore;
 import android.provider.Settings;
-import android.speech.RecognizerIntent;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import app.lawnchair.hotseat.DockEditor;
@@ -41,11 +32,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import static app.lawnchair.personal.QuickSystem.active;
 
 /** The live dock and the Search preference page share one chooser and one store. */
 final class QuickShortcuts {
     private static final Executor APPS = Executors.newSingleThreadExecutor();
-    private static final Kind[] OPTIONS = {Kind.APP, Kind.WIDGETS, Kind.APPS, Kind.CAMERA,
+    private static final Kind[] OPTIONS = {Kind.SHORTCUT, Kind.APP, Kind.WIDGETS, Kind.APPS, Kind.CAMERA,
             Kind.VOICE, Kind.CLOCK, Kind.CALENDAR, Kind.SETTINGS, Kind.ADD};
 
     static boolean es(Context context) {
@@ -91,18 +83,17 @@ final class QuickShortcuts {
         for (int i = 0; i < OPTIONS.length; i++) {
             Kind option = OPTIONS[i];
             if (option == selected) checked = i;
-            if (option == Kind.APP) labels[i] = spanish ? "Elegir aplicación…" : "Choose app…";
+            if (option == Kind.SHORTCUT) labels[i] = spanish ? "Accesos del sistema…" : "System shortcuts…";
+            else if (option == Kind.APP) labels[i] = spanish ? "Elegir aplicación…" : "Choose app…";
             else if (option == Kind.WIDGETS) labels[i] = spanish ? "Configurar widgets…" : "Set up widgets…";
             else if (option == Kind.ADD) labels[i] = spanish ? "Dejar vacío" : "Leave empty";
             else labels[i] = option.label(spanish);
         }
-        new AlertDialog.Builder(c).setTitle(slotTitle(c, slot))
-                .setSingleChoiceItems(labels, checked, (dialog, i) -> {
-                    dialog.dismiss();
-                    if (OPTIONS[i] == Kind.APP) pick(source, home, slot);
-                    else save(source, home, slot, QuickAction.of(OPTIONS[i]));
-                })
-                .setNegativeButton(android.R.string.cancel, null).show();
+        PersonalPopup.choose(c, slotTitle(c, slot), labels, checked, i -> {
+            Kind option = OPTIONS[i];
+            if (option == Kind.APP || option == Kind.SHORTCUT) pick(source, home, slot, option == Kind.SHORTCUT);
+            else save(source, home, slot, QuickAction.of(option));
+        });
     }
 
     private static void unavailable(Context c) {
@@ -111,10 +102,10 @@ final class QuickShortcuts {
 
     static void google(Context c) {
         try {
-            c.startActivity(Google.INSTANCE.createSearchIntent());
+            c.startActivity(Google.INSTANCE.createSearchIntent().setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException missingApp) {
             try {
-                c.startActivity(Google.INSTANCE.createWebsiteIntent());
+                c.startActivity(Google.INSTANCE.createWebsiteIntent().setFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } catch (RuntimeException missingBrowser) {
                 unavailable(c);
             }
@@ -124,10 +115,12 @@ final class QuickShortcuts {
     static void open(View source, int slot) {
         Context c = source.getContext();
         QuickAction action = read(c, slot);
-        Intent intent;
         try {
             switch (action.kind) {
                 case ADD: edit(source, true, slot); return;
+                case SHORTCUT:
+                    if (!QuickSystem.launch(c, action)) unavailable(c);
+                    return;
                 case APP:
                     LauncherApps apps = c.getSystemService(LauncherApps.class);
                     UserHandle user = c.getSystemService(UserManager.class).getUserForSerialNumber(action.serial);
@@ -140,34 +133,12 @@ final class QuickShortcuts {
                     return;
                 case WIDGETS: QuickWidgets.show(c, slot); return;
                 case APPS: LawnQsbLayout.activateQuick(c); return;
-                case CAMERA: intent = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA); break;
-                case VOICE: intent = new Intent(RecognizerIntent.ACTION_WEB_SEARCH); break;
-                case CLOCK: intent = new Intent(AlarmClock.ACTION_SHOW_ALARMS); break;
-                case CALENDAR:
-                    intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR);
-                    break;
-                case SETTINGS: intent = new Intent(Settings.ACTION_SETTINGS); break;
-                default: return;
+                case CAMERA: case CLOCK: case CALENDAR: case SETTINGS: case VOICE:
+                    if (!QuickIntents.open(c, action.kind)) unavailable(c);
+                    return;
             }
-            c.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException unavailable) {
+        } catch (RuntimeException missing) {
             unavailable(c);
-        }
-    }
-
-    // Never copy private-space entries onto the regular home screen, even when unlocked.
-    private static boolean active(Context context, LauncherApps apps, UserHandle user) {
-        if (user == null) return false;
-        if (Process.myUserHandle().equals(user)) return true;
-        UserManager users = context.getSystemService(UserManager.class);
-        return users.isUserUnlocked(user) && !users.isQuietModeEnabled(user)
-                && (Build.VERSION.SDK_INT < 35 || Api35.visible(apps, user));
-    }
-
-    private static final class Api35 {
-        static boolean visible(LauncherApps apps, UserHandle user) {
-            LauncherUserInfo info = apps.getLauncherUserInfo(user);
-            return info != null && !UserManager.USER_TYPE_PROFILE_PRIVATE.equals(info.getUserType());
         }
     }
 
@@ -200,6 +171,10 @@ final class QuickShortcuts {
         Context c = target.getContext().getApplicationContext();
         APPS.execute(() -> {
             try {
+                if (action.kind == Kind.SHORTCUT) {
+                    QuickSystem.resolve(c, action, (name, icon) -> target.post(() -> receiver.loaded(name, icon)));
+                    return;
+                }
                 LauncherApps apps = c.getSystemService(LauncherApps.class);
                 UserHandle user = c.getSystemService(UserManager.class).getUserForSerialNumber(action.serial);
                 ComponentName component = ComponentName.unflattenFromString(action.component);
@@ -246,51 +221,62 @@ final class QuickShortcuts {
                 // Work profile may be locked while we're collecting entries.
             }
         }
-        Collator order = Collator.getInstance();
-        available.sort((a, b) -> order.compare(a.label, b.label));
         return available;
     }
 
-    private static void pick(View source, boolean home, int slot) {
+    private static void pick(View source, boolean home, int slot, boolean system) {
         if (!editable(source, home)) return;
         Context c = source.getContext();
         boolean spanish = es(c);
-        LinearLayout content = new LinearLayout(c);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int inset = Math.round(c.getResources().getDisplayMetrics().density * 16);
-        content.setPadding(inset, 0, inset, 0);
-        EditText search = new EditText(c);
-        search.setSingleLine();
-        search.setHint(spanish ? "Buscar aplicación" : "Find app");
-        search.setEnabled(false);
-        content.addView(search);
-        ListView list = new ListView(c);
-        content.addView(list, -1, Math.round(c.getResources().getDisplayMetrics().density * 320));
-        TextView status = new TextView(c);
-        status.setText(spanish ? "Cargando…" : "Loading…");
-        content.addView(status);
-        list.setEmptyView(status);
-        AlertDialog dialog = new AlertDialog.Builder(c).setTitle(slotTitle(c, slot)).setView(content)
-                .setNegativeButton(android.R.string.cancel, null).show();
+        String hint = system ? (spanish ? "Buscar app o acceso" : "Find app or shortcut")
+                : (spanish ? "Buscar aplicación" : "Find app");
+        String title = system ? (spanish ? "Accesos del sistema" : "System shortcuts") : slotTitle(c, slot);
+        PersonalPopup.Search dialog = PersonalPopup.search(c, title, hint, spanish ? "Cargando…" : "Loading…");
+        ListView list = dialog.list;
+        EditText search = dialog.search;
+        Context app = c.getApplicationContext();
         APPS.execute(() -> {
             List<Entry> entries = new ArrayList<>();
+            boolean allowed = true;
             try {
-                entries.addAll(listApps(c.getApplicationContext()));
+                if (system) allowed = QuickSystem.list(app, (action, name) -> entries.add(new Entry(action, name)));
+                else entries.addAll(listApps(app));
+                Collator order = Collator.getInstance();
+                entries.sort((a, b) -> order.compare(a.label, b.label));
             } catch (RuntimeException unavailable) {
-                // Empty state below.
+                // Some devices disable LauncherApps for secondary users.
             }
-            list.post(() -> {
+            boolean showHomeSettings = !allowed;
+            source.post(() -> {
                 if (!dialog.isShowing() || !source.isAttachedToWindow()) return;
-                status.setText(spanish ? "Sin aplicaciones disponibles" : "No apps available");
-                ArrayAdapter<Entry> adapter = new ArrayAdapter<>(c, android.R.layout.simple_list_item_1,
-                        new ArrayList<>(entries));
+                if (showHomeSettings) {
+                    search.setVisibility(View.GONE);
+                    dialog.status.setText(spanish
+                            ? "Elige Lawnchair como inicio predeterminado para leer los accesos. Toca aquí para abrir Ajustes."
+                            : "Make Lawnchair your default home app to read shortcuts. Tap here to open Settings.");
+                    dialog.status.setFocusable(true);
+                    dialog.status.setOnClickListener(v -> {
+                        try {
+                            c.startActivity(new Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            dialog.dismiss();
+                        } catch (RuntimeException missing) {
+                            unavailable(c);
+                        }
+                    });
+                    return;
+                }
+                dialog.status.setText(system ? (spanish ? "Sin accesos disponibles" : "No shortcuts available")
+                        : (spanish ? "Sin aplicaciones disponibles" : "No apps available"));
+                String saved = read(c, slot).encode();
+                ArrayAdapter<Entry> adapter = dialog.adapter(new ArrayList<>(entries),
+                        item -> saved.equals(item.action.encode()));
                 list.setAdapter(adapter);
                 list.setOnItemClickListener((parent, view, index, id) -> {
-                    Entry app = adapter.getItem(index);
+                    Entry entry = adapter.getItem(index);
                     dialog.dismiss();
-                    save(source, home, slot, app.action);
+                    save(source, home, slot, entry.action);
                 });
-                search.setEnabled(true);
+                search.setEnabled(!entries.isEmpty());
                 search.addTextChangedListener(new TextWatcher() {
                     @Override public void beforeTextChanged(CharSequence t, int start, int count, int after) {}
                     @Override public void onTextChanged(CharSequence t, int start, int before, int count) {}

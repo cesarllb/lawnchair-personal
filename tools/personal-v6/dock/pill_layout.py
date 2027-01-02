@@ -69,4 +69,30 @@ patch(layout, f'    invoke-virtual {{v11}}, {view}->getMeasuredWidth()I',
       f'    invoke-static {{v11}}, {pill}->width({view})I')
 patch(layout, f'    invoke-virtual {{v2, v14, v1, v13, v15}}, {view}->layout(IIII)V',
       f'    invoke-static {{v2, v14, v1, v13, v15}}, {pill}->layout({view}IIII)V')
+# A stacked QuickBar is already a 48dp touch target. The native 64dp widget
+# dimensions would add transparent touch regions above and below the capsule.
+quick = 'Lapp/lawnchair/personal/QuickGeometry;'
+height = f"""    invoke-virtual {{v7}}, {grid}->getHotseatProfile(){profile}
+
+    move-result-object v17
+
+    invoke-virtual/range {{v17 .. v17}}, {profile}->getQsbHeight()I
+
+    move-result v0"""
+patch('.method protected onMeasure(II)V', height, f"""    iget-object v0, v7, {grid}->quickGeometry:{quick}
+    if-eqz v0, :native_slot_height
+    iget v0, v0, {quick}->height:I
+    goto :slot_height_ready
+    :native_slot_height
+{height}
+    :slot_height_ready""")
+
+# v11 held the measured width, which has already been added into right (v13).
+position = f'    invoke-static {{v2, v14, v1, v13, v15}}, {pill}->layout({view}IIII)V'
+patch(layout, position, f"""    iget-object v11, v7, {grid}->quickGeometry:{quick}
+    if-eqz v11, :native_slot_layout
+    invoke-virtual {{v11, v2, v14, v13}}, {quick}->layout({view}II)V
+    return-void
+    :native_slot_layout
+{position}""")
 hotseat.write_text(text)

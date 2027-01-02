@@ -109,7 +109,26 @@ text = dp.read_text()
 grid = 'Lcom/android/launcher3/DeviceProfile;'
 profile = 'Lcom/android/launcher3/deviceprofile/HotseatProfile;'
 metrics = personal + 'DockMetrics;'
+quick = personal + 'QuickGeometry;'
+rect = 'Landroid/graphics/Rect;'
+field = '.field public hotseatBarBottomSpacePx:I'
+assert text.count(field) == 1 and 'quickGeometry:' not in text
+text = text.replace(field, field + f'\n\n.field public quickGeometry:{quick}')
 start = text.index('.method private updateHotseatSizes(I)V')
+stop = text.index('.end method', start)
+# Keep the original bottom slider value in v9 instead of applying it repeatedly
+# to the previous, already-scaled margin. Only consume it on the stacked quick
+# path. All other modes and the side/inline/taskbar paths retain their native sizes.
+sizes = text[start:stop]
+capture = '    move-result v8\n\n    mul-float/2addr v7, v8'
+assert sizes.count('    .locals 9') == sizes.count(capture) == 1 and 'v9' not in sizes
+assert sizes.count('    check-cast v2, Lapp/lawnchair/hotseat/HotseatMode;') == 1
+sizes = sizes.replace('    .locals 9', '    .locals 10').replace(capture, f"""    move-result v8
+    move v9, v8
+    iput-object v6, p0, {grid}->quickGeometry:{quick}
+
+    mul-float/2addr v7, v8""")
+text = text[:start] + sizes + text[stop:]
 stop = text.index('.end method', start)
 a = text.index('    :cond_4\n', start, stop)
 b = text.index('    :goto_2\n', a, stop)
@@ -127,6 +146,18 @@ text = text[:a] + f'''    :cond_4
     iget v7, p0, {grid}->numHotseatRows:I
     iget v8, p0, {grid}->hotseatBarBottomSpacePx:I
     if-eqz v3, :dock_rows
+    instance-of v0, v2, Lapp/lawnchair/hotseat/QuickHotseat;
+    if-eqz v0, :native_search_height
+    new-instance v0, {quick}
+    iget-object v1, p0, {grid}->mInsets:{rect}
+    invoke-direct {{v0, v1, v4, v9}}, {quick}-><init>({rect}IF)V
+    iput-object v0, p0, {grid}->quickGeometry:{quick}
+    invoke-virtual {{v0}}, {quick}->bottom()I
+    move-result v8
+    iput v8, p0, {grid}->hotseatBarBottomSpacePx:I
+    move v3, v4
+    goto :dock_rows
+    :native_search_height
     invoke-virtual {{p0}}, {grid}->getHotseatProfile(){profile}
     move-result-object v3
     invoke-virtual {{v3}}, {profile}->getQsbHeight()I
@@ -137,6 +168,28 @@ text = text[:a] + f'''    :cond_4
     iput v5, p0, {grid}->hotseatBarSizePx:I
 
 ''' + text[b:]
+# The profile may be built before the final window insets are known. Change
+# the host height by precisely the bottom delta so workspace padding (which
+# subtracts navigation), icon rows and the extra paging dots remain stable.
+start = text.index('.method public updateInsets(Landroid/graphics/Rect;)V')
+stop = text.index('.end method', start)
+update = text[start:stop]
+assert update.count('    .locals 1') == update.count('    return-void') == 1
+assert 'Landroid/graphics/Rect;->set(Landroid/graphics/Rect;)V' in update
+update = update.replace('    .locals 1', '    .locals 3').replace('    return-void', f"""    iget-object v0, p0, {grid}->quickGeometry:{quick}
+    if-eqz v0, :insets_done
+    iget v1, p0, {grid}->hotseatBarSizePx:I
+    if-lez v1, :insets_done
+    iget v2, p0, {grid}->hotseatBarBottomSpacePx:I
+    sub-int/2addr v1, v2
+    invoke-virtual {{v0}}, {quick}->bottom()I
+    move-result v2
+    iput v2, p0, {grid}->hotseatBarBottomSpacePx:I
+    add-int/2addr v1, v2
+    iput v1, p0, {grid}->hotseatBarSizePx:I
+    :insets_done
+    return-void""")
+text = text[:start] + update + text[stop:]
 dp.write_text(text)
 
 # Dock-only Compose path. Directly host the one preview instead of crossfading

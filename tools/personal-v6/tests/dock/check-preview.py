@@ -21,7 +21,7 @@ public class Context {
 }''')
     stub('android.graphics.Rect', '''
 public class Rect {
-    public int left,top;
+    public int left,top,right,bottom;
     public void setEmpty() { left = top = 0; }
 }''')
     stub('android.graphics.Canvas', 'public class Canvas { public void drawColor(int c) {} }')
@@ -54,7 +54,8 @@ public class View {
     public final Context c;
     public ViewGroup parent;
     public ViewGroup.LayoutParams params;
-    public int width,height,left,top,id,visibility;
+    public int width,height,left,top,id,visibility,paddingBottom;
+    public int getPaddingBottom(){return paddingBottom;}
     public float sx=1,sy=1,dy;
     public View(Context c){this.c=c;}
     public Context getResources(){return c;}
@@ -146,6 +147,69 @@ public class CheckDock {
         DockSample.wallpaperOffset(outer,DockSample.wallpaperRoot(outer),offset);
         assert offset[0]==88 && offset[1]==123 : "Changed normal launcher coordinates";
     }
+    static int quickProfiles(){
+        Context context = new Context();
+        ViewGroup host = new ViewGroup(context);
+        View bar = new View(context);
+        host.addView(bar);
+        android.graphics.Rect system = new android.graphics.Rect();
+        int checked = 0;
+        for(float d : new float[]{1, 1.625f, 2, 2.625f, 3.5f, 4}) {
+            int touch = Math.round(48*d), width = Math.round(360*d);
+            for(int rows = 1; rows <= 5; rows++) for(boolean labels : new boolean[]{true,false}) {
+                int cell = DockMetrics.row(Math.round((rows % 2 == 0 ? 32 : 64)*d),
+                        Math.round(15*d), labels, touch);
+                int icons = cell * rows;
+                int prior = -1;
+                for(int step = 0; step <= 17; step++) {
+                    float factor = step / 10f;
+                    QuickGeometry slot = new QuickGeometry(system,touch,factor);
+                    system.bottom = 0;
+                    int bottom = slot.bottom();
+                    assert bottom >= prior && slot.height == touch;
+                    if(step == 0) assert bottom == 0;
+                    if(step == 10) assert bottom == Math.round(8*d);
+                    if(step == 17) assert Math.abs(bottom - 41.6f*d) <= 1;
+                    prior = bottom;
+                    int height = DockMetrics.height(cell,rows,bottom,slot.height,touch);
+                    // Reuse the same profile across initial dispatch, gesture, buttons and back.
+                    for(int nav : new int[]{0, 16, 24, 48, 64, 24, 0}) {
+                        system.bottom = Math.round(nav*d);
+                        int updated = slot.bottom();
+                        height = height - bottom + updated;
+                        bottom = updated;
+                        assert bottom == prior + system.bottom;
+                        assert bottom == new QuickGeometry(system,touch,factor).bottom();
+                        host.setMeasuredDimension(width,height);
+                        host.paddingBottom = height - icons;
+                        system.left = nav == 48 ? touch : 0;
+                        system.right = nav == 16 ? touch : 0;
+                        for(int side : new int[]{-touch, 0, Math.round(d*42)}) {
+                            bar.measure(makeMeasureSpec(width-2*side,EXACTLY), makeMeasureSpec(touch,EXACTLY));
+                            slot.layout(bar,side,width-side);
+                            assert bar.left >= system.left && bar.left + bar.width <= width - system.right;
+                            assert bar.top == icons + Math.round(touch/12f);
+                            assert bar.height == touch && bar.top + bar.height == height - bottom;
+                            assert bar.top + bar.height <= height - system.bottom;
+                            checked++;
+                        }
+                    }
+                }
+            }
+        }
+        // A temporarily undersized parent must never leave an invisible tap target.
+        system.left = 40; system.right = 12; system.bottom = 48;
+        host.setMeasuredDimension(200,80); host.paddingBottom = 60;
+        QuickGeometry tight = new QuickGeometry(system,48,0);
+        tight.layout(bar,-30,230);
+        assert bar.left == 40 && bar.width == 148;
+        assert bar.top == 20 && bar.height == 12;
+        host.setMeasuredDimension(24,24);
+        tight.layout(bar,-30,230);
+        assert bar.width == 0 && bar.height == 0;
+        assert new QuickGeometry(system,48,Float.NaN).bottom() == 56;
+        return checked;
+    }
     public static void main(String[] args){
         int checked=0;
         for(int d=1;d<=4;d++) for(int icon:new int[]{32,48,64}) for(int rows=1;rows<=3;rows++)
@@ -162,9 +226,10 @@ public class CheckDock {
             preview(h,1080,2400);
             preview(h,1600,2160);
         }
-        System.out.println(checked+" dock profiles and 8 preview crops OK");
+        System.out.println(checked+" dock profiles, "+quickProfiles()+" quick layouts and 8 preview crops OK");
     }
 }''')
     run(['javac', '--release', '8', '-Xlint:-options', '-d', out,
-         *Path(out).rglob('*.java'), source / 'DockSample.java', source / 'DockMetrics.java'], check=True)
+         *Path(out).rglob('*.java'), source / 'DockSample.java', source / 'DockMetrics.java',
+         Path(__file__).resolve().parents[2] / 'dock/java/app/lawnchair/personal/QuickGeometry.java'], check=True)
     run(['java', '-ea', '-cp', out, 'app.lawnchair.personal.CheckDock'], check=True)

@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.4
+# Actualización de prueba de Personal 7.5
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -9,6 +9,8 @@ Usa Python 3.10 o posterior, JDK 21, Apktool 2.12.1 y el SDK de Android con plat
 ```sh
 python3 tests/test.py
 python3 tests/dock/check-preview.py
+python3 tests/dock/check-system.py
+python3 tests/dock/check-intents.py
 python3 tests/folders/check-closing.py
 python3 tests/wall/check.py
 python3 tests/wall/check-performance.py
@@ -37,20 +39,31 @@ javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockS
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
 javac -d "$out" dock/java/app/lawnchair/personal/QuickAction.java tests/dock/QuickActionTest.java
 java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.4.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.4.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.4.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.4.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-7.4.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.4.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.4.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.4.apk
-python3 tests/redirect/check.py /ruta/Personal-7.4.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.4.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.4.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.5.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-7.5.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.5.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.5.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.5.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-7.5.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.5.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.5.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.5.apk
+python3 tests/redirect/check.py /ruta/Personal-7.5.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.5.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.5.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Accesos del sistema y contraste en 7.5
+
+En **Dock → Buscar → Google y accesos**, elige una posición y pulsa **Accesos del sistema** (*System shortcuts*). También puedes mantener pulsado uno de los cuatro botones en el escritorio. Busca por nombre de aplicación o de acción. Por ejemplo, busca «Redactar» si tu aplicación de correo publica ese acceso.
+
+La lista se obtiene en segundo plano con `LauncherApps`. Incluye acciones estáticas, dinámicas y fijadas que estén habilitadas para el perfil. Android suele exigir que Lawnchair sea el inicio predeterminado. Si falta ese permiso, toca el aviso del selector para abrir los ajustes de inicio. El espacio privado y los perfiles bloqueados o pausados quedan excluidos. Se guardan el perfil, el paquete y el identificador de la acción. Si una app retira un acceso, puedes reemplazarlo con una pulsación larga. Los cuatro botones conservan las asignaciones de la versión 7.4.
+
+**Alarmas** intenta abrir la lista de alarmas y, si el teléfono la bloquea o no la ofrece, intenta abrir Reloj. El acceso no crea alarmas ni requiere nuevos permisos. Cámara, voz, calendario y ajustes también disponen de rutas alternativas. El resultado depende de las apps que puedan atender cada acción. Google conserva el historial de tareas del navegador al recurrir a la búsqueda web.
+
+Los selectores de accesos, aplicaciones y widgets, las confirmaciones de carpetas y el campo de nombre usan colores de texto y fondo coordinados. Las listas cortas se ajustan al contenido. La barra compacta bajo los iconos ocupa 48 dp y, con el margen al 100 %, deja 8 dp sobre el área reservada para navegar. El ajuste de margen inferior sigue disponible.
 
 ## Colección Flow y accesos del dock en 7.4
 
@@ -258,3 +271,6 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 36. En Marea, mantén el dedo apoyado cinco segundos y muévelo ligeramente. Comprueba que el pulso se agota y solo vuelve al tocar de nuevo. Arrastra un icono y prueba el cajón y la rueda. Compara con el movimiento ambiental de Iris.
 37. Alterna entre barra grande, píldora y Google y accesos. Cambia dos accesos desde Ajustes y otros dos desde el dock. Prueba la búsqueda de Google, una app, un perfil bloqueado y el desplazamiento con poco ancho.
 38. Crea dos grupos con proveedores distintos. Cancela un permiso, añade dos widgets al primero y cambia su orden. Verifica el icono, la cifra, la altura y el desplazamiento de las listas. Cierra el panel, vuelve a abrirlo y comprueba que quitar un widget no afecta al segundo grupo ni al escritorio.
+39. En los temas claro y oscuro, abre la lista de accesos, busca hasta dejar una sola coincidencia y después ninguna. Revisa el texto, los estados de selección y el teclado en horizontal. Prueba también los diálogos de widgets y carpetas.
+40. Como launcher predeterminado, asigna una acción publicada por una aplicación y otra del perfil de trabajo. Reinicia, prueba ambas y pausa el perfil de trabajo. Comprueba que no se abre la cuenta personal. Vuelve a probar sin ser launcher predeterminado.
+41. Prueba Alarmas con y sin actividad pública, Cámara, Voz, Calendario, Ajustes, Google, Buscar apps, una app y un grupo de widgets. Verifica el margen al 0 %, 100 % y 170 % con gestos y navegación por botones. Comprueba que puedes tocar la fila inferior sin interceptar el gesto de inicio.

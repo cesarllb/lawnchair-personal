@@ -33,8 +33,22 @@ def verify(apk, work):
         dex = apk.extract(f"classes{index}.dex", work)
         return subprocess.check_output([tool, "-d", dex], encoding="utf-8", errors="replace")
 
-    ordered(method(read(7), "DeviceProfile.updateHotseatSizes"), "DockMetrics;.row:",
-            ".hotseatCellHeightPx:", ".getQsbHeight:", "DockMetrics;.height:", ".hotseatBarSizePx:")
+    launcher = read(7)
+    sizes = method(launcher, "DeviceProfile.updateHotseatSizes")
+    ordered(sizes, ".getHotseatBottomFactor:", "move v9, v8", ".isVerticalBarLayout:",
+            ".isQsbInline:", ".isQsbOnTop:", "DockMetrics;.row:", ".hotseatCellHeightPx:",
+            "instance-of v0, v2, Lapp/lawnchair/hotseat/QuickHotseat;", "if-eqz v0,",
+            "QuickGeometry;.<init>:", "QuickGeometry;.bottom:", ".hotseatBarBottomSpacePx:",
+            "move v3, v4", "goto ", ".getQsbHeight:", "DockMetrics;.height:", ".hotseatBarSizePx:")
+    native = sizes.split("instance-of v0, v2, Lapp/lawnchair/hotseat/QuickHotseat;")[1]
+    assert "QuickGeometry;" not in destination(native, "if-eqz v0,")
+    ordered(method(launcher, "DeviceProfile.updateInsets"), ".set:", ".quickGeometry:", "if-eqz",
+            ".hotseatBarSizePx:", "if-lez", "sub-int/2addr", "QuickGeometry;.bottom:",
+            ".hotseatBarBottomSpacePx:", "add-int/2addr", ".hotseatBarSizePx:")
+    ordered(method(launcher, "Hotseat.onMeasure"), ".quickGeometry:", "if-eqz", "QuickGeometry;.height:",
+            "goto ", ".getQsbHeight:", "PillSlot;.measure:")
+    ordered(method(launcher, "Hotseat.onLayout"), ".quickGeometry:", "if-eqz", "QuickGeometry;.layout:",
+            "return-void", "PillSlot;.layout:")
     screens = read(14)
     outer = method(screens, "DockPreferencesKt.DockPreferencesPreview$lambda$0$0")
     assert ".clipToBottomPercentage:" not in outer and ".DummyLauncherBox:" not in outer
@@ -67,6 +81,8 @@ def verify(apk, work):
     ordered(method(surfaces, "SurfaceEditor.redirectDock"),
             ".createIntent:", ".fromEffects:", ".startActivity:")
     helper = read(25)
+    ordered(method(helper, "QuickGeometry.layout"), ".getParent:", ".getWidth:", ".getHeight:",
+            ".bottom:", ".getPaddingBottom:", ".measure:", ".layout:")
     ordered(method(helper, "DockSample.onMeasure"), ".findViewById:", ".setVisibility:", ".measure:",
             ".getMeasuredHeight:", ".setMeasuredDimension:")
     ordered(method(helper, "PreferenceTabs.row"), ".rememberSaveable:", ".getIntValue:", ".preferenceTabRow:")

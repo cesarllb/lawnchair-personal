@@ -28,13 +28,7 @@ final class FolderTheme {
     FolderTheme(Context c) {
         context = c;
         density = c.getResources().getDisplayMetrics().density;
-        TypedValue color = new TypedValue();
-        boolean dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
-        if (c.getTheme().resolveAttribute(android.R.attr.colorBackground, color, true)
-                && color.type >= TypedValue.TYPE_FIRST_COLOR_INT && color.type <= TypedValue.TYPE_LAST_COLOR_INT) {
-            dark = android.graphics.Color.luminance(color.data) < .35f;
-        }
+        boolean dark = isDark(c);
         surface = dark ? 0xff19191f : 0xfffaf8ff;
         card = dark ? 0xff28282f : 0xffefedf5;
         segment = dark ? 0xff303038 : 0xffe8e5f0;
@@ -44,8 +38,19 @@ final class FolderTheme {
         onAccent = dark ? 0xff2d2055 : 0xffffffff;
         selected = dark ? 0xff433960 : 0xffe6ddff;
         line = dark ? 0xff393841 : 0xffded9e7;
-        muted = dark ? 0xff888592 : 0xff777281;
-        ripple = dark ? 0x23f2edff : 0x1d47297f;
+        muted = dark ? 0xffa7a3b2 : 0xff665f70;
+        ripple = dark ? 0x16f2edff : 0x1d47297f;
+    }
+
+    static boolean isDark(Context c) {
+        TypedValue color = new TypedValue();
+        boolean dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        if (c.getTheme().resolveAttribute(android.R.attr.colorBackground, color, true)
+                && color.type >= TypedValue.TYPE_FIRST_COLOR_INT && color.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+            dark = android.graphics.Color.luminance(color.data) < .35f;
+        }
+        return dark;
     }
 
     int dp(float n) { return Math.round(density * n); }
