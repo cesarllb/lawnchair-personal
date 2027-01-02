@@ -131,7 +131,7 @@ public class Check {
                 shortcut.setIconAndLabelFor(image,text);
                 shortcut.setIconAndContentDescriptionFor(image);
                 var action=shortcut.createAccessibilityAction(launcher);
-                assert text.label.equals(lang.startsWith("es")?"Doble toque":"Double tap");
+                assert text.label.equals(lang.startsWith("es")?"Gestos de la app":"App gestures");
                 assert action.id==13 && text.label.equals(action.label) && image.label.equals(action.label);
             }
             int before=AppDoubleTap.clicks;

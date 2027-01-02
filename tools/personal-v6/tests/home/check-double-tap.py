@@ -46,6 +46,19 @@ public class MotionEvent {
     public int getToolType(int i){return tool;}
     public float getX(){return x;}
     public float getY(){return y;}
+    public static MotionEvent obtain(long down,long now,int action,float x,float y,int flags){
+        MotionEvent e=new MotionEvent();
+        e.down=down;e.action=action;e.x=(int)x;e.y=(int)y;e.flags=flags;return e;
+    }
+}''')
+    stub('android.view.HapticFeedbackConstants', '''
+public class HapticFeedbackConstants { public static final int LONG_PRESS=0; }''')
+    stub('android.view.ViewParent', '''
+public class ViewParent {
+    public boolean reserved;
+    public void requestDisallowInterceptTouchEvent(boolean hold){
+        assert reserved!=hold;reserved=hold;
+    }
 }''')
     stub('android.view.ViewConfiguration', '''
 public class ViewConfiguration {
@@ -62,6 +75,16 @@ public class View {
     public String app="music";
     public boolean configured=true, available=true, allowPost=true;
     public int clicks,runs;
+    public boolean hold, canShow=true, longClickable=true;
+    public int shows,hides,haptics,menus;
+    public final ViewParent parent=new ViewParent();
+    public ViewParent getParent(){return parent;}
+    public boolean isLongClickable(){return longClickable;}
+    public boolean performHapticFeedback(int type){haptics++;return true;}
+    public boolean performLongClick(){
+        assert !parent.reserved && shows==hides;
+        menus++;return true;
+    }
     public Object tag=new Object();
     public android.content.Context context=new android.content.Context();
     public boolean isAttachedToWindow(){return attached;}
@@ -89,6 +112,21 @@ public class View {
     }
     public boolean performClick(){clicks++;return true;}
 }''')
+    stub('app.lawnchair.personal.HoldPreview', '''
+import android.view.View;
+final class HoldPreview {
+    final View cell;
+    HoldPreview(View v){cell=v;v.shows++;}
+    static boolean enabled(View v,String key){return v.hold;}
+    static HoldPreview show(View v,String key){
+        assert key.equals(v.app) && v.shows==v.hides;
+        return enabled(v,key)&&v.canShow ? new HoldPreview(v) : null;
+    }
+    void hide(){
+        assert cell.hides<cell.shows;
+        cell.hides++;
+    }
+}''')
     stub('app.lawnchair.personal.AppDoubleTap', '''
 import android.view.View;
 public class AppDoubleTap {
@@ -113,13 +151,38 @@ public class Probe extends View {
     boolean event(int action) {
         if(action==ACTION_DOWN)e.down=now;
         e.action=action;
+        boolean showing=shows>hides;
         state=DoubleTapGesture.touch(this,e,state);
         boolean consumed=state!=null && state.consumed();
-        assert !consumed || action==ACTION_UP;
+        assert !consumed || action==ACTION_UP || showing;
         return consumed;
     }
     void cancel(){if(state!=null)state.cancel();state=null;}
     @Override public boolean performClick(){cancel();return super.performClick();}
+    @Override public boolean performLongClick(){
+        if(state!=null&&state.previewLongPress()){
+            assert state.swipeCancel().action==ACTION_CANCEL;
+            return true;
+        }
+        cancel();
+        return super.performLongClick();
+    }
+    static Probe icon(boolean withDouble){
+        Probe p=new Probe();p.configured=withDouble;p.hold=true;return p;
+    }
+    void press(boolean preview){
+        assert !event(ACTION_DOWN);
+        advance(375); // Launcher helper can fire before the framework timer.
+        int opened=shows, oldMenus=menus;
+        assert performLongClick();
+        assert shows==opened+(preview?1:0) && menus==oldMenus+(preview?0:1);
+        assert parent.reserved==preview && shows==haptics;
+        assert queued==null;
+    }
+    void release(){
+        assert event(ACTION_UP);
+        assert !parent.reserved && shows==hides && queued==null;
+    }
     void tap(boolean handled){
         event(ACTION_DOWN); advance(40);
         assert event(ACTION_UP)==handled;
@@ -128,8 +191,83 @@ public class Probe extends View {
     void check(int single,int action){
         advance(1000);
         assert clicks==single && runs==action && queued==null : clicks+"/"+runs;
+        assert !parent.reserved && shows==hides;
+    }
+    static void holds(){
+        for(boolean both:new boolean[]{false,true}){
+            Probe tap=icon(both);
+            tap.tap(both); // No delay when preview is the only enabled action.
+            tap.check(1,0);
+            Probe pair=icon(both);
+            pair.tap(both);pair.advance(60);pair.tap(both);
+            pair.check(both?0:2,both?1:0);
+            for(int gap:new int[]{10,1200,1500,1501}){
+                Probe p=icon(both);
+                p.press(true);
+                assert p.performLongClick() && p.shows==1; // both timers
+                p.advance(3000);p.e.x+=7;
+                assert !p.event(ACTION_MOVE) && p.hides==0;
+                p.release();p.advance(gap);
+                p.press(gap>1500);
+                if(gap>1500)p.release();
+                else {
+                    assert !p.event(ACTION_UP);
+                    p.press(true);p.release(); // shortcut is one-shot
+                }
+                p.check(0,0);
+            }
+            Probe drag=icon(both);
+            drag.press(true);drag.e.y+=9;
+            assert drag.event(ACTION_MOVE) && drag.menus==1;
+            assert !drag.event(ACTION_MOVE) && !drag.event(ACTION_CANCEL);
+            assert drag.menus==1;drag.check(0,0);
+            Probe swipe=icon(both);
+            assert !swipe.event(ACTION_DOWN);swipe.e.x+=9;
+            assert !swipe.event(ACTION_MOVE);
+            swipe.performLongClick();
+            assert swipe.shows==0 && swipe.menus==1;
+            swipe.check(0,0);
+            Probe failed=icon(both);
+            failed.canShow=false;failed.press(false);failed.check(0,0);
+            Probe recycled=icon(both);
+            recycled.press(true);recycled.release();recycled.tag=new Object();
+            recycled.press(true);recycled.release();recycled.check(0,0);
+        }
+        Probe second=icon(true);second.tap(true);second.advance(80);
+        second.press(false);second.check(0,0);
+        for(int i=0;i<8;i++){
+            Probe p=icon(false);
+            switch(i){
+                case 0:p.app=null;break;
+                case 1:p.e.tool=2;break;
+                case 2:p.e.tool=3;break;
+                case 3:p.context.manager.exploration=true;break;
+                case 4:p.focused=false;break;
+                case 5:p.longClickable=false;break;
+                case 6:p.enabled=false;break;
+                case 7:p.hold=false;break;
+            }
+            p.press(false);p.check(0,0);
+        }
+        for(int i=0;i<8;i++){
+            Probe p=icon(true);p.press(true);
+            switch(i){
+                case 0:assert p.event(ACTION_CANCEL);break;
+                case 1:p.e.count=2;assert p.event(ACTION_POINTER_DOWN);break;
+                case 2:p.cancel();break; // detach, reset, focus or pending-input cancellation
+                case 3:p.tag=new Object();p.e.x+=20;assert p.event(ACTION_MOVE);break;
+                case 4:p.context.manager.exploration=true;assert p.event(ACTION_MOVE);break;
+                case 5:p.e.flags=FLAG_CANCELED;p.release();break;
+                case 6:p.app="new";p.e.x+=20;assert p.event(ACTION_MOVE);break;
+                case 7:p.attached=false;p.release();break;
+            }
+            assert !p.parent.reserved && p.shows==p.hides && p.menus==0;
+            p.context.manager.exploration=false;p.attached=true;p.e.count=1;p.e.flags=0;
+            p.press(true);p.release();p.check(0,0);
+        }
     }
     public static void main(String[] args){
+        holds();
         for(int i=0;i<9;i++){
             Probe p=new Probe();
             switch(i){
@@ -207,7 +345,7 @@ public class Probe extends View {
         }
         Probe far=new Probe();
         far.tap(true);far.advance(60);far.e.y+=60;far.tap(true);far.check(1,0);
-        System.out.println("DoubleTapGesture OK: immediate bypass, timing, fallback, recycle, cancellation and accessibility");
+        System.out.println("DoubleTapGesture OK: timing, preview, native menu and drag, fallback, recycle, cancellation and accessibility");
     }
 }
 '''
@@ -236,7 +374,10 @@ def check_dex(tmp, apk):
     for name in ('reset', 'performClick', 'performLongClick', 'onCancelPendingInputEvents',
                  'onDetachedFromWindow', 'onWindowFocusChanged', 'onVisibilityAggregated'):
         method(name, '.cancelPersonalTap:')
-    for name in ('touch', 'consumed', 'cancel', 'run'):
+    method('performLongClick', 'DoubleTapGesture;.previewLongPress:', 'mShouldHandleIconSwipeTouch',
+           'DoubleTapGesture;.swipeCancel:', '.handleIconSwipeTouchEvent:', '.recycle:', 'return ',
+           '.cancelPersonalTap:', 'TextView;.performLongClick:')
+    for name in ('touch', 'consumed', 'cancel', 'run', 'previewLongPress', 'swipeCancel'):
         assert 'app.lawnchair.personal.DoubleTapGesture.' + name + ':(' in helper
     print('BubbleTextView touch and cancellation hooks verified in DEX 7 and 25')
 

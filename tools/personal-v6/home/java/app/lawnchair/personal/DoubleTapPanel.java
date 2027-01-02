@@ -34,7 +34,8 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
     private final FolderTheme theme;
     private final LinearLayout page;
     private final boolean es;
-    private boolean picking;
+    private boolean picking, hold;
+    private final ScrollView scroll;
     private AppWidgetHost host;
 
     DoubleTapPanel(Launcher home, View source, String key) {
@@ -50,7 +51,7 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         setCanceledOnTouchOutside(true);
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         getWindow().setDimAmount(.44f);
-        ScrollView scroll = new QuickWidgets.WidgetScroll(getContext());
+        scroll = new QuickWidgets.WidgetScroll(getContext());
         scroll.setBackground(theme.box(theme.surface, 28));
         scroll.setClipToOutline(true);
         page = new LinearLayout(getContext());
@@ -89,23 +90,45 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         LinearLayout names = new LinearLayout(getContext());
         names.setPaddingRelative(theme.dp(14), 0, 0, 0);
         names.setOrientation(LinearLayout.VERTICAL);
-        names.addView(theme.text(es ? "Doble toque" : "Double tap", 22, theme.ink, true));
+        names.addView(theme.text(es ? "Gestos de la app" : "App gestures", 22, theme.ink, true));
         names.addView(theme.text(String.valueOf(item.title), 14, theme.quiet, false));
         header.addView(names, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         add(header, 0);
-        add(theme.text(es ? "Un toque abre la app. Dos toques ejecutan la acción elegida."
-                : "Tap to open the app. Double tap to use the selected action.", 14, theme.quiet, false), 16);
-        int action = AppDoubleTap.action(source, key);
+        LinearLayout tabs = new LinearLayout(getContext());
+        tabs.setBackground(theme.box(theme.segment, 24));
+        int inset = theme.dp(4);
+        tabs.setPadding(inset, inset, inset, inset);
+        tab(tabs, es ? "Doble toque" : "Double tap", false);
+        tab(tabs, es ? "Mantener" : "Hold", true);
+        add(tabs, 16);
+        String slot = slot();
+        int action = AppDoubleTap.action(source, slot);
+        boolean available = !hold || AppWindow.supported(home, item);
+        String hint = hold
+                ? (es ? "Mantén pulsado el icono para mirar. Suelta para ocultar."
+                      : "Hold the icon to peek. Release to hide.")
+                : (es ? "Un toque abre la app. Dos toques ejecutan la acción elegida."
+                      : "Tap to open the app. Double tap to use the selected action.");
+        add(theme.text(hint, 14, theme.quiet, false), 14);
         String label = "Widget";
         if (action > 0) {
-            AppWidgetProviderInfo info = DockWidgets.INSTANCE.info(home, key);
+            AppWidgetProviderInfo info = DockWidgets.INSTANCE.info(home, slot);
             label += "\n" + (info == null ? (es ? "No disponible" : "Unavailable")
                     : DockWidgets.INSTANCE.labelForProvider(home, info));
         }
-        option(es ? "Desactivado" : "Off", WidgetSymbol.OFF, action == AppDoubleTap.OFF,
+        String normal = hold ? (es ? "Menú de accesos" : "Shortcut menu")
+                : (es ? "Desactivado" : "Off");
+        option(normal, WidgetSymbol.OFF, action == AppDoubleTap.OFF,
                 () -> choose(AppDoubleTap.OFF));
+        if (hold) {
+            Button app = option(es ? "Vista rápida de la app" : "Live app preview",
+                    WidgetSymbol.WINDOW, action == AppDoubleTap.FLOATING,
+                    () -> choose(AppDoubleTap.FLOATING));
+            app.setEnabled(available);
+            if (!available) app.setTextColor(theme.quiet);
+        }
         option(label, WidgetSymbol.EMPTY, action > 0, this::pick);
-        option(es ? "Ventana flotante" : "Floating window", WidgetSymbol.WINDOW,
+        if (!hold) option(es ? "Ventana flotante" : "Floating window", WidgetSymbol.WINDOW,
                 action == AppDoubleTap.FLOATING, () -> choose(AppDoubleTap.FLOATING));
         if (action > 0) {
             Button change = theme.button(es ? "Cambiar widget" : "Change widget", this::pick);
@@ -113,15 +136,45 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
             change.setBackground(theme.touch(theme.surface, 24));
             add(change, 4);
         }
-        add(theme.text(es ? "La ventana flotante solo se abre si Android y tu dispositivo lo permiten."
-                : "Floating windows require support from Android and your device.", 13, theme.quiet, false), 12);
+        if (hold) {
+            if (!available) add(theme.text(es
+                    ? "Android o esta app no permiten la vista en vivo. Puedes elegir un widget."
+                    : "Android or this app blocks live preview. You can choose a widget instead.",
+                    13, theme.quiet, false), 12);
+            add(theme.text(es
+                    ? "Para abrir el menú, suelta y vuelve a mantener pulsado antes de 1,5 s."
+                    : "For the shortcut menu, release and hold again within 1.5 seconds.",
+                    13, theme.quiet, false), 10);
+        } else {
+            add(theme.text(es ? "La ventana flotante solo se abre si Android y tu dispositivo lo permiten."
+                    : "Floating windows require support from Android and your device.", 13, theme.quiet, false), 12);
+        }
         Button done = theme.button(es ? "Listo" : "Done", this::dismiss);
         done.setBackground(theme.touch(theme.accent, 24));
         done.setTextColor(theme.onAccent);
         add(done, 16);
     }
 
-    private void option(String label, int kind, boolean selected, Runnable choose) {
+    private String slot() { return hold ? HoldPreview.slot(key) : key; }
+
+    private void tab(LinearLayout row, String title, boolean target) {
+        Button tab = theme.button(title, () -> {
+            if (hold == target) return;
+            if (!valid()) { dismiss(); return; }
+            hold = target;
+            render();
+            scroll.scrollTo(0, 0);
+        });
+        boolean selected = hold == target;
+        tab.setSelected(selected);
+        tab.setTextSize(15);
+        tab.setPadding(theme.dp(4), 0, theme.dp(4), 0);
+        tab.setTextColor(selected ? theme.onAccent : theme.ink);
+        tab.setBackground(theme.touch(selected ? theme.accent : theme.segment, 22));
+        row.addView(tab, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+    }
+
+    private Button option(String label, int kind, boolean selected, Runnable choose) {
         Button row = theme.button(label, choose);
         int ink = selected ? theme.accent : theme.ink;
         row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -135,6 +188,7 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
                 selected ? new WidgetSymbol(WidgetSymbol.DONE, ink, theme.dp(22)) : null, null);
         row.setCompoundDrawablePadding(theme.dp(12));
         add(row, kind == WidgetSymbol.OFF ? 16 : 6);
+        return row;
     }
 
     private boolean valid() {
@@ -144,7 +198,7 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
 
     private void choose(int action) {
         if (!valid()) { dismiss(); return; }
-        AppDoubleTap.select(home, key, action);
+        AppDoubleTap.select(home, slot(), action);
         render();
     }
 
@@ -153,7 +207,7 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         if (picking) return;
         picking = true;
         try {
-            DockWidgetPickerActivity.Companion.open$lawnchair(home, key, null);
+            DockWidgetPickerActivity.Companion.open$lawnchair(home, slot(), null);
         } catch (RuntimeException unavailable) {
             picking = false;
             Toast.makeText(home, es ? "No se pudo abrir el selector." : "Could not open the widget picker.",

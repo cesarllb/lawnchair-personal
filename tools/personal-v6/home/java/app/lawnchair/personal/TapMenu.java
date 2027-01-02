@@ -46,24 +46,26 @@ public final class TapMenu extends SystemShortcut {
                 && key.equals(AppDoubleTap.key(source))) AppDoubleTap.edit(source);
     }
 
-    // Personal ships this label for es-ES only. Cover the other Spanish locales
-    // in icon-only, text and accessibility variants, keeping native translations elsewhere.
+    // Keep the same native action ID for existing accessibility bindings.
     private static boolean spanish(Context context) {
         return "es".equals(context.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
 
+    private static String title(Context context) {
+        return spanish(context) ? "Gestos de la app" : "App gestures";
+    }
+
     @Override public void setIconAndLabelFor(View icon, TextView text) {
         super.setIconAndLabelFor(icon, text);
-        if (spanish(text.getContext())) text.setText("Doble toque");
+        text.setText(title(text.getContext()));
     }
 
     @Override public void setIconAndContentDescriptionFor(ImageView icon) {
         super.setIconAndContentDescriptionFor(icon);
-        if (spanish(icon.getContext())) icon.setContentDescription("Doble toque");
+        icon.setContentDescription(title(icon.getContext()));
     }
 
     @Override public AccessibilityAction createAccessibilityAction(Context context) {
-        return spanish(context) ? new AccessibilityAction(label, "Doble toque")
-                : super.createAccessibilityAction(context);
+        return new AccessibilityAction(label, title(context));
     }
 }

@@ -1,4 +1,4 @@
-"""Arm opt-in app double taps downstream of BubbleTextView's swipe filter (DEX 7)."""
+"""Route opt-in app double taps and holds through BubbleTextView (DEX 7)."""
 from pathlib import Path
 import sys
 
@@ -23,9 +23,8 @@ def apply(root):
     sig = f'.method public onTouchEvent({EVENT})Z\n    .locals '
     text = once(text, sig + '2', sig + '3')
     gate = '    .line 710\n    :cond_1\n'
-    # Pass every DOWN/MOVE and all unconfigured taps to the stock implementation.
-    # Only an accepted UP becomes a CANCEL. This prevents Android's own posted
-    # PerformClick, including its sound and accessibility announcement.
+    # Unconfigured icons and ordinary DOWN/MOVE events stay native. Turn an accepted
+    # tap UP or the end of a preview into a CANCEL to prevent Android's posted click.
     text = once(text, gate, gate + f'''    iget-object v0, p0, {FIELD}
     invoke-static {{p0, p1, v0}}, {GESTURE}->touch(Landroid/view/View;{EVENT}{GESTURE}){GESTURE}
     move-result-object v0
@@ -67,9 +66,35 @@ def apply(root):
 .end method
 '''
     # Long clicks can start from either CheckLongPressHelper or the framework.
+    # CheckLongPressHelper calls cancelLongPress() after success. Leave it alone:
+    # it should remove only the native timers, not dismiss the preview.
+    if '.method public performLongClick()' in text:
+        raise ValueError('performLongClick')
+    text += f'''
+.method public performLongClick()Z
+    .locals 2
+    iget-object v0, p0, {FIELD}
+    if-eqz v0, :personal_long_native
+    invoke-virtual {{v0}}, {GESTURE}->previewLongPress()Z
+    move-result v1
+    if-eqz v1, :personal_long_native
+    iget-boolean v1, p0, {CELL}->mShouldHandleIconSwipeTouch:Z
+    if-eqz v1, :personal_preview
+    invoke-virtual {{v0}}, {GESTURE}->swipeCancel(){EVENT}
+    move-result-object v0
+    invoke-direct {{p0, v0}}, {CELL}->handleIconSwipeTouchEvent({EVENT})Z
+    invoke-virtual {{v0}}, {EVENT}->recycle()V
+    :personal_preview
+    const/4 v0, 0x1
+    return v0
+    :personal_long_native
+{cancel}    invoke-super {{p0}}, Landroid/widget/TextView;->performLongClick()Z
+    move-result v0
+    return v0
+.end method
+'''
     # A keyboard or accessibility click also supersedes a pending finger tap.
     for method, access, result in [('performClick', 'public', 'Z'),
-                                   ('performLongClick', 'public', 'Z'),
                                    ('onDetachedFromWindow', 'protected', 'V'),
                                    ('onCancelPendingInputEvents', 'public', 'V')]:
         if f'.method {access} {method}()' in text:

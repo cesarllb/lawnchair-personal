@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.2
+# Actualización de prueba de Personal 8.3
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -19,6 +19,7 @@ python3 tests/folders/check-quick-widgets.py
 python3 tests/folders/check-nested-model.py
 python3 tests/folders/check-nested-moves.py
 python3 tests/home/check-app-double-tap.py
+python3 tests/home/check-app-window.py
 bash tests/check-splat.sh
 bash tests/check-search.sh
 bash tests/check-drawer.sh
@@ -50,26 +51,35 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.2.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.2.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.2.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.2.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.2.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.2.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.2.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.2.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.2.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.2.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.2.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.2.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.2.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.2.apk
-python3 tests/redirect/check.py /ruta/Personal-8.2.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.2.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.2.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.3.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.3.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-8.3.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.3.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.3.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.3.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.3.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.3.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.3.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.3.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.3.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.3.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.3.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.3.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.3.apk
+python3 tests/redirect/check.py /ruta/Personal-8.3.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.3.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.3.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Vista rápida al mantener pulsado un icono en 8.3
+
+Mantén pulsada una app del escritorio o del dock y abre **Gestos de la app → Mantener**. Elige **Widget** para consultar uno durante la pulsación o **Vista rápida de la app** para ver una ventana temporal si está disponible. Al soltar el dedo, la vista se oculta. Para interactuar con el contenido, usa el toque normal o configura **Doble toque** por separado. Cada gesto tiene su propio ajuste para esa app y perfil.
+
+Para recuperar el menú tras ver la vista rápida, suelta y vuelve a mantener pulsado el mismo icono antes de que pasen 1,5 segundos. Para restaurar el comportamiento original, selecciona **Menú de accesos**. También puedes mover el dedo para empezar a arrastrar el icono.
+
+La ventana de la app requiere Android 10 o posterior, aceleración gráfica y permiso del sistema para iniciar esa actividad en una pantalla virtual privada. Muchas instalaciones de Android restringen esa operación. El launcher comprueba la compatibilidad al editar y antes de abrir. Excluye otros perfiles y los modos de actividad que podrían reutilizar una tarea existente. Si la ventana no está disponible, puedes elegir un widget. La vista se libera al perder el foco, cancelar o retirar el icono.
 
 ## Apertura del Estudio de fondos en 8.2
 
@@ -78,7 +88,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.2.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.3.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
@@ -110,7 +120,7 @@ En el modelo se reutiliza el bit 0x40 para la distribución Radial. Si una carpe
 
 ## Doble toque, subcarpetas y widgets en 7.9
 
-Mantén pulsada una aplicación en el escritorio o en la fila de apps del dock y toca **Doble toque**. El ajuste se comparte entre los iconos del mismo componente y perfil. La pulsación larga, el gesto de deslizar y el doble toque sobre un espacio vacío se gestionan por separado.
+Mantén pulsada una aplicación en el escritorio o en la fila de apps del dock y toca **Gestos de la app → Doble toque**. El ajuste se comparte entre los iconos del mismo componente y perfil. La pulsación larga, el gesto de deslizar y el doble toque sobre un espacio vacío se gestionan por separado.
 
 - **Desactivado** mantiene el toque inmediato. Al activar una acción, el primer toque espera el intervalo de doble toque de Android. El teclado y la exploración táctil de TalkBack mantienen el comportamiento habitual.
 - **Widget** abre el selector de proveedores del launcher. Solo se cambia el ajuste cuando se completa la selección y, si corresponde, la configuración. El panel muestra una instancia interactiva, con escucha limitada al tiempo visible. Desactivar el gesto o cambiar a ventana libera esa instancia. Los grupos de la barra y el widget de deslizamiento conservan sus propios identificadores.
@@ -391,3 +401,5 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 61. Abre un grupo con correo y calendario. Prueba un gesto corto, otro rápido, una inversión de dirección, un segundo dedo y un arrastre desde la cabecera con el grupo a media altura. Comprueba que el cierre no abre mensajes y que el mismo acceso recupera los widgets y su orden.
 62. Desplázate dentro del correo y de la lista exterior hasta el principio. Ningún gesto iniciado a media altura debe cerrar el panel. Prueba un gesto nuevo hacia abajo. Repite con el editor abierto, con TalkBack y con las animaciones desactivadas. Revisa Editar, X y Atrás.
 63. Mantén pulsado un espacio libre del escritorio, elige Personalizar y abre Estudio de fondos. Cambia entre Estilos, Ajustar y Biblioteca. Vuelve con Atrás y repite desde la galería. Comprueba que el launcher no se reinicia y que salir sin aplicar mantiene el fondo anterior.
+64. Configura un widget en Mantener y otro en Doble toque. Comprueba que la vista rápida solo se ve mientras pulsas, que al soltar no se abre la aplicación y que el segundo gesto conserva su widget. Repite en el escritorio y en el dock. Vuelve a mantener pulsado antes de 1,5 segundos para recuperar el menú. Prueba también un arrastre y una pérdida de foco.
+65. Si Android permite la vista de una app, mantenla pulsada y comprueba que la ventana desaparece al soltar y que la tarea anterior sigue intacta. Repite con una app incompatible y verifica que la opción queda desactivada y el selector de widgets sigue disponible.

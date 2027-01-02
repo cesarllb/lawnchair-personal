@@ -1,9 +1,14 @@
-"""JVM integration of the actual app tap policy, widget keys and replacement rules."""
+"""JVM gesture policy, widget ownership and replacement. Optional argument: rebuilt APK."""
+import os
 from pathlib import Path
-from subprocess import run
+import shutil
+from subprocess import check_output, run
+import sys
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 kit = Path(__file__).resolve().parents[2]
+home = kit / 'home/java/app/lawnchair/personal'
 personal = 'app.lawnchair.personal.'
 launcher = 'com.android.launcher3.'
 imports = '''
@@ -186,11 +191,21 @@ class QuickShortcuts {
     static boolean editable(View cell,boolean notify){return allow;}
 }''')
     stub(personal + 'NestedFolders', 'class NestedFolders {static boolean es(Context c){return true;}}')
+    # Use the actual slot and enablement policies without booting the UI.
+    preview = (home / 'HoldPreview.java').read_text()
+    policy = preview[preview.index('    static String slot('):preview.index('    static HoldPreview show(')]
+    stub(personal + 'HoldPreview', 'class HoldPreview {\n' + policy + '}')
+    panel = (home / 'DoubleTapPanel.java').read_text()
+    slot = panel[panel.index('    private String slot('):panel.index('    private void tab(')]
     stub(personal + 'DoubleTapPanel', '''
 class DoubleTapPanel {
     static int edits,requests,result,lastId;
     static String lastKey;
-    DoubleTapPanel(Launcher home,View cell,String key){lastKey=key;}
+    final String key;
+    boolean hold;
+    DoubleTapPanel(Launcher home,View cell,String key){lastKey=this.key=key;}
+    String page(boolean peek){hold=peek;return slot();}
+''' + slot + '''
     void edit(){edits++;}
     boolean widget(int id){
         requests++;lastId=id;
@@ -285,12 +300,103 @@ public class Check {
         assert AppWidgetHost.deleted.equals(List.of(101,102,103));
         assert storage.getAll().isEmpty() && !run(duplicate,personal);
     }
+    static void holds(){
+        AppWidgetHost.deleted.clear();
+        AppWidgetHost host=new AppWidgetHost(home,QuickWidgetGroup.TAP_HOST);
+        DockWidgets widgets=DockWidgets.INSTANCE;
+        DoubleTapPanel panel=new DoubleTapPanel(home,source,personal);
+        String peek=panel.page(true), workPeek=HoldPreview.slot(managed);
+        assert peek.equals(personal+":hold") && panel.page(false).equals(personal);
+        assert !peek.equals(workPeek) && !HoldPreview.enabled(source,null);
+        assert QuickWidgetGroup.hostId(peek)==QuickWidgetGroup.TAP_HOST;
+        assert QuickWidgetGroup.hostId(peek+":mode")==0;
+        // Every gesture has its own mode. A cancelled pick must preserve it.
+        select(home,peek,FLOATING);
+        assert !enabled(source,personal) && !run(source,personal) && !run(source,peek);
+        assert HoldPreview.enabled(duplicate,personal) && !HoldPreview.enabled(work,managed);
+        select(home,personal,FLOATING);
+        widgets.replace(home,host,peek,0);
+        assert action(source,personal)==FLOATING && action(source,peek)==FLOATING;
+        widgets.replace(home,host,peek,101);
+        assert action(source,personal)==FLOATING && action(source,peek)==101;
+        assert !storage.getAll().containsKey(peek+":mode");
+        widgets.replace(home,host,personal,102);
+        widgets.replace(home,host,workPeek,103);
+        assert action(duplicate,peek)==101 && action(work,workPeek)==103;
+        assert !enabled(work,managed) && AppWidgetHost.deleted.isEmpty();
+        DoubleTapPanel.result=1;
+        assert run(duplicate,personal) && DoubleTapPanel.lastId==102;
+        select(home,personal,FLOATING);
+        assert AppWidgetHost.deleted.equals(List.of(102)) && action(source,peek)==101;
+        select(home,peek,OFF);
+        assert !HoldPreview.enabled(source,personal) && action(source,personal)==FLOATING;
+        assert AppWidgetHost.deleted.equals(List.of(102,101)) && action(work,workPeek)==103;
+        // A restored duplicate ID must stay live until its final reference is removed.
+        widgets.replace(home,host,managed,103);
+        select(home,workPeek,FLOATING);
+        assert action(work,managed)==103 && action(work,workPeek)==FLOATING;
+        assert AppWidgetHost.deleted.equals(List.of(102,101));
+        select(home,managed,OFF);
+        assert AppWidgetHost.deleted.equals(List.of(102,101,103));
+        select(home,workPeek,OFF);select(home,personal,OFF);
+        assert storage.getAll().isEmpty();
+    }
     public static void main(String[] args){
-        keys();floating();widget();
-        System.out.println("AppDoubleTap OK: profile and component isolation, editing, bounds, fallback, widget replacement and off");
+        keys();floating();widget();holds();
+        System.out.println("AppDoubleTap OK: profiles, independent tap/hold modes, bounds, fallback and widget ownership");
     }
 }
 '''
+
+
+def check_dex(path):
+    tool = shutil.which('dexdump') or Path(os.environ['ANDROID_HOME']) / 'build-tools/37.0.0/dexdump'
+    with ZipFile(path) as apk:
+        dex = apk.extract('classes25.dex', tmp)
+    dump = check_output([tool, '-d', dex], encoding='utf8', errors='replace')
+
+    def method(name, *links):
+        start = dump.index('] ' + personal + name + ':(')
+        body = dump[start:dump.index('      catches ', start)]
+        for link in links:
+            assert link in body, (name, link)
+            body = body.split(link, 1)[1]
+
+    # Follow both pages from the actual launcher popup to the picker and policy.
+    method('TapMenu.onClick', 'AppDoubleTap;.edit:')
+    method('AppDoubleTap.edit', 'QuickShortcuts;.editable:', 'DoubleTapPanel;.edit:')
+    method('DoubleTapPanel.edit', 'DoubleTapPanel;.render:')
+    method('DoubleTapPanel.render', 'DoubleTapPanel;.tab:', 'DoubleTapPanel;.tab:',
+           'DoubleTapPanel;.slot:', 'AppDoubleTap;.action:', 'AppWindow;.supported:')
+    method('DoubleTapPanel.slot', 'DoubleTapPanel;.hold:Z', 'HoldPreview;.slot:')
+    method('DoubleTapPanel.choose', 'DoubleTapPanel;.valid:', 'DoubleTapPanel;.slot:',
+           'AppDoubleTap;.select:', 'DoubleTapPanel;.render:')
+    method('DoubleTapPanel.pick', 'DoubleTapPanel;.valid:', 'DoubleTapPanel;.slot:',
+           'DockWidgetPickerActivity$Companion;.open$lawnchair:')
+    method('HoldPreview.slot', '":hold"')
+    method('HoldPreview.enabled', 'HoldPreview;.slot:', 'AppDoubleTap;.enabled:')
+    method('HoldPreview.show', 'AppDoubleTap;.key:', 'Launcher;.isWorkspaceLocked:',
+           'HoldPreview;.slot:', 'AppDoubleTap;.action:', 'HoldPreview;.attach:', 'HoldPreview;.hide:')
+    method('HoldPreview.attach', 'AppWindow;.<init>:', 'AppWidgetHost;.getAppWidgetIds:',
+           'AppWidgetHost;.createView:', 'AppWidgetHost;.startListening:', 'ViewGroup;.addView:')
+
+    # DEX 7 entry points are checked in check-double-tap.py. Verify the other
+    # end of the bridge, including native drag handoff and both resource owners.
+    method('DoubleTapGesture.touch', 'AppDoubleTap;.enabled:', 'HoldPreview;.enabled:',
+           'DoubleTapGesture;.updatePreview:', 'DoubleTapGesture;.cancel:')
+    method('DoubleTapGesture.interactive', 'AccessibilityManager;.isTouchExplorationEnabled:')
+    method('DoubleTapGesture.previewLongPress', 'HoldPreview;.show:',
+           'ViewParent;.requestDisallowInterceptTouchEvent:')
+    method('DoubleTapGesture.updatePreview', 'DoubleTapGesture;.hidePreview:',
+           'DoubleTapGesture;.cancel:', 'View;.performLongClick:')
+    method('DoubleTapGesture.cancel', 'DoubleTapGesture;.hidePreview:')
+    method('DoubleTapGesture.hidePreview', 'ViewParent;.requestDisallowInterceptTouchEvent:',
+           'HoldPreview;.hide:')
+    method('HoldPreview.hide', 'AppWindow;.release:', 'AppWidgetHost;.stopListening:',
+           'ViewGroup;.removeView:')
+    method('AppWindow.release', 'AppWindow;.close:', 'Surface;.release:')
+    method('AppWindow.close', 'VirtualDisplay;.release:')
+    print('App gesture editor, hold preview, drag handoff and cleanup verified in DEX 25')
 
 
 with TemporaryDirectory(prefix='app-double-tap-') as path:
@@ -299,6 +405,8 @@ with TemporaryDirectory(prefix='app-double-tap-') as path:
     lawnchair()
     stub(personal + 'Check', probe)
     run(['javac', '-encoding', 'UTF-8', '-d', tmp, *tmp.glob('*.java'),
-         kit / 'home/java/app/lawnchair/personal/AppDoubleTap.java',
+         home / 'AppDoubleTap.java',
          kit / 'folders/java/app/lawnchair/personal/QuickWidgetGroup.java'], check=True)
     run(['java', '-ea', '-cp', tmp, personal + 'Check'], check=True)
+    if len(sys.argv) > 1:
+        check_dex(sys.argv[1])
