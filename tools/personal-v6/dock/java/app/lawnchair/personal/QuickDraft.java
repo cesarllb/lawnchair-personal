@@ -1,76 +1,110 @@
 package app.lawnchair.personal;
 
+import static app.lawnchair.personal.QuickAction.SLOTS;
+
+import java.util.Objects;
 import java.util.function.Function;
 
-/**
- * Only the display order moves. Widget host ids, sizes and group membership
- * stay associated with the same logical slot through any number of swaps.
- */
+/** Only the visible prefix changes length. Actions, profile IDs and widget
+ * groups always belong to the same logical slots, even while hidden. */
 final class QuickDraft {
-    static final String ORDER = "slot_order";
-    private static final int COUNT = QuickAction.SLOTS;
-    private final int[] order = new int[COUNT];
-    private final QuickAction[] values = new QuickAction[COUNT];
-    private final String[] initial = new String[COUNT];
-    private final String initialOrder;
-    private int selected;
+    static final String ORDER = "slot_order", COUNT = "slot_count";
+    private static final int LEGACY_SLOTS = 4;
+    private static final String DEFAULT_ORDER = "40123567";
+    private final int[] order = new int[SLOTS];
+    private final QuickAction[] values = new QuickAction[SLOTS];
+    private final String[] initial = new String[SLOTS];
+    private final String initialOrder, initialCount;
+    private int count, selected;
 
     QuickDraft(Function<String, String> read, int position) {
         initialOrder = read.apply(ORDER);
-        for (int i = 0; i < COUNT; i++) {
+        initialCount = read.apply(COUNT);
+        count = visibleCount(initialCount);
+        for (int i = 0; i < SLOTS; i++) {
             order[i] = logical(initialOrder, i);
             initial[i] = read.apply(key(i));
             values[i] = QuickAction.decode(i, initial[i]);
         }
-        select(position);
+        selected = Math.max(0, Math.min(position, count - 1));
     }
 
     static String key(int id) { return "slot_" + id; }
 
-    /** Missing, partial, duplicated and out of range orders all use the original order. */
+    static int visibleCount(String value) {
+        int n = value != null && value.length() == 1 ? value.charAt(0) - '0' : 0;
+        return n >= 1 && n <= SLOTS ? n : LEGACY_SLOTS + 1;
+    }
+
+    /** Read v7.7 orders without writing until Save. Splice the four old IDs
+     * between Google and the three new slots. Reject any partial permutation. */
     static int logical(String order, int position) {
-        if (position < 0 || position >= COUNT) throw new IndexOutOfBoundsException();
-        if (order == null || order.length() != COUNT) return position;
+        if (position < 0 || position >= SLOTS) throw new IndexOutOfBoundsException();
+        int fallback = DEFAULT_ORDER.charAt(position) - '0';
+        int length = order == null ? 0 : order.length();
+        if (length != LEGACY_SLOTS && length != SLOTS) return fallback;
         int seen = 0;
-        for (int i = 0; i < COUNT; i++) {
+        for (int i = 0; i < length; i++) {
             int n = order.charAt(i) - '0';
-            if (n < 0 || n >= COUNT || (seen & (1 << n)) != 0) return position;
+            if (n < 0 || n >= length || (seen & (1 << n)) != 0) return fallback;
             seen |= 1 << n;
+        }
+        if (length == LEGACY_SLOTS) {
+            if (position == 0 || position > LEGACY_SLOTS) return fallback;
+            position--;
         }
         return order.charAt(position) - '0';
     }
 
+    int count() { return count; }
     int selected() { return selected; }
     int group(int position) { return order[position]; }
     QuickAction at(int position) { return values[group(position)]; }
-    void select(int position) {
-        if (position >= 0 && position < COUNT) selected = position;
+
+    void resize(int total) {
+        count = Math.max(1, Math.min(total, SLOTS));
+        selected = Math.min(selected, count - 1);
     }
+
+    void select(int position) {
+        if (position >= 0 && position < count) selected = position;
+    }
+
     void assign(QuickAction value) {
         if (value != null) values[group(selected)] = value;
     }
+
     boolean canMove(int direction) {
-        return (direction == -1 && selected > 0) || (direction == 1 && selected < COUNT - 1);
+        return (direction == -1 && selected > 0) || (direction == 1 && selected < count - 1);
     }
+
     void move(int direction) {
-        if (!canMove(direction)) return;
-        int to = selected + direction, current = order[selected];
-        order[selected] = order[to];
-        order[to] = current;
-        selected = to;
+        if (canMove(direction)) moveTo(selected + direction);
+    }
+
+    void moveTo(int destination) {
+        if (destination < 0 || destination >= count || destination == selected) return;
+        int id = order[selected];
+        if (destination < selected) {
+            System.arraycopy(order, destination, order, destination + 1, selected - destination);
+        } else {
+            System.arraycopy(order, selected + 1, order, selected, destination - selected);
+        }
+        order[destination] = id;
+        selected = destination;
     }
 
     String order() {
-        StringBuilder result = new StringBuilder(COUNT);
+        StringBuilder result = new StringBuilder(SLOTS);
         for (int index : order) result.append(index);
         return result.toString();
     }
 
-    // Do not overwrite a concurrent editor in a second window.
     boolean unchangedSinceOpen(Function<String, String> read) {
-        if (!java.util.Objects.equals(initialOrder, read.apply(ORDER))) return false;
-        for (int i = 0; i < COUNT; i++) {
-            if (!java.util.Objects.equals(initial[i], read.apply(key(i)))) return false;
+        if (!Objects.equals(initialOrder, read.apply(ORDER))
+                || !Objects.equals(initialCount, read.apply(COUNT))) return false;
+        for (int i = 0; i < SLOTS; i++) {
+            if (!Objects.equals(initial[i], read.apply(key(i)))) return false;
         }
         return true;
     }

@@ -18,16 +18,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import app.lawnchair.personal.QuickAction.Kind;
-import app.lawnchair.qsb.LawnQsbLayout;
 import app.lawnchair.qsb.providers.Google;
 import app.lawnchair.ui.preferences.visual.SurfaceEffects;
 import kotlin.jvm.functions.Function1;
 
-/** One search slot. Google stays pinned when an inline taskbar needs horizontal scrolling. */
+/** Every visible position is editable. Narrow taskbars scroll instead of shrinking touch targets. */
 public final class QuickBar extends LinearLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
-    private final ImageView google;
     private final boolean settings;
 
     private static int dp(Context c, float value) {
@@ -44,23 +42,7 @@ public final class QuickBar extends LinearLayout {
         setGravity(Gravity.CENTER_VERTICAL);
         setWillNotDraw(false);
         setPaddingRelative(dp(c, 3), 0, dp(c, 3), 0);
-        google = new ImageView(c);
-        google.setImageResource(Google.INSTANCE.getIcon());
-        google.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int gap = dp(c, 12);
-        google.setPadding(gap, gap, gap, gap);
-        google.setContentDescription(QuickShortcuts.es(c) ? "Buscar en Google" : "Search Google");
-        addView(google, new LayoutParams(dp(c, 48), dp(c, 48)));
-        if (interactive) {
-            touch(google);
-            google.setOnClickListener(v -> QuickShortcuts.google(c));
-            google.setOnLongClickListener(v -> {
-                LawnQsbLayout.activatePill(c, true);
-                return true;
-            });
-        } else if (settings) {
-            google.setContentDescription(QuickShortcuts.es(c) ? "Google fijo" : "Google pinned");
-        } else {
+        if (!interactive && !settings) {
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
         HorizontalScrollView viewport = new HorizontalScrollView(c);
@@ -94,14 +76,6 @@ public final class QuickBar extends LinearLayout {
         paint.setColor(0xff161824);
         paint.setAlpha(tint);
         canvas.drawPath(capsule, paint);
-        float y = getHeight() * .5f;
-        float x = (google.getLeft() + google.getRight()) * .5f;
-        paint.setColor(Color.WHITE);
-        canvas.drawCircle(x, y, Math.min(dp(c, 18), y * .84f), paint);
-        paint.setColor(0x58ffffff);
-        float divider = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? google.getLeft() : google.getRight();
-        paint.setStrokeWidth(dp(c, 1));
-        canvas.drawLine(divider, y - dp(c, 11), divider, y + dp(c, 11), paint);
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
@@ -130,8 +104,8 @@ public final class QuickBar extends LinearLayout {
             box.setPadding(side, dp(c, 6), side, dp(c, 4));
             boolean spanish = QuickShortcuts.es(c);
             TextView help = theme.text(spanish
-                    ? "Google queda fijo. Toca un acceso para cambiarlo o moverlo."
-                    : "Google stays pinned. Tap a shortcut to change or move it.", 14, theme.quiet, false);
+                    ? "Toca un icono para editar la barra. También puedes cambiar Google."
+                    : "Tap any icon to edit the bar, including Google.", 14, theme.quiet, false);
             help.setPadding(0, dp(c, 6), 0, dp(c, 10));
             box.addView(help);
             box.addView(new QuickBar(c, false, true), LayoutParams.MATCH_PARENT, dp(c, 48));
@@ -194,7 +168,7 @@ public final class QuickBar extends LinearLayout {
         }
 
         @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-            if (isAttachedToWindow() && (key == null || QuickDraft.ORDER.equals(key)
+            if (isAttachedToWindow() && (key == null || QuickDraft.ORDER.equals(key) || QuickDraft.COUNT.equals(key)
                     || key.equals(QuickDraft.key(QuickShortcuts.logical(getContext(), slot))))) bind();
         }
 
@@ -205,13 +179,19 @@ public final class QuickBar extends LinearLayout {
 
         private void bind() {
             Context c = getContext();
+            if (slot >= QuickShortcuts.count(c)) {
+                setVisibility(GONE);
+                bound = null;
+                glyph.reset(null);
+                setContentDescription(null);
+                return;
+            }
+            setVisibility(VISIBLE);
             boolean spanish = QuickShortcuts.es(c);
             int group = QuickShortcuts.logical(c, slot);
             QuickAction action = QuickShortcuts.read(c, group);
             bound = action;
-            glyph.kind = action.kind;
-            glyph.setImageDrawable(null);
-            glyph.invalidate();
+            glyph.reset(action.kind);
             int count = action.kind == Kind.WIDGETS ? QuickWidgets.count(c, group) : 0;
             glyph.count = count > 0 ? Integer.toString(count) : null;
             String label = action.kind.label(spanish) + (count == 0 ? "" : " (" + count + ")");
@@ -246,6 +226,25 @@ public final class QuickBar extends LinearLayout {
             badge.setTextAlign(Paint.Align.CENTER);
             badge.setFakeBoldText(true);
             badge.setTextSize(9f);
+        }
+
+        void reset(Kind next) {
+            kind = next;
+            count = null;
+            setImageDrawable(null);
+            if (next == Kind.GOOGLE) {
+                GradientDrawable disc = new GradientDrawable();
+                disc.setShape(GradientDrawable.OVAL);
+                disc.setColor(Color.WHITE);
+                setBackground(disc);
+                int inset = dp(getContext(), 4);
+                setPadding(inset, inset, inset, inset);
+                setImageResource(Google.INSTANCE.getIcon());
+            } else {
+                setBackground(null);
+                setPadding(0, 0, 0, 0);
+            }
+            invalidate();
         }
 
         @Override protected void onDraw(Canvas canvas) {

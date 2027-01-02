@@ -5,6 +5,7 @@ import tempfile
 
 
 source = Path(__file__).resolve().parents[2] / 'folders/java/app/lawnchair/personal/QuickWidgetGroup.java'
+dock = Path(__file__).resolve().parents[2] / 'dock/java/app/lawnchair/personal'
 tmp = tempfile.TemporaryDirectory()
 root = Path(tmp.name)
 
@@ -61,9 +62,10 @@ class Check {
     public static void main(String[] args){
         Set<Integer> hosts=new HashSet<>(Arrays.asList(1029,3405));
         Set<String> keys=new HashSet<>();
-        for(int slot=0;slot<4;slot++){
+        assert QuickAction.SLOTS==8;
+        for(int slot=0;slot<QuickAction.SLOTS;slot++){
             QuickWidgetGroup group=new QuickWidgetGroup(prefs,slot);
-            assert hosts.add(group.hostId());
+            assert group.hostId()==0x517400+slot && hosts.add(group.hostId());
             for(int i=0;i<6;i++){
                 String key=group.key(i);
                 assert keys.add(key) && QuickWidgetGroup.hostId(key)==group.hostId();
@@ -74,8 +76,35 @@ class Check {
             order(group,0,1,2,3,4,5);
         }
         for(String key:new String[]{"dock_widget_first","peek:7","compact_widget:0:order",
-            "compact_widget:0:1:size","compact_widget:0:6","compact_widget:4:0","compact_widget:3-2"})
+            "compact_widget:0:1:size","compact_widget:0:6","compact_widget:8:0","compact_widget:3-2","compact_widget:10:0"})
             assert QuickWidgetGroup.hostId(key)==0;
+        assert hosts.size()==10 && keys.size()==48;
+        // A legacy widget moves one visible position right to make room for Google.
+        Map<String,String> shortcuts=new HashMap<>();
+        shortcuts.put(QuickDraft.ORDER,"3102");
+        QuickDraft draft=new QuickDraft(shortcuts::get,4);
+        assert draft.at(4).kind==QuickAction.Kind.WIDGETS && draft.group(4)==2;
+        draft.moveTo(0);
+        assert draft.group(0)==2 && new QuickWidgetGroup(prefs,draft.group(0)).id(5)==125;
+        draft.resize(8);
+        draft.select(7);
+        draft.assign(QuickAction.of(QuickAction.Kind.WIDGETS));
+        draft.moveTo(1);
+        QuickWidgetGroup last=new QuickWidgetGroup(prefs,draft.group(1));
+        last.resize(3,4);
+        draft.resize(1);
+        shortcuts.put(QuickDraft.ORDER,draft.order());
+        shortcuts.put(QuickDraft.COUNT,"1");
+        shortcuts.put(QuickDraft.key(last.hostId()-0x517400),"WIDGETS");
+        draft=new QuickDraft(shortcuts::get,0);
+        draft.resize(8);
+        assert draft.group(1)==7 && draft.at(1).kind==QuickAction.Kind.WIDGETS;
+        assert last.id(3)==173 && last.size(3)==4 && !QuickWidgetGroup.canRelease(
+                prefs,new AppWidgetHost(173),last.key(3),173);
+        for(int pos=0;pos<8;pos++){
+            QuickWidgetGroup group=new QuickWidgetGroup(prefs,draft.group(pos));
+            for(int i=0;i<6;i++)assert group.id(i)==100+10*draft.group(pos)+i;
+        }
         QuickWidgetGroup g=new QuickWidgetGroup(prefs,1);
         g.resize(4,3);
         g.move(4,-1);g.move(0,-1);
@@ -115,8 +144,9 @@ class Check {
         assert QuickWidgetGroup.heightDp(p,3,1)==316;
         p.minHeight=Integer.MAX_VALUE;
         assert QuickWidgetGroup.heightDp(p,1,0)<=816;
-        System.out.println("Four widget hosts, order, picker cancellation, release guards and sizes OK");
+        System.out.println("Eight widget hosts, legacy migration, hidden groups, picker cancellation, release guards and sizes OK");
     }
 }''')
-subprocess.run(['javac', '-d', root, *root.rglob('*.java'), source], check=True)
+subprocess.run(['javac', '-d', root, *root.rglob('*.java'), source,
+                dock / 'QuickAction.java', dock / 'QuickDraft.java'], check=True)
 subprocess.run(['java', '-ea', '-cp', root, 'app.lawnchair.personal.Check'], check=True)

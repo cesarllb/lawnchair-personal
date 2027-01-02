@@ -158,7 +158,7 @@ def picker(text):
     if-eqz v0, :english
     instance-of v1, p0, {QUICK}
     if-eqz v1, :other_es
-    const-string v0, "Google y accesos"
+    const-string v0, "Barra de accesos"
     goto :mode_label
     :other_es
     if-eqz v2, :wide_es
@@ -170,7 +170,7 @@ def picker(text):
     :english
     instance-of v1, p0, {QUICK}
     if-eqz v1, :other_en
-    const-string v0, "Google & shortcuts"
+    const-string v0, "Shortcut bar"
     goto :mode_label
     :other_en
     if-eqz v2, :wide_en

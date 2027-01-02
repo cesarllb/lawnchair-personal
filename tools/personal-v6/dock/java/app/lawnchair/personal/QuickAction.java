@@ -15,7 +15,8 @@ final class QuickAction {
         SETTINGS("Ajustes del sistema", "System settings"),
         ADD("Añadir acceso", "Add shortcut"),
         APP("Aplicación", "App"),
-        SHORTCUT("Acceso del sistema", "System shortcut");
+        SHORTCUT("Acceso del sistema", "System shortcut"),
+        GOOGLE("Google", "Google");
 
         final String es, en;
 
@@ -29,8 +30,11 @@ final class QuickAction {
         }
     }
 
-    static final int SLOTS = 4;
-    private static final Kind[] DEFAULTS = {Kind.APPS, Kind.CAMERA, Kind.WIDGETS, Kind.ADD};
+    static final int SLOTS = 8;
+    // Keep v7.7's four logical IDs and their widget hosts. Google used to
+    // be outside the editable bar, so it gets the first unused logical ID.
+    private static final Kind[] DEFAULTS = {Kind.APPS, Kind.CAMERA, Kind.WIDGETS, Kind.ADD,
+            Kind.GOOGLE, Kind.ADD, Kind.ADD, Kind.ADD};
 
     final Kind kind;
     final long serial;

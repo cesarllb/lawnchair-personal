@@ -1,72 +1,141 @@
 package app.lawnchair.personal;
 
+import static app.lawnchair.personal.QuickAction.SLOTS;
+
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import app.lawnchair.personal.QuickAction.Kind;
 
-/** Exercise migration, slot ownership and every permutation of the four shortcuts. */
+/** Check the complete legacy order space and every visible insertion for totals 1–8. */
 public final class QuickDraftTest {
-    static final Set<String> permutations = new HashSet<>();
-    static Map<String, String> stored(QuickDraft draft) {
+    private static final long WORK = Integer.MAX_VALUE + 987L;
+    private static final String SHORTCUT = QuickAction.shortcut(WORK, "org.mail", "new:message/📧").encode();
+    private static final String APP = QuickAction.app(WORK, "org.browser/.Main").encode();
+
+    private static Map<String, String> stored(QuickDraft draft) {
         Map<String, String> result = new HashMap<>();
         result.put(QuickDraft.ORDER, draft.order());
-        for (int i = 0; i < 4; i++) result.put(QuickDraft.key(draft.group(i)), draft.at(i).encode());
+        result.put(QuickDraft.COUNT, Integer.toString(draft.count()));
+        for (int i = 0; i < SLOTS; i++) result.put(QuickDraft.key(draft.group(i)), draft.at(i).encode());
         return result;
     }
 
-    static void check(Map<String, String> original, Map<String, String> prefs) {
-        String order = prefs.get(QuickDraft.ORDER);
-        if (!permutations.add(order)) return;
-        for (int pos = 0; pos < 4; pos++) {
-            for (int move : new int[]{-1, 1}) {
-                QuickDraft edit = new QuickDraft(prefs::get, pos);
-                assert stored(edit).equals(prefs);
-                int id = edit.group(pos);
-                assert QuickDraft.logical(order, pos) == id;
-                assert edit.at(pos).encode().equals(original.get(QuickDraft.key(id)));
-                boolean allowed = pos + move >= 0 && pos + move < 4;
-                assert edit.canMove(move) == allowed;
-                edit.move(move);
-                assert edit.selected() == (allowed ? pos + move : pos);
-                assert edit.group(edit.selected()) == id; // widget host follows the item
-                assert edit.unchangedSinceOpen(prefs::get);
-                check(original, stored(edit));
-                if (allowed) edit.move(-move);
-                assert stored(edit).equals(prefs);
-                edit.assign(QuickAction.of(Kind.ADD));
-                for (int i = 0; i < 4; i++) {
-                    String key = QuickDraft.key(i);
-                    assert stored(edit).get(key).equals(i == id ? "ADD" : original.get(key));
+    private static void migration(String order) {
+        Map<String, String> legacy = new HashMap<>();
+        legacy.put(QuickDraft.ORDER, order);
+        legacy.put("slot_0", SHORTCUT);
+        legacy.put("slot_1", "CLOCK");
+        legacy.put("slot_2", "WIDGETS");
+        legacy.put("slot_3", APP);
+        QuickDraft initial = new QuickDraft(legacy::get, 0);
+        assert initial.order().equals("4" + order + "567");
+        assert initial.count() == 5 && initial.at(0).kind == Kind.GOOGLE;
+        for (int i = 0; i < 4; i++) {
+            int id = order.charAt(i) - '0';
+            assert initial.group(i + 1) == id;
+            assert initial.at(i + 1).encode().equals(legacy.get(QuickDraft.key(id)));
+        }
+        for (int i = 5; i < 8; i++) assert initial.at(i).kind == Kind.ADD;
+        assert initial.unchangedSinceOpen(legacy::get);
+        Map<String, String> migrated = stored(initial);
+        assert stored(new QuickDraft(migrated::get, 0)).equals(migrated);
+        assert !initial.unchangedSinceOpen(migrated::get);
+        assert legacy.size() == 5 && legacy.get(QuickDraft.ORDER).equals(order);
+        migrated.put("slot_5", "CAMERA");
+        migrated.put("slot_6", "WIDGETS");
+        migrated.put("slot_7", "VOICE");
+        for (int total = 1; total <= SLOTS; total++) {
+            migrated.put(QuickDraft.COUNT, Integer.toString(total));
+            for (int from = 0; from < total; from++) {
+                QuickDraft draft = new QuickDraft(migrated::get, from);
+                assert draft.count() == total;
+                assert draft.canMove(-1) == (from > 0);
+                assert draft.canMove(1) == (from + 1 < total);
+                assert !draft.canMove(0) && !draft.canMove(2);
+                draft.moveTo(-1);
+                draft.moveTo(total);
+                draft.select(total);
+                assert draft.selected() == from && stored(draft).equals(migrated);
+                for (int to = 0; to < total; to++) {
+                    StringBuilder expected = new StringBuilder(initial.order());
+                    char id = expected.charAt(from);
+                    expected.deleteCharAt(from).insert(to, id);
+                    if (Math.abs(to - from) == 1) draft.move(to - from);
+                    else draft.moveTo(to);
+                    assert draft.order().equals(expected.toString());
+                    assert draft.selected() == to && draft.group(to) == id - '0';
+                    assert draft.unchangedSinceOpen(migrated::get);
+                    Map<String, String> snapshot = stored(draft);
+                    assert stored(new QuickDraft(snapshot::get, to)).equals(snapshot);
+                    snapshot.put(QuickDraft.ORDER, initial.order());
+                    assert snapshot.equals(migrated); // all eight values stay on their IDs
+                    draft.moveTo(from);
+                    assert draft.order().equals(initial.order());
                 }
             }
         }
     }
 
+    private static int permutations(String prefix, String rest) {
+        if (rest.isEmpty()) {
+            if (prefix.length() == 4) migration(prefix);
+            else for (int i = 0; i < SLOTS; i++) assert QuickDraft.logical(prefix, i) == prefix.charAt(i) - '0';
+            return 1;
+        }
+        int count = 0;
+        for (int i = 0; i < rest.length(); i++)
+            count += permutations(prefix + rest.charAt(i), rest.substring(0, i) + rest.substring(i + 1));
+        return count;
+    }
+
     public static void main(String[] args) {
+        assert permutations("", "0123") == 24;
+        assert permutations("", "01234567") == 40320;
         Map<String, String> prefs = new HashMap<>();
         QuickDraft draft = new QuickDraft(prefs::get, 2);
-        assert draft.at(0).kind == Kind.APPS && draft.at(1).kind == Kind.CAMERA;
-        assert draft.at(2).kind == Kind.WIDGETS && draft.at(3).kind == Kind.ADD;
-        for (String invalid : new String[]{null, "", "012", "0122", "4012", "0:23", "12340"}) {
-            for (int i = 0; i < 4; i++) assert QuickDraft.logical(invalid, i) == i;
+        assert draft.count() == 5 && draft.order().equals("40123567");
+        assert draft.at(0).kind == Kind.GOOGLE && draft.at(1).kind == Kind.APPS;
+        assert draft.at(2).kind == Kind.CAMERA && draft.at(3).kind == Kind.WIDGETS && draft.at(4).kind == Kind.ADD;
+        for (String bad : new String[]{null, "", "012", "0122", "4012", "0:23", "12340",
+                "01234560", "12345678", "0123456 ", "012345670"}) {
+            for (int i = 0; i < SLOTS; i++) assert QuickDraft.logical(bad, i) == draft.group(i);
         }
-        draft.move(-1);
-        draft.assign(QuickAction.of(Kind.CLOCK));
-        assert prefs.isEmpty(); // Back without saving
-        assert new QuickDraft(prefs::get, 2).at(2).kind == Kind.WIDGETS;
-        prefs.put("slot_0", QuickAction.shortcut(12, "org.mail", "new:message/📧").encode());
-        prefs.put("slot_1", "CLOCK");
-        prefs.put("slot_2", "WIDGETS");
-        prefs.put("slot_3", QuickAction.app(5, "org.browser/.Main").encode());
-        assert !draft.unchangedSinceOpen(prefs::get);
-        QuickDraft original = new QuickDraft(prefs::get, 0);
-        assert original.order().equals("0123") && original.at(1).kind == Kind.CLOCK;
-        prefs.put(QuickDraft.ORDER, "3102");
-        assert !original.unchangedSinceOpen(prefs::get);
-        check(prefs, prefs);
-        assert permutations.size() == 24;
-        System.out.println("Quick draft OK: 24 orders, 192 moves, widget hosts, profiles, migration, cancel and stale state");
+        for (String bad : new String[]{null, "", "0", "9", "-5", "01", "4 ", "x"})
+            assert QuickDraft.visibleCount(bad) == 5;
+
+        // Google is an ordinary action. Moving or replacing it doesn't pin a new copy.
+        draft.select(0);
+        draft.assign(QuickAction.of(Kind.ADD));
+        draft.resize(Integer.MAX_VALUE);
+        assert draft.count() == 8;
+        for (int i = 0; i < SLOTS; i++) assert draft.at(i).kind != Kind.GOOGLE;
+        draft.select(7);
+        draft.assign(QuickAction.of(Kind.GOOGLE));
+        draft.moveTo(0);
+        assert draft.at(0).kind == Kind.GOOGLE && draft.group(0) == 7 && draft.group(1) == 4;
+        draft.select(7);
+        draft.assign(QuickAction.decode(7, SHORTCUT));
+        draft.select(6);
+        draft.assign(QuickAction.decode(6, APP));
+        String order = draft.order();
+        draft.resize(Integer.MIN_VALUE);
+        assert draft.selected() == 0 && draft.count() == 1 && draft.order().equals(order);
+        assert prefs.isEmpty(); // cancellation never writes the draft
+        prefs = stored(draft);
+        QuickDraft reopened = new QuickDraft(prefs::get, 7);
+        assert reopened.count() == 1 && reopened.selected() == 0;
+        reopened.resize(8);
+        assert reopened.order().equals(order) && reopened.at(0).kind == Kind.GOOGLE;
+        assert reopened.at(6).serial == WORK && reopened.at(6).encode().equals(APP);
+        assert reopened.at(7).serial == WORK && reopened.at(7).encode().equals(SHORTCUT);
+        assert reopened.unchangedSinceOpen(prefs::get);
+        for (String key : prefs.keySet()) {
+            Map<String, String> other = new HashMap<>(prefs);
+            other.remove(key); // includes order, count, and every hidden action
+            assert !reopened.unchangedSinceOpen(other::get);
+        }
+        prefs.put(QuickDraft.COUNT, "2");
+        assert !reopened.unchangedSinceOpen(prefs::get);
+        System.out.println("QuickDraft OK: 24 migrations, 40320 orders, 4896 insertions, resize, profiles and stale saves");
     }
 }

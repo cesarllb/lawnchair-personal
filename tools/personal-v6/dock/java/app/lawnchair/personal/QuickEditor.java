@@ -16,7 +16,9 @@ import android.view.Window;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
-import android.widget.ImageView;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -24,12 +26,11 @@ import android.widget.Toast;
 
 import app.lawnchair.personal.QuickAction.Kind;
 import app.lawnchair.personal.QuickBar.Glyph;
-import app.lawnchair.qsb.providers.Google;
 
 import java.util.EnumMap;
 import java.util.Map;
 
-/** A single four-position draft for Dock settings and long-press on the home screen. */
+/** One resizable draft for Dock settings and long-press on the home screen. */
 final class QuickEditor extends Dialog implements View.OnAttachStateChangeListener {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -42,9 +43,13 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
     private final Glyph[] glyphs = new Glyph[QuickAction.SLOTS];
     private final CharSequence[] names = new CharSequence[QuickAction.SLOTS];
     private final Map<Kind, Tile> tiles = new EnumMap<>(Kind.class);
-    private final TextView number, title, alarmText;
-    private final LinearLayout preview, alarm;
-    private final ImageButton previous, next;
+    private final TextView number, title, alarmText, quantity;
+    private final Drawable[] icons = new Drawable[QuickAction.SLOTS];
+    private final CharSequence[] resolvedNames = new CharSequence[QuickAction.SLOTS];
+    private final QuickAction[] cachedActions = new QuickAction[QuickAction.SLOTS];
+    private final LinearLayout alarm;
+    private final QuickReorder preview;
+    private final TextView fewer, more;
     private final Button clear;
     private int generation;
     private boolean resumed;
@@ -91,7 +96,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         scroll.addView(body, MATCH, WRAP);
         // Keep the selection in view on phones. In landscape the complete form scrolls.
         android.content.res.Configuration config = c.getResources().getConfiguration();
-        boolean compact = config.screenHeightDp < 468 || config.fontScale > 1.45f;
+        boolean compact = config.screenHeightDp < 535 || config.fontScale > 1.35f;
         LinearLayout top = compact ? body : root;
         LinearLayout header = row();
         TextView heading = theme.text(label, 21, theme.ink, true);
@@ -99,6 +104,24 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         header.addView(heading, weight());
         header.addView(icon(FolderTheme.CLOSE, t("Cancelar", "Cancel"), this::cancel), dp(48), dp(48));
         top.addView(header, MATCH, WRAP);
+        LinearLayout count = row();
+        TextView labelCount = theme.text(t("Iconos en la barra", "Icons in the bar"), 15, theme.ink, true);
+        labelCount.setPaddingRelative(0, 0, dp(8), 0);
+        count.addView(labelCount, weight());
+        LinearLayout controls = row();
+        controls.setBackground(theme.box(theme.segment, 28));
+        fewer = countButton(false);
+        more = countButton(true);
+        quantity = theme.text("", 18, theme.ink, true);
+        quantity.setGravity(Gravity.CENTER);
+        quantity.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        controls.addView(fewer, dp(48), dp(48));
+        controls.addView(quantity, dp(34), dp(48));
+        controls.addView(more, dp(48), dp(48));
+        count.addView(controls);
+        top.addView(count, spaced(4));
+        top.addView(theme.text(t("Toca para cambiar. Arrastra para mover.",
+                "Tap to change. Drag to move."), 14, theme.quiet, false), spaced(8));
         preview = bar();
         top.addView(preview, spaced(8));
 
@@ -112,11 +135,6 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         labels.addView(number);
         labels.addView(title);
         current.addView(labels, weight());
-        previous = icon(FolderTheme.NEXT, t("Mover al lugar anterior", "Move to previous position"), () -> move(-1));
-        previous.setRotation(180);
-        next = icon(FolderTheme.NEXT, t("Mover al lugar siguiente", "Move to next position"), () -> move(1));
-        current.addView(previous, dp(48), dp(48));
-        current.addView(next, dp(48), dp(48));
         top.addView(current, spaced(10));
 
         alarm = row();
@@ -136,14 +154,11 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         body.addView(alarm, spaced(8));
 
         heading(body, t("Asignar", "Assign"));
-        boolean large = Math.min(480, config.screenWidthDp) / config.fontScale < 300;
-        if (large) {
-            for (Kind kind : new Kind[]{Kind.APP, Kind.SHORTCUT, Kind.WIDGETS}) choices(body, false, kind);
-        } else choices(body, true, Kind.APP, Kind.SHORTCUT, Kind.WIDGETS);
+        int available = (int) ((Math.min(480, config.screenWidthDp) - 32) / config.fontScale);
+        choices(body, true, available < 326 ? 2 : 4, Kind.GOOGLE, Kind.APP, Kind.SHORTCUT, Kind.WIDGETS);
         heading(body, t("Acciones rápidas", "Quick actions"));
-        choices(body, false, Kind.CLOCK, Kind.CALENDAR);
-        choices(body, false, Kind.CAMERA, Kind.VOICE);
-        choices(body, false, Kind.APPS, Kind.SETTINGS);
+        choices(body, false, available < 260 ? 1 : 2,
+                Kind.CLOCK, Kind.CALENDAR, Kind.CAMERA, Kind.VOICE, Kind.APPS, Kind.SETTINGS);
         root.addView(scroll, new LinearLayout.LayoutParams(MATCH, WRAP, 1f));
 
         LinearLayout footer = row();
@@ -205,21 +220,24 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         return button;
     }
 
-    private LinearLayout bar() {
-        LinearLayout line = row();
-        line.setPadding(dp(4), dp(4), dp(4), dp(4));
-        line.setBackground(theme.box(0xff20212b, 28));
-        ImageView google = new ImageView(c);
-        google.setImageResource(Google.INSTANCE.getIcon());
-        google.setPadding(dp(6), dp(6), dp(6), dp(6));
-        google.setBackground(theme.box(Color.WHITE, 18));
-        google.setContentDescription(t("Google fijo", "Google pinned"));
-        LinearLayout.LayoutParams logo = new LinearLayout.LayoutParams(dp(36), dp(36));
-        logo.setMargins(dp(6), 0, dp(10), 0);
-        line.addView(google, logo);
-        View divider = new View(c);
-        divider.setBackgroundColor(0x58ffffff);
-        line.addView(divider, dp(1), dp(24));
+    private TextView countButton(boolean add) {
+        TextView control = theme.text(add ? "+" : "−", 24, theme.accent, true);
+        control.setGravity(Gravity.CENTER);
+        control.setFocusable(true);
+        control.setBackground(new InsetDrawable(theme.touch(theme.surface, 22), dp(4)));
+        control.setContentDescription(add ? t("Añadir posición", "Add position")
+                : t("Ocultar última posición", "Hide last position"));
+        control.setOnClickListener(v -> {
+            int old = draft.count();
+            draft.resize(old + (add ? 1 : -1));
+            if (draft.count() > old) draft.select(old);
+            refresh();
+        });
+        return control;
+    }
+
+    private QuickReorder bar() {
+        QuickReorder line = new QuickReorder(c, theme, this::move);
         for (int i = 0; i < slots.length; i++) {
             final int position = i;
             FrameLayout slot = slots[i] = new FrameLayout(c);
@@ -230,16 +248,18 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
             });
             Glyph glyph = glyphs[i] = new Glyph(c);
             slot.addView(glyph, new FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER));
-            line.addView(slot, new LinearLayout.LayoutParams(0, dp(48), 1f));
+            line.addSlot(slot);
         }
         return line;
     }
 
-    private void move(int step) {
-        draft.move(step);
+    private void move(int from, int to) {
+        draft.select(from);
+        draft.moveTo(to);
         refresh();
         preview.announceForAccessibility(slots[draft.selected()].getContentDescription());
     }
+
     private void assign(QuickAction action) {
         if (!isShowing()) return;
         draft.assign(action);
@@ -271,16 +291,26 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
                 "Clock unavailable. Choose an app."), Toast.LENGTH_LONG).show();
     }
 
-    private void choices(LinearLayout body, boolean stacked, Kind... kinds) {
-        LinearLayout group = row();
-        for (Kind kind : kinds) {
-            Tile item = new Tile(kind, stacked);
-            tiles.put(kind, item);
+    /** Connected buttons. Round the outside corners, keep the inner seams narrow. */
+    private void choices(LinearLayout body, boolean stacked, int columns, Kind... kinds) {
+        boolean rtl = c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        LinearLayout group = null;
+        for (int i = 0; i < kinds.length; i++) {
+            int col = i % columns;
+            if (col == 0) {
+                group = row();
+                body.addView(group, spaced(i == 0 ? 8 : 4));
+            }
+            boolean left = rtl ? col == columns - 1 : col == 0;
+            boolean right = rtl ? col == 0 : col == columns - 1;
+            boolean top = i < columns, bottom = i >= kinds.length - columns;
+            Tile item = new Tile(kinds[i], stacked);
+            item.corners = new boolean[]{top && left, top && right, bottom && right, bottom && left};
+            tiles.put(kinds[i], item);
             LinearLayout.LayoutParams lp = weight();
-            if (group.getChildCount() > 0) lp.setMarginStart(dp(8));
+            if (col > 0) lp.setMarginStart(dp(4));
             group.addView(item, lp);
         }
-        body.addView(group, spaced(8));
     }
 
     private String label(Kind kind) {
@@ -296,6 +326,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
     private final class Tile extends LinearLayout {
         final Glyph glyph;
         final TextView text, check;
+        boolean[] corners;
         Tile(Kind kind, boolean stacked) {
             super(QuickEditor.this.c);
             setOrientation(stacked ? VERTICAL : HORIZONTAL);
@@ -304,7 +335,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
             setMinimumHeight(dp(stacked ? 75 : 52));
             setFocusable(true);
             glyph = new Glyph(c);
-            glyph.kind = kind;
+            glyph.reset(kind);
             addView(glyph, dp(28), dp(28));
             text = theme.text(label(kind), 14, theme.ink, true);
             text.setGravity(stacked ? Gravity.CENTER : Gravity.START);
@@ -326,7 +357,13 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
 
         void highlight(boolean on) {
             setSelected(on);
-            setBackground(theme.touch(on ? theme.selected : theme.card, 17));
+            GradientDrawable shape = theme.box(on ? theme.selected : theme.card, 0);
+            float[] radii = new float[8];
+            for (int i = 0; i < 4; i++) {
+                radii[i * 2] = radii[i * 2 + 1] = dp(on ? 28 : corners[i] ? 22 : 6);
+            }
+            shape.setCornerRadii(radii);
+            setBackground(new RippleDrawable(ColorStateList.valueOf(theme.ripple), shape, null));
             text.setTextColor(on ? theme.accent : theme.ink);
             if (check != null) check.setVisibility(on ? VISIBLE : GONE);
             glyph.ink.setColor(on || check == null ? theme.accent : theme.quiet);
@@ -336,21 +373,32 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
 
     private void refresh() {
         int version = ++generation;
-        for (int i = 0; i < slots.length; i++) {
+        preview.display(draft.count());
+        quantity.setText(Integer.toString(draft.count()));
+        enable(fewer, draft.count() > 1);
+        enable(more, draft.count() < QuickAction.SLOTS);
+        for (int i = 0; i < draft.count(); i++) {
             int pos = i;
             QuickAction action = draft.at(pos);
             Glyph glyph = glyphs[pos];
-            glyph.setImageDrawable(null);
-            glyph.kind = action.kind;
+            glyph.reset(action.kind);
             int id = draft.group(pos);
             int count = action.kind == Kind.WIDGETS ? QuickWidgets.count(c, id) : 0;
             glyph.count = count > 0 ? String.valueOf(count) : null;
             String fallback = action.kind == Kind.ADD ? t("Vacío", "Empty") : action.kind.label(spanish);
             if (count > 0) fallback += " (" + count + ")";
+            if (cachedActions[id] == action && resolvedNames[id] != null) {
+                describe(pos, resolvedNames[id]);
+                glyph.setImageDrawable(icons[id]);
+                continue;
+            }
             describe(pos, fallback);
             QuickShortcuts.AppReceiver resolved = (name, image) -> {
                 if (version != generation || !isShowing() || draft.at(pos) != action) return;
-                describe(pos, count > 0 ? name + " · " + count : name);
+                cachedActions[id] = action;
+                resolvedNames[id] = count > 0 ? name + " · " + count : name;
+                icons[id] = image;
+                describe(pos, resolvedNames[id]);
                 glyph.setImageDrawable(image);
             };
             if (count > 0) QuickShortcuts.resolveGroup(glyph, id, resolved);
@@ -373,7 +421,7 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
 
     private void select() {
         int pos = draft.selected();
-        for (int i = 0; i < slots.length; i++) {
+        for (int i = 0; i < draft.count(); i++) {
             boolean on = i == pos;
             slots[i].setSelected(on);
             // The preview strip remains dark in both themes.
@@ -385,8 +433,6 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
         Kind active = draft.at(pos).kind;
         number.setText(QuickShortcuts.slotTitle(c, pos));
         title.setText(names[pos]);
-        enable(previous, draft.canMove(-1));
-        enable(next, draft.canMove(1));
         enable(clear, active != Kind.ADD);
         for (Map.Entry<Kind, Tile> item : tiles.entrySet()) item.getValue().highlight(item.getKey() == active);
         alarm.setVisibility(active == Kind.CLOCK ? View.VISIBLE : View.GONE);
@@ -410,7 +456,14 @@ final class QuickEditor extends Dialog implements View.OnAttachStateChangeListen
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         if (!focus) resumed = true;
-        else if (resumed && isShowing()) { resumed = false; refresh(); }
+        else if (resumed && isShowing()) {
+            resumed = false;
+            // Recheck work-profile visibility and widget group contents after any child dialog.
+            java.util.Arrays.fill(cachedActions, null);
+            java.util.Arrays.fill(icons, null);
+            java.util.Arrays.fill(resolvedNames, null);
+            refresh();
+        }
     }
     @Override protected void onStop() {
         generation++;

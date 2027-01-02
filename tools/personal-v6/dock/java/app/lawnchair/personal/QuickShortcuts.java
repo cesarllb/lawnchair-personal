@@ -38,6 +38,10 @@ final class QuickShortcuts {
         return context.getSharedPreferences("dock_quick_v1", Context.MODE_PRIVATE);
     }
 
+    static int count(Context context) {
+        return QuickDraft.visibleCount(prefs(context).getString(QuickDraft.COUNT, null));
+    }
+
     static int logical(Context context, int position) {
         return QuickDraft.logical(prefs(context).getString(QuickDraft.ORDER, null), position);
     }
@@ -56,7 +60,9 @@ final class QuickShortcuts {
         return false;
     }
 
-    static boolean save(View source, boolean home, QuickDraft draft) {
+    // Serialize the compare-and-write so a stale editor cannot overwrite a
+    // simultaneous resize or an edit to one of the temporarily hidden slots.
+    static synchronized boolean save(View source, boolean home, QuickDraft draft) {
         if (!editable(source, home)) return false;
         Context c = source.getContext();
         SharedPreferences store = prefs(c);
@@ -65,7 +71,9 @@ final class QuickShortcuts {
                     : "Shortcuts changed. Reopen the editor.", Toast.LENGTH_SHORT).show();
             return false;
         }
-        SharedPreferences.Editor edit = store.edit().putString(QuickDraft.ORDER, draft.order());
+        SharedPreferences.Editor edit = store.edit()
+                .putString(QuickDraft.COUNT, Integer.toString(draft.count()))
+                .putString(QuickDraft.ORDER, draft.order());
         for (int i = 0; i < QuickAction.SLOTS; i++) {
             edit.putString(QuickDraft.key(draft.group(i)), draft.at(i).encode());
         }
@@ -100,10 +108,12 @@ final class QuickShortcuts {
 
     static void open(View source, int position) {
         Context c = source.getContext();
+        if (position < 0 || position >= count(c)) return;
         int slot = logical(c, position);
         QuickAction action = read(c, slot);
         try {
             switch (action.kind) {
+                case GOOGLE: google(c); return;
                 case ADD: edit(source, true, position); return;
                 case SHORTCUT:
                     if (!QuickSystem.launch(c, action)) unavailable(c);

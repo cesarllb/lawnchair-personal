@@ -36,7 +36,7 @@ def check_picker(code):
     owner = "app.lawnchair.ui.preferences.components.search.DockSearchPreferencesKt."
     title = method(code, owner + "HotseatModePreference$lambda$0$0$0")
     for label in ["Píldora de búsqueda", "Search pill", "Barra grande · Lawnchair", "Full bar · Lawnchair",
-                  "Google y accesos", "Google & shortcuts"]:
+                  "Barra de accesos", "Shortcut bar"]:
         assert label in title, label
     # The extra wide preview must be hidden. Keep the provider group visible
     # and ensure the conditional skips the style group, including its title.
@@ -90,7 +90,19 @@ def check_shortcuts(code):
     assert "QuickSystem;.list:" in method(code, "QuickPicker.load")
     assert "QuickPicker;.show:" in method(code, "QuickEditor.pick")
     assert "QuickWidgets;.configure:" in method(code, "QuickEditor.pick")
-    assert ".move:" in method(code, "QuickEditor.move")
+    move = method(code, "QuickEditor.move")
+    assert move.index(".select:") < move.index(".moveTo:") < move.index(".refresh:")
+    assert "QuickReorder;.<init>:" in method(code, "QuickEditor.bar")
+    gesture = method(code, "QuickReorder.onTouchEvent")
+    assert ".hit:" in gesture and ".reset:" in gesture and ".performClick:" in gesture
+    assert "QuickReorder$Drop;.move:" in gesture and ".shift:" in gesture
+    assert "QuickGrid;.shifted:" in method(code, "QuickReorder.shift")
+    assert "QuickDraft;.resize:" in code and "QuickDraft;.count:" in code
+    assert "slot_count" in code and "slot_order" in code
+    assert "QuickShortcuts;.google:" in method(code, "QuickShortcuts.open")
+    assert "QuickShortcuts;.count:" in method(code, "QuickBar$Shortcut.bind")
+    assert "Google;.getIcon:" in method(code, "QuickBar$Glyph.reset")
+    assert "Google pinned" not in code and "Google stays pinned" not in code
     assert ".nextAlarm:" in method(code, "QuickEditor.select")
     assert ".getNextAlarmClock:" in code and ".getTriggerTime:" in code
     assert "QuickIntents;.open:" in method(code, "QuickEditor.testAlarm")

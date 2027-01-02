@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.7
+# Actualización de prueba de Personal 7.8
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -11,6 +11,7 @@ python3 tests/test.py
 python3 tests/dock/check-preview.py
 python3 tests/dock/check-system.py
 python3 tests/dock/check-intents.py
+python3 tests/dock/check-reorder.py
 python3 tests/folders/check-closing.py
 python3 tests/wall/check.py
 python3 tests/wall/check-performance.py
@@ -39,25 +40,36 @@ javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockS
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
 javac -d "$out" dock/java/app/lawnchair/personal/QuickAction.java tests/dock/QuickActionTest.java
 java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
-javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft}.java tests/dock/QuickDraftTest.java
+javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.7.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-7.7.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.7.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-7.7.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-7.7.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.7.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.7.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-7.7.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.7.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.7.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.7.apk
-python3 tests/redirect/check.py /ruta/Personal-7.7.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.7.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.7.apk
+java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.8.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-7.8.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.8.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-7.8.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-7.8.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.8.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.8.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-7.8.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.8.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.8.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.8.apk
+python3 tests/redirect/check.py /ruta/Personal-7.8.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.8.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.8.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Barra de accesos y widgets en 7.8
+
+Mantén pulsado cualquier icono de la barra, incluido Google, o entra en **Dock → Buscar → Barra de accesos → Editar accesos**. Toca un icono para cambiar su acción. Arrástralo hasta su nueva posición para insertarlo allí. También puedes usar las acciones de accesibilidad de TalkBack o Ctrl y las flechas de dirección. Cuando falta espacio, el editor reparte los iconos en dos filas y la barra del escritorio se desplaza horizontalmente.
+
+Usa **−** y **+** para mostrar entre uno y ocho iconos en total. Al actualizar desde 7.7 aparecen Google y tus cuatro accesos en el orden que tenías. Google puede moverse o sustituirse igual que cualquier otro acceso. Para recuperarlo, elige una posición y toca **Asignar → Google**. Al reducir la cantidad, las últimas posiciones quedan ocultas y reaparecen al ampliarla. **Guardar** aplica el orden, la cantidad y las asignaciones. Cerrar descarta ese borrador.
+
+Cada grupo de widgets conserva su identificador aunque el acceso cambie de posición. Los cambios dentro del grupo se guardan inmediatamente. En **Widgets → Editar**, toca la altura de una tarjeta para elegir entre Automática, Compacta, Media, Grande y Extra grande. La app que ofrece el widget puede limitar su tamaño. El panel y el selector usan controles agrupados, iconos de altura y una marca de selección inspirados en Material 3 Expressive.
+
+Las pruebas automáticas cubren la migración, los gestos con eventos simulados, la distribución y la integración en la APK. Los pasos 49 a 52 requieren comprobar el comportamiento en Android.
 
 ## Barra de Google y Alarmas en 7.7
 
@@ -305,3 +317,7 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 46. Instala sobre la versión 7.6 con una app, un acceso de trabajo y dos grupos de widgets configurados. Mueve los grupos, cierra sin guardar y comprueba el orden inicial. Repite, guarda, reinicia y comprueba el contenido, la numeración y los tamaños.
 47. Prueba Alarmas con un reloj que muestre la lista y otro que solo permita abrir la aplicación. Revisa el día y la hora de la próxima alarma en formatos de 12 y 24 horas. Repite sin alarma programada. Comprueba que ni Probar ni el acceso guardado abren los ajustes de hora o crean una alarma.
 48. Busca una acción por nombre de la app y parte de la acción sin acentos. Revisa los iconos al desplazarte y la tecla de búsqueda con un único resultado. Cambia de tema y de orientación. Con la pantalla de inicio bloqueada, comprueba la protección de la pulsación larga.
+49. Actualiza desde 7.7 con accesos reordenados y un grupo de widgets. Mantén pulsado Google, sustitúyelo por una app y arrastra un acceso entre filas. Comprueba tanto Guardar como cerrar sin guardar.
+50. Baja la cantidad a un icono, guarda y vuelve a ampliarla hasta ocho. Revisa el orden, las asignaciones y los widgets tras reiniciar. Desplaza la barra del escritorio en una pantalla estrecha y vuelve a asignar Google.
+51. Prueba un toque corto, el arrastre con un segundo dedo, la cancelación, las acciones de TalkBack y Ctrl con las flechas. Repite en horizontal, en una interfaz de derecha a izquierda y con animaciones desactivadas.
+52. Abre un grupo vacío y otro con varios widgets. Cambia las cinco alturas, pulsa Listo y vuelve a abrir el grupo. Comprueba los botones y la marca de selección con texto grande y en los dos temas.

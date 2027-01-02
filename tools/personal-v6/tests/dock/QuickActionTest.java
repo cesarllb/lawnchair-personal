@@ -8,7 +8,9 @@ import java.util.Map;
 public final class QuickActionTest {
     public static void main(String[] args) {
         Map<Integer, String> stored = new HashMap<>();
-        Kind[] defaults = {Kind.APPS, Kind.CAMERA, Kind.WIDGETS, Kind.ADD};
+        Kind[] defaults = {Kind.APPS, Kind.CAMERA, Kind.WIDGETS, Kind.ADD,
+                Kind.GOOGLE, Kind.ADD, Kind.ADD, Kind.ADD};
+        assert Kind.GOOGLE.label(true).equals("Google") && Kind.GOOGLE.label(false).equals("Google");
         assert defaults.length == QuickAction.SLOTS;
         for (int slot = 0; slot < defaults.length; slot++) {
             assert QuickAction.decode(slot, stored.get(slot)).kind == defaults[slot];
@@ -16,8 +18,10 @@ public final class QuickActionTest {
         for (Kind kind : Kind.values()) {
             assert !kind.label(true).isEmpty() && !kind.label(false).isEmpty();
             if (kind != Kind.APP && kind != Kind.SHORTCUT) {
-                stored.put(2, QuickAction.of(kind).encode());
-                assert QuickAction.decode(2, stored.get(2)).kind == kind;
+                for (int slot = 0; slot < QuickAction.SLOTS; slot++) {
+                    stored.put(slot, QuickAction.of(kind).encode());
+                    assert QuickAction.decode(slot, stored.get(slot)).kind == kind;
+                }
             }
         }
         String id = "org.example/org.example.Start";
@@ -38,6 +42,12 @@ public final class QuickActionTest {
         assert !saved.encode().equals(QuickAction.shortcut(0, "com.mail", shortcutId).encode());
         assert !saved.encode().equals(QuickAction.shortcut(work, "other", shortcutId).encode());
         assert saved.encode().indexOf(1) < 0;
+        for (int slot = 0; slot < QuickAction.SLOTS; slot++) {
+            assert QuickAction.decode(slot, saved.encode()).encode().equals(saved.encode());
+            assert QuickAction.decode(slot, app.encode()).encode().equals(app.encode());
+        }
+        assert QuickAction.decode(4, "ADD").kind == Kind.ADD;
+        assert QuickAction.decode(7, "GOOGLE").kind == Kind.GOOGLE;
         for (String bad : new String[]{"APP", "APP:", "APP:-4:pkg/App", "APP:not-an-id:pkg/App",
                 "SHORTCUT", "SHORTCUT:1", "SHORTCUT:-1:pkg:YQ", "SHORTCUT:1:pkg:", "SHORTCUT:2::YQ",
                 "SHORTCUT:1:pkg:^^", "SHORTCUT:1:pkg:ab:c", "SHORTCUT:x:pkg:YQ",

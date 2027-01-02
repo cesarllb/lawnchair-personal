@@ -32,7 +32,7 @@ public final class QuickWidgetGroup {
         if (key == null || key.length() != prefix + 3 || !key.startsWith(PREFIX)
                 || key.charAt(prefix + 1) != ':') return 0;
         int slot = key.charAt(prefix) - '0', item = key.charAt(prefix + 2) - '0';
-        return slot >= 0 && slot < 4 && item >= 0 && item < LIMIT ? FIRST_HOST + slot : 0;
+        return slot >= 0 && slot < QuickAction.SLOTS && item >= 0 && item < LIMIT ? FIRST_HOST + slot : 0;
     }
 
     // The order string contains one digit per occupied slot, never a widget ID.
