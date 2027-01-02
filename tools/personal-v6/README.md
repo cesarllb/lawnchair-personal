@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.0
+# Actualización de prueba de Personal 8.1
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -32,6 +32,9 @@ python3 tests/folders/check-session.py
 python3 tests/folders/check-art.py
 python3 tests/folders/check-icons.py
 python3 tests/folders/check-radial.py
+javac -d "$out" folders/java/app/lawnchair/personal/WidgetPull.java tests/folders/WidgetPullTest.java
+java -ea -cp "$out" app.lawnchair.personal.WidgetPullTest
+python3 tests/folders/check-widget-pull.py
 python3 tests/folders/check-tabs.py
 javac -d "$out" folders/java/app/lawnchair/personal/FolderSizes.java tests/folders/FolderSizesTest.java
 java -ea -cp "$out" app.lawnchair.personal.FolderSizesTest
@@ -47,26 +50,32 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.0.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.0.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.0.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.0.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.0.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.0.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.0.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.0.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.0.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.0.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.0.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.0.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.0.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.0.apk
-python3 tests/redirect/check.py /ruta/Personal-8.0.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.0.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.0.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.1.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.1.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.1.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.1.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.1.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.1.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.1.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.1.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.1.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.1.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.1.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.1.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.1.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.1.apk
+python3 tests/redirect/check.py /ruta/Personal-8.1.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.1.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.1.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Cerrar la lista de widgets en 8.1
+
+Abre un grupo desde la barra de accesos y desliza hacia abajo sobre el tirador o la cabecera. El panel sigue el dedo y se cierra con un gesto rápido o un arrastre largo. Si lo sueltas pronto o inviertes la dirección, vuelve a su posición. Al tocar de nuevo el acceso, aparecen los mismos widgets con sus tamaños y orden.
+
+Un gesto que empieza sobre el contenido solo puede cerrar el panel cuando el grupo y la lista del widget situado bajo el dedo están al principio. Si llegas al principio durante el desplazamiento, levanta el dedo y vuelve a deslizar. Los botones y los deslizadores conservan sus controles. Durante la edición y la exploración táctil de TalkBack están disponibles la X y Atrás.
 
 ## Carpetas en el escritorio en 8.0
 
@@ -369,3 +378,5 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 58. En Radial, gira en ambos sentidos y comprueba las notificaciones y los accesos después de soltar. Toca para frenar, arrastra cruzando el centro y cancela con otro dedo. Abre la carpeta desde el centro, entra en una subcarpeta y verifica los widgets. Repite con animaciones desactivadas.
 59. Mantén pulsada la rueda para cambiar de tamaño o moverla. En una carpeta de 1 × 1 prueba el gesto de portada. Verifica la exploración táctil y que una carpeta previamente configurada con apertura circular se abra de forma normal.
 60. Prueba Pila y Protagonista en los puntos de solapamiento y las zonas visibles de las apps posteriores. Prueba Arco y Pila en horizontal. Compara los indicadores de página con la silueta y la vista del Estudio.
+61. Abre un grupo con correo y calendario. Prueba un gesto corto, otro rápido, una inversión de dirección, un segundo dedo y un arrastre desde la cabecera con el grupo a media altura. Comprueba que el cierre no abre mensajes y que el mismo acceso recupera los widgets y su orden.
+62. Desplázate dentro del correo y de la lista exterior hasta el principio. Ningún gesto iniciado a media altura debe cerrar el panel. Prueba un gesto nuevo hacia abajo. Repite con el editor abierto, con TalkBack y con las animaciones desactivadas. Revisa Editar, X y Atrás.

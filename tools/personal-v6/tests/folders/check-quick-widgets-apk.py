@@ -42,7 +42,20 @@ def check(picker, panel):
     method(panel, 'QuickWidgets.updateSize', '.getWidth:', '.getHeight:', '.SDK_INT:',
            '.updateAppWidgetSize:', '.updateAppWidgetSize:')
     method(panel, 'QuickWidgets.onActivityResumed', '.picking:', '.isShowing:', '.editable:', '.render:')
-    method(panel, 'QuickWidgets.onStop', '.unregisterActivityLifecycleCallbacks:', '.stopHost:')
+    method(panel, 'QuickWidgets.onStop', '.unregisterActivityLifecycleCallbacks:', '.cancel:',
+           '.setTranslationY:', '.resetPull:', '.stopHost:')
+    method(panel, 'QuickWidgets.canPull', '.editing:', '.picking:', '.isTouchExplorationEnabled:',
+           '.getLocationInWindow:', 'QuickWidgets$WidgetScroll;.atTop:')
+    method(panel, 'QuickWidgets$WidgetScroll.atTop', '.canScrollVertically:', 'AbsSeekBar;',
+           'Button;', 'ImageButton;', '.getChildAt:', '.getScrollY:', '.atTop:')
+    method(panel, 'QuickWidgets.dispatchTouchEvent', '.canPull:', 'WidgetPull;.begin:',
+           'VelocityTracker;.obtain:', 'WidgetPull;.move:', 'MotionEvent;.obtain:', '.setAction:',
+           'Dialog;.dispatchTouchEvent:', 'MotionEvent;.recycle:', 'WidgetPull;.distance:',
+           '.setTranslationY:', '.computeCurrentVelocity:', '.getYVelocity:', 'WidgetPull;.finish:',
+           '.resetPull:', '.settle:')
+    method(panel, 'QuickWidgets.resetPull', 'VelocityTracker;.recycle:', 'WidgetPull;.reset:')
+    method(panel, 'QuickWidgets.settle', '.areAnimatorsEnabled:', '.translationY:',
+           '.setDuration:', '.withEndAction:', '.start:')
     method(panel, 'QuickWidgets.stopHost', '.stopListening:')
     method(panel, 'QuickWidgetGroup.canRelease', '.hostId:', '.id:', '.getAppWidgetIds:')
     method(panel, 'QuickWidgets$WidgetScroll.onInterceptTouchEvent', '.canScrollVertically:',

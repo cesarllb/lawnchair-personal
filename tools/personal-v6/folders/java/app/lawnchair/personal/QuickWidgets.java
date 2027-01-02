@@ -1,5 +1,6 @@
 package app.lawnchair.personal;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Application;
 import android.app.Dialog;
@@ -20,10 +21,14 @@ import android.text.TextUtils;
 import android.util.SizeF;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.accessibility.AccessibilityManager;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.AbsSeekBar;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -52,6 +57,11 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     private final String[] sizes;
     private final LinearLayout page;
     private final ScrollView scroll;
+    private final LinearLayout sheet;
+    private final WidgetPull pull;
+    private final int[] origin = new int[2];
+    private VelocityTracker velocity;
+    private boolean captured, settling;
     private final TextView subtitle;
     private final Button mode, add;
     private AppWidgetHost host;
@@ -130,7 +140,8 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         window.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         window.setDimAmount(.42f);
-        LinearLayout root = new LinearLayout(c) {
+        pull = new WidgetPull(ViewConfiguration.get(c).getScaledTouchSlop(), theme.density);
+        sheet = new LinearLayout(c) {
             @Override protected void onMeasure(int w, int h) {
                 int available = getResources().getConfiguration().screenHeightDp;
                 int max = dp(Math.min(760, Math.max(196, available - (available < 460 ? 16 : 56))));
@@ -138,20 +149,20 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                 super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
             }
         };
-        root.setOrientation(LinearLayout.VERTICAL);
-        if (Build.VERSION.SDK_INT >= 29) root.setForceDarkAllowed(false);
-        root.setPadding(0, dp(compact ? 4 : 10), 0, dp(compact ? 4 : 10));
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        if (Build.VERSION.SDK_INT >= 29) sheet.setForceDarkAllowed(false);
+        sheet.setPadding(0, dp(compact ? 4 : 10), 0, dp(compact ? 4 : 10));
         float corner = dp(28);
         GradientDrawable surface = theme.box(theme.surface, 0);
         surface.setCornerRadii(new float[]{corner, corner, corner, corner, 0, 0, 0, 0});
-        root.setBackground(surface);
+        sheet.setBackground(surface);
         if (!compact) {
             View handle = new View(c);
             handle.setBackground(theme.box(theme.muted, 3));
             handle.setAlpha(.55f);
             LinearLayout.LayoutParams handleSize = new LinearLayout.LayoutParams(dp(32), dp(4));
             handleSize.gravity = Gravity.CENTER_HORIZONTAL;
-            root.addView(handle, handleSize);
+            sheet.addView(handle, handleSize);
         }
         LinearLayout header = row();
         header.setPaddingRelative(dp(18), dp(compact ? 0 : 8), dp(8), dp(compact ? 4 : 10));
@@ -172,7 +183,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         mode.setPadding(dp(narrow ? 12 : 16), dp(4), dp(narrow ? 12 : 16), dp(4));
         header.addView(mode);
         header.addView(symbol(FolderTheme.CLOSE, str("Cerrar", "Close"), this::dismiss), dp(48), dp(48));
-        root.addView(header, MATCH, WRAP);
+        sheet.addView(header, MATCH, WRAP);
         notice = configuring ? theme.text(str("Los cambios en los widgets se guardan al momento.",
                 "Changes to widgets are saved immediately."), 13, theme.quiet, false) : null;
         if (notice != null) notice.setPadding(dp(6), 0, dp(6), dp(10));
@@ -180,7 +191,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         page = column();
         page.setPadding(dp(12), 0, dp(12), dp(2));
         scroll.addView(page, MATCH, WRAP);
-        root.addView(scroll, new LinearLayout.LayoutParams(MATCH, WRAP, 1));
+        sheet.addView(scroll, new LinearLayout.LayoutParams(MATCH, WRAP, 1));
         add = button(str("Añadir widget", "Add widget"), () -> pick(group.empty(), 0));
         add.setCompoundDrawablesRelative(glyph(WidgetSymbol.PLUS, theme.onAccent, 21), null, null, null);
         add.setCompoundDrawablePadding(dp(8));
@@ -191,8 +202,8 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP, WRAP);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         lp.setMargins(dp(12), dp(6), dp(12), dp(compact ? 0 : 4));
-        root.addView(add, lp);
-        setContentView(root);
+        sheet.addView(add, lp);
+        setContentView(sheet);
     }
 
     private LinearLayout column() {
@@ -239,6 +250,85 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         return button;
     }
 
+    // The dialog's coordinates stay fixed while the sheet follows the finger.
+    // Decide scroll ownership on DOWN, before a widget can hit its top edge.
+    private boolean canPull(MotionEvent event) {
+        if (editing || picking >= 0 || event.getPointerCount() != 1) return false;
+        AccessibilityManager access = getContext().getSystemService(AccessibilityManager.class);
+        if (access != null && access.isTouchExplorationEnabled()) return false;
+        sheet.getLocationInWindow(origin);
+        float x = event.getX() - origin[0], y = event.getY() - origin[1];
+        return x >= 0 && y >= 0 && x < sheet.getWidth() && y < sheet.getHeight()
+                && WidgetScroll.atTop(sheet, x, y);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (settling) return true;
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (captured) sheet.setTranslationY(0);
+            resetPull();
+            if (canPull(event)) {
+                pull.begin(event.getX(), event.getY(), true);
+                velocity = VelocityTracker.obtain();
+            }
+        }
+        if (velocity == null) return super.dispatchTouchEvent(event);
+        if (action == MotionEvent.ACTION_CANCEL || event.getPointerCount() != 1 || editing || picking >= 0) {
+            boolean owned = captured;
+            resetPull();
+            if (!owned) return super.dispatchTouchEvent(event);
+            settle(false);
+            return true;
+        }
+        velocity.addMovement(event);
+        if ((action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP)
+                && pull.move(event.getX(), event.getY())) {
+            if (!captured) {
+                // Cancel the child's press exactly once so releasing a dragged
+                // mail row, for example, can't also launch that message.
+                captured = true;
+                MotionEvent cancel = MotionEvent.obtain(event);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+            }
+            sheet.setTranslationY(Math.min(sheet.getHeight(), pull.distance()));
+            if (action == MotionEvent.ACTION_UP) {
+                velocity.computeCurrentVelocity(1000);
+                boolean close = pull.finish(velocity.getYVelocity(), sheet.getHeight());
+                resetPull();
+                settle(close);
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP) resetPull();
+        // Keep receiving moves even if a blank part of the header ignored DOWN.
+        return super.dispatchTouchEvent(event) || action == MotionEvent.ACTION_DOWN;
+    }
+
+    private void settle(boolean close) {
+        float target = close ? sheet.getHeight() : 0;
+        if (!ValueAnimator.areAnimatorsEnabled() || sheet.getTranslationY() == target) {
+            sheet.setTranslationY(target);
+            if (close) dismiss();
+            return;
+        }
+        settling = true;
+        sheet.animate().translationY(target).setDuration(close ? 175 : 150)
+                .setInterpolator(new DecelerateInterpolator(1.5f)).withEndAction(() -> {
+                    settling = false;
+                    if (close && isShowing()) dismiss();
+                }).start();
+    }
+
+    private void resetPull() {
+        if (velocity != null) velocity.recycle();
+        velocity = null;
+        pull.reset();
+        captured = false;
+    }
+
     @Override protected void onStart() {
         super.onStart();
         owner.getApplication().registerActivityLifecycleCallbacks(this);
@@ -247,6 +337,10 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
 
     @Override protected void onStop() {
         owner.getApplication().unregisterActivityLifecycleCallbacks(this);
+        sheet.animate().cancel();
+        sheet.setTranslationY(0);
+        settling = false;
+        resetPull();
         if (prompt != null) prompt.dismiss();
         stopHost();
         super.onStop();
@@ -603,6 +697,24 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                     break;
             }
             return super.onInterceptTouchEvent(event);
+        }
+
+        // Walk only the touched branch. A scrolled group blocks a body pull,
+        // but its sibling header and handle remain available from any position.
+        static boolean atTop(View view, float x, float y) {
+            if (view.canScrollVertically(-1) || view instanceof AbsSeekBar
+                    || view instanceof Button || view instanceof ImageButton) return false;
+            if (view instanceof ViewGroup) {
+                ViewGroup group = (ViewGroup) view;
+                for (int i = group.getChildCount() - 1; i >= 0; --i) {
+                    View child = group.getChildAt(i);
+                    if (child.getVisibility() != VISIBLE) continue;
+                    float dx = x + view.getScrollX() - child.getX(), dy = y + view.getScrollY() - child.getY();
+                    if (dx >= 0 && dy >= 0 && dx < child.getWidth() && dy < child.getHeight())
+                        return atTop(child, dx, dy);
+                }
+            }
+            return true;
         }
 
         private static View find(View view, float x, float y) {
