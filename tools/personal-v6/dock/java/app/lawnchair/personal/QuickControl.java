@@ -37,6 +37,15 @@ enum QuickControl {
     private boolean resolve(Context c, boolean launch) {
         PackageManager pm = c.getPackageManager();
         if (pm == null) return false;
+        // AOSP can export the settings page even without a radio. Opening
+        // that page crashes Settings on some API 28 images.
+        try {
+            if (this == BLUETOOTH && !pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
+                    && !pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)) return false;
+            if (this == WIFI && !pm.hasSystemFeature(PackageManager.FEATURE_WIFI)) return false;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
         for (int step = 0; step < 2; step++) {
             String action = step == 0 ? panel : page;
             if (action == null || (step == 0 && Build.VERSION.SDK_INT < 29)) continue;

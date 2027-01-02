@@ -151,6 +151,10 @@ public class ResolveInfo {
 import android.content.Intent;
 import java.util.*;
 public class PackageManager {
+    public static final String FEATURE_BLUETOOTH = "android.hardware.bluetooth",
+            FEATURE_BLUETOOTH_LE = "android.hardware.bluetooth_le", FEATURE_WIFI = "android.hardware.wifi";
+    public final Set<String> features = new HashSet<>(List.of(FEATURE_WIFI, FEATURE_BLUETOOTH));
+    public boolean hasSystemFeature(String capability) { return features.contains(capability); }
     public static int MATCH_DEFAULT_ONLY = 0x10000, MATCH_SYSTEM_ONLY = 0x100000, PERMISSION_GRANTED = 0;
     public boolean restricted;
     public final Map<String,ResolveInfo> defaults = new HashMap<>();
@@ -247,6 +251,12 @@ public class QuickIntentsTest {
             assert !control.available(c);
             settings.activityInfo.exported = true;
             c.accept = settings.activityInfo.packageName;
+            if (control == QuickControl.BLUETOOTH || control == QuickControl.WIFI) {
+                c.pm.features.clear();
+                assert !control.available(c) && !control.open(c) && c.attempts.isEmpty();
+                c.pm.features.add(control == QuickControl.WIFI ? "android.hardware.wifi"
+                        : "android.hardware.bluetooth_le");
+            }
             assert control.available(c) && c.attempts.isEmpty();
             assert control.open(c) && c.attempts.size() == 1;
             Intent launched = c.attempts.get(0);
