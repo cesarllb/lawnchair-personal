@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.1
+# Actualización de prueba de Personal 8.2
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -50,26 +50,36 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.1.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.1.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.1.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.1.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.1.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.1.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.1.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.1.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.1.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.1.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.1.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.1.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.1.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.1.apk
-python3 tests/redirect/check.py /ruta/Personal-8.1.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.1.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.1.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.2.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.2.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.2.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.2.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.2.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.2.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.2.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.2.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.2.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.2.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.2.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.2.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.2.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.2.apk
+python3 tests/redirect/check.py /ruta/Personal-8.2.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.2.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.2.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Apertura del Estudio de fondos en 8.2
+
+El menú **Personalizar** y la galería abren la misma actividad. El cambio de pestañas de la versión 7.6 dejó el índice de pestaña en un registro que Compose vuelve a usar para texto. La versión 8.2 recupera la cadena original antes de crear el contenido. La prueba de navegación comprueba las dos rutas de entrada y el uso del registro en la APK compilada.
+
+Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
+
+```sh
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.2.apk
+```
 
 ## Cerrar la lista de widgets en 8.1
 
@@ -380,3 +390,4 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 60. Prueba Pila y Protagonista en los puntos de solapamiento y las zonas visibles de las apps posteriores. Prueba Arco y Pila en horizontal. Compara los indicadores de página con la silueta y la vista del Estudio.
 61. Abre un grupo con correo y calendario. Prueba un gesto corto, otro rápido, una inversión de dirección, un segundo dedo y un arrastre desde la cabecera con el grupo a media altura. Comprueba que el cierre no abre mensajes y que el mismo acceso recupera los widgets y su orden.
 62. Desplázate dentro del correo y de la lista exterior hasta el principio. Ningún gesto iniciado a media altura debe cerrar el panel. Prueba un gesto nuevo hacia abajo. Repite con el editor abierto, con TalkBack y con las animaciones desactivadas. Revisa Editar, X y Atrás.
+63. Mantén pulsado un espacio libre del escritorio, elige Personalizar y abre Estudio de fondos. Cambia entre Estilos, Ajustar y Biblioteca. Vuelve con Atrás y repite desde la galería. Comprueba que el launcher no se reinicia y que salir sin aplicar mantiene el fondo anterior.

@@ -85,9 +85,14 @@ body = body[:a] + '    move-object/from16 v5, v54\n' + body[b:]
 a = body.index('    sget v5, Lcom/android/launcher3/R$string;->studio_styles:I')
 b = body.index('    invoke-interface {v10}, Landroidx/compose/runtime/Composer;->endReplaceGroup()V', body.index('    :cond_c\n', a))
 assert '->studio_library:I' in body[a:b] and '->studio_tune:I' in body[a:b]
+# The old tab loop also loaded a string used by remember() in all three
+# branches below it. Leaving the tab index in v5 makes ART reject Workshop.
+remember_marker, = (line for line in body[a:b].splitlines()
+                    if line.startswith('    const-string v5, "CC(remember):'))
 body = body[:a] + f"""    invoke-interface {{v0}}, {tab}->getIntValue()I
     move-result v5
     invoke-static {{v10, v0, v5}}, {owner}->studioTabs({composer}{tab}I)V
+{remember_marker}
 """ + body[b:]
 s = s[:start] + clean(body) + s[end:]
 # A restored design is ready to tune. The separate Apply button remains the commit.

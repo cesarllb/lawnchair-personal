@@ -70,11 +70,23 @@ class Check implements MutableState<Design> {
     subprocess.run(['java', '-ea', '-cp', tmp, 'app.lawnchair.personal.Check'], check=True)
 
 
-def check(app, panel):
+def check(entry, app, panel):
     method = runpy.run_path(str(KIT / 'tests/folders/check-art-apk.py'))['method']
+    launch = 'StudioActivity$Companion;.open:(Landroid/content/Context;)V'
+    method(entry, 'HomeStyleSheetKt.showHomeStyleSheet$lambda$0$0$4$0',
+           'ComposeBottomSheet;.close:', launch)
+    method(entry, 'WallpaperGalleryActivity.Gallery$lambda$18$1$0$1$0$0', launch)
+    method(app, 'StudioActivity$Companion.open', 'const-class v1, Lapp/lawnchair/studio/StudioActivity;',
+           'Intent;.<init>:', 'Context;.startActivity:')
     method(app, 'StudioActivity.Workshop', 'StudioHistory;.attach:')
-    method(app, 'StudioActivity.Workshop$lambda$34$5', '.studioTabs:', '.rememberScrollState:',
-           '.verticalScroll$default:')
+    # v5 holds the selected index only until studioTabs returns. The six
+    # subsequent remember markers take a String in that same register.
+    tabs = method(app, 'StudioActivity.Workshop$lambda$34$5',
+                  '.getIntValue:()I', 'move-result v5', '{v10, v0, v5}', '.studioTabs:',
+                  'const-string v5, "CC(remember):StudioActivity.kt#', '.endReplaceGroup:',
+                  '.rememberScrollState:', '.verticalScroll$default:')
+    marker = '{v7, v4, v5}, Landroidx/compose/runtime/ComposerKt;.sourceInformationMarkerStart:'
+    assert tabs.count(marker) == 6
     method(app, 'StudioActivity.studioTabs', 'StudioTabs;.factory:', 'StudioTabs;.bind:', '.AndroidView:')
     method(app, 'StudioCanvasKt.StudioHero', '.StudioScreen:', '.studioToolbar:', '.endRestartGroup:')
     method(app, 'StudioCanvasKt.studioToolbar', 'StudioToolbar;.factory:', 'StudioToolbar;.bind:', '.AndroidView:')
@@ -91,7 +103,7 @@ def check(app, panel):
     method(panel, 'StudioLibrary.refresh', 'StudioStore;.presets:', '.removeAllViews:', '.append:')
     method(panel, 'StudioLibrary.share', 'StudioStore;.encode:', '.createChooser:', '.startActivity:')
     assert 'StudioStore;.decode:' in panel and 'StudioPreview;.draw:' in panel
-    print('Studio tabs, preview, history, load into Adjust and Library actions verified in DEX 11/25')
+    print('Studio launch, tab markers, preview, history, Adjust and Library verified in DEX 5/11/25')
 
 
 if __name__ == '__main__':
@@ -103,4 +115,4 @@ if __name__ == '__main__':
                 def dump(n):
                     dex = apk.extract(f'classes{n}.dex', temp)
                     return subprocess.check_output([tool, '-d', dex], encoding='utf-8', errors='replace')
-                check(dump(11), dump(25))
+                check(dump(5), dump(11), dump(25))
