@@ -22,7 +22,6 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.BuildConfig
-import com.android.launcher3.BuildConfigs
 import com.android.launcher3.Flags
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherPrefs.Companion.get
@@ -519,12 +518,11 @@ class GridSizeMigrationLogic {
 
         val prefs2 = PreferenceManager2.INSTANCE.get(context)
 
-        val next: Point =
-            if (screenId == 0 && prefs2.enableSmartspace.firstCached()) {
-                Point(0, 1 /* smartspace */)
-            } else {
-                Point(0, 0)
-            }
+        val next = Point(0, 0)
+        val hasSmartspace = screenId == 0 && prefs2.enableSmartspace.firstCached()
+        if (hasSmartspace) {
+            GridSizeMigrationDBController.reserveSmartspace(occupied, context, trgX)
+        }
         if (existedEntries != null) {
             for (entry in existedEntries) {
                 occupied.markCells(entry, true)
@@ -545,8 +543,11 @@ class GridSizeMigrationLogic {
                     // This item belongs to a later screen; leave it for that screen's pass.
                     continue
                 }
+                // A wide widget can advance the search cursor past row zero even
+                // when cells beside Smartspace still fit the original shortcut.
+                val firstRow = if (hasSmartspace && entry.cellY == 0) 0 else next.y
                 if (entry.screenId == screenId &&
-                    canKeepOriginalPlacement(entry, next.y, trg, occupied)
+                    canKeepOriginalPlacement(entry, firstRow, trg, occupied)
                 ) {
                     occupied.markCells(entry, true)
                     itemsToPlace.mPlacementSolution.add(entry)

@@ -18,6 +18,7 @@ package app.lawnchair.ui.preferences.destinations
 
 import android.app.Activity
 import android.view.ContextThemeWrapper
+import android.widget.Toast
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.compose.animation.Crossfade
@@ -30,12 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.lawnchair.personal.GlanceLayout
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
@@ -90,7 +93,20 @@ fun SmartspacePreferences(
                 if (modeIsLawnchair) {
                     SmartspacePreview()
                 }
+                val context = LocalContext.current
+                val halfWidth = remember(context) { mutableStateOf(GlanceLayout.half(context)) }
                 PreferenceGroup {
+                    SwitchPreference(
+                        checked = halfWidth.value,
+                        onCheckedChange = { compact ->
+                            if (GlanceLayout.setHalf(context, compact)) {
+                                halfWidth.value = compact
+                            } else {
+                                Toast.makeText(context, R.string.glance_width_busy, Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        label = stringResource(R.string.glance_half_width),
+                    )
                     SmartspaceProviderPreference(
                         adapter = smartspaceModeAdapter,
                     )
@@ -193,6 +209,7 @@ fun SmartspacePreview(
                         val height = it.resources
                             .getDimensionPixelSize(R.dimen.enhanced_smartspace_height)
                         view.layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, height)
+                        GlanceLayout.preview(view)
                         view
                     },
                     modifier = Modifier.padding(

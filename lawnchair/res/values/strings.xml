@@ -1111,4 +1111,6 @@
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
     <string name="please_wait">Please wait…</string>
+    <string name="glance_half_width">Half width on the home screen</string>
+    <string name="glance_width_busy">Move the items beside the widget first.</string>
 </resources>

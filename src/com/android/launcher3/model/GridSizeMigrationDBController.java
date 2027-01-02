@@ -16,7 +16,6 @@
 
 package com.android.launcher3.model;
 
-import static com.android.launcher3.BuildConfigs.QSB_ON_FIRST_SCREEN;
 import static com.android.launcher3.GridType.GRID_TYPE_NON_ONE_GRID;
 import static com.android.launcher3.GridType.GRID_TYPE_ONE_GRID;
 import static com.android.launcher3.InvariantDeviceProfile.TYPE_TABLET;
@@ -43,6 +42,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
+import app.lawnchair.personal.GlanceLayout;
 import app.lawnchair.preferences2.PreferenceManager2;
 import com.android.launcher3.Flags;
 import com.android.launcher3.InvariantDeviceProfile;
@@ -394,6 +394,11 @@ public class GridSizeMigrationDBController {
                 Utilities.createDbSelectionQuery(LauncherSettings.Favorites._ID, entryIds), null);
     }
 
+    /** Reserve the pinned view in the destination grid, including odd-width grids. */
+    static void reserveSmartspace(GridOccupancy occupied, Context context, int columns) {
+        occupied.markCells(0, 0, GlanceLayout.span(context, columns), 1, true);
+    }
+
     private static void solveGridPlacement(@NonNull final DatabaseHelper helper,
             @NonNull final DbReader srcReader, @NonNull final DbReader destReader,
             final int screenId, final int trgX, final int trgY,
@@ -404,8 +409,10 @@ public class GridSizeMigrationDBController {
         
         final GridOccupancy occupied = new GridOccupancy(trgX, trgY);
         final Point trg = new Point(trgX, trgY);
-        final Point next = new Point(0,
-                screenId == 0 && smartspaceEnabled ? 1 /* smartspace */ : 0);
+        final Point next = new Point(0, 0);
+        if (screenId == 0 && smartspaceEnabled) {
+            reserveSmartspace(occupied, context, trgX);
+        }
         List<DbEntry> existedEntries = destReader.mWorkspaceEntriesByScreenId.get(screenId);
         if (existedEntries != null) {
             for (DbEntry entry : existedEntries) {

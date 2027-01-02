@@ -355,10 +355,12 @@ public class LauncherPreviewRenderer extends BaseContext
                 View qsb = mHomeElementInflater.inflate(mWorkspaceSearchContainer, firstScreen, false);
                 // TODO: set bgHandler on qsb when it is BaseTemplateCard, which requires API
                 //  changes.
-                CellLayoutLayoutParams lp = new CellLayoutLayoutParams(
-                        0, 0, firstScreen.getCountX(), 1);
-                lp.canReorder = false;
-                firstScreen.addViewToCellLayout(qsb, 0, R.id.search_container_workspace, lp, true);
+                int span = app.lawnchair.personal.GlanceLayout.previewSpan(qsb, firstScreen);
+                if (span > 0) {
+                    CellLayoutLayoutParams lp = new CellLayoutLayoutParams(0, 0, span, 1);
+                    lp.canReorder = false;
+                    firstScreen.addViewToCellLayout(qsb, 0, R.id.search_container_workspace, lp, true);
+                }
             }
         }
         measureAndLayoutRootView();

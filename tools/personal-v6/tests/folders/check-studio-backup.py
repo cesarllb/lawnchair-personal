@@ -248,6 +248,8 @@ public class CheckStudioBackup {
         c.getSharedPreferences(ST,0).data.put("decor:ICON:*","line");
         c.getSharedPreferences(FX,0).data.put("drawer_3d",true);
         c.getSharedPreferences(FX,0).data.put("dock_floating",false);
+        c.getSharedPreferences(FX,0).data.put("glance_half",true);
+        c.getSharedPreferences(FX,0).data.put("glance_transparent",false);
         c.getSharedPreferences(FX,0).data.put("home_radius",25);
         c.getSharedPreferences(FX,0).data.put("wallpaper_id",19);
         WallpaperManager wm=WallpaperManager.getInstance(c);
@@ -285,6 +287,7 @@ public class CheckStudioBackup {
         String effects=text(new File(stage,FX+".xml"));
         String studio=text(new File(stage,ST+".xml"));
         assert effects.contains("14") && effects.contains("drawer_3d") && effects.contains("dock_floating");
+        assert effects.contains("glance_half") && effects.contains("glance_transparent");
         assert studio.contains("SPLATS") && studio.contains("decor:ICON:*") && studio.contains("decor:FOLDER:54");
         assert studio.contains("Azul &amp; sol") && studio.contains("&lt;FLOW");
         assert new File(dir,IMAGE).getPath().equals(reference(new File(stage,"preferences")));

@@ -43,10 +43,21 @@ define(base, 'Workspace', '''
     public native CellLayout getScreenWithId(int screen);
     public native void removeWorkspaceItem(android.view.View item);
 ''')
+define(base + '.celllayout', 'CellLayoutLayoutParams extends android.view.ViewGroup.MarginLayoutParams', '''
+    public CellLayoutLayoutParams() { super(0, 0); }
+    public int cellHSpan;
+''')
 define(base, 'CellLayout', '''
+    public native int getCountX();
+    public native android.view.View getChildAt(int x, int y);
+    public native boolean isRegionVacant(int x, int y, int w, int h);
+    public native void markCellsAsOccupiedForView(android.view.View view);
+    public native void markCellsAsUnoccupiedForView(android.view.View view);
+    public native void removeView(android.view.View view);
     public native ShortcutAndWidgetContainer getShortcutsAndWidgets();
     public native boolean findCellForSpan(int[] position, int width, int height);
 ''')
+define(base, 'MultipageCellLayout extends CellLayout', '')
 define(base, 'ShortcutAndWidgetContainer', '''
     public native int getChildCount();
     public native android.view.View getChildAt(int i);

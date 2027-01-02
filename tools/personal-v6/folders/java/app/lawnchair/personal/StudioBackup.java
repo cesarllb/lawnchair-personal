@@ -159,7 +159,8 @@ public final class StudioBackup {
                 }
                 String value = xml.getAttributeValue(null, "value");
                 boolean flag = "drawer_3d".equals(key) || "dock_floating".equals(key)
-                        || "dock_paused_blur".equals(key);
+                        || "dock_paused_blur".equals(key) || "glance_half".equals(key)
+                        || "glance_transparent".equals(key);
                 if (!studio && flag && "boolean".equals(type) &&
                         ("true".equals(value) || "false".equals(value))) {
                     values.put(key, Boolean.valueOf(value));

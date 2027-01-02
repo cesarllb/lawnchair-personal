@@ -151,6 +151,7 @@ import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.LawnchairAppKt;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.personal.GlanceLayout;
 import app.lawnchair.smartspace.SmartspaceAppWidgetProvider;
 import app.lawnchair.smartspace.model.LawnchairSmartspace;
 import app.lawnchair.smartspace.model.SmartspaceMode;
@@ -695,13 +696,17 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     .inflate(smartspaceMode.getLayoutResourceId(), firstPage, false);
         }
 
-        int cellHSpan = mLauncher.getDeviceProfile().inv.numColumns;
+        int cellHSpan = GlanceLayout.bind(mFirstPagePinnedItem, firstPage);
         CellLayoutLayoutParams lp = new CellLayoutLayoutParams(0, 0, cellHSpan, 1);
         lp.canReorder = false;
         if (!firstPage.addViewToCellLayout(
                 mFirstPagePinnedItem, 0, R.id.search_container_workspace, lp, true)) {
             Log.e(TAG, "Failed to add to item at (0, 0) to CellLayout");
         }
+    }
+
+    void fitGlanceForItem(CellLayout page, int x, int y) {
+        mFirstPagePinnedItem = GlanceLayout.beforeBind(mFirstPagePinnedItem, page, x, y);
     }
 
     public void removeAllWorkspaceScreens() {
