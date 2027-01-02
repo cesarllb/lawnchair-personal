@@ -45,7 +45,7 @@ def shortcuts(popup, toggle):
 
     # v0 icon, v1 info, v2 launcher, v4 null, v5 activity and v6 target rect
     # belong to the caller. v9 must stay true when the popup is shown.
-    actions = f"""    const/4 v7, 0x3
+    actions = f"""    const/4 v7, 0x4
     new-array v7, v7, [{option}
     const/4 v9, 0x1
     iget v8, v1, {info}->container:I
@@ -117,6 +117,19 @@ def shortcuts(popup, toggle):
     invoke-direct {{v15, v2, v0, v8}}, {controls}-><init>({launcher}{icon}I)V
     invoke-direct/range {{v10 .. v15}}, {resource_row}
     const/4 v8, 0x2
+    aput-object v10, v7, v8
+
+    invoke-static {{v2}}, Lapp/lawnchair/personal/NestedFolders;->label({context})Ljava/lang/String;
+    move-result-object v11
+    sget v12, Lcom/android/launcher3/R$drawable;->ic_folder:I
+    invoke-virtual {{v2, v12}}, {launcher}->getDrawable(I){drawable}
+    move-result-object v12
+    sget-object v13, {ignore}->IGNORE:{ignore}
+    new-instance v14, Lapp/lawnchair/personal/NestedFolders;
+    invoke-direct {{v14, v2, v0}}, Lapp/lawnchair/personal/NestedFolders;-><init>({launcher}{icon})V
+    new-instance v10, {option}
+    invoke-direct {{v10, v11, v12, v13, v14}}, {row}
+    const/4 v8, 0x3
     aput-object v10, v7, v8
     goto :show_folder_actions
 

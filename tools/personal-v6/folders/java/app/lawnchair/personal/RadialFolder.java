@@ -66,6 +66,7 @@ public final class RadialFolder extends ViewGroup implements View.OnAttachStateC
 
     public static boolean tryOpen(FolderIcon icon) {
         if (!FolderLook.circular(icon.mInfo) || !icon.isAttachedToWindow()) return false;
+        if (NestedFolders.containsFolder(icon.mInfo)) return false;
         Launcher launcher = Launcher.getLauncher(icon.getContext());
         if (launcher == null || launcher.isDestroyed() || launcher.isFinishing()) return false;
         AccessibilityManager manager = launcher.getSystemService(AccessibilityManager.class);

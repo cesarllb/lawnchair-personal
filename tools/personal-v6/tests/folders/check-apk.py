@@ -27,7 +27,22 @@ def check(apk, tmp):
     code = dump(5)
     ordered(code, "ItemClickHandler.onClickFolderIcon", ".isDestroyed:", ".launchCoverApp:",
             "RadialFolder;.tryOpen:", "if-nez", "Folder;.animateOpen:")
+    code = dump(7)
+    ordered(code, "Workspace.addToExistingFolderIfNecessary", ".getFolderCreationRadius:",
+            ".mAddToExistingFolderOnDrop:", "NestedFolders;.drop:", ".deferDragViewCleanupPostAnimation:", ".acceptDrop:")
+    ordered(code, "Workspace.removeItemsByMatcher", "NestedPanel;.prune:", ".getContents:")
+    ordered(code, "DeleteDropTarget.supportsDrop", "NestedFolders;.containsFolder:", "return ")
+    ordered(code, "BubbleTextView.setNestedIcon", ".setIcon:")
+    code = dump(9)
+    ordered(code, "LauncherAccessibilityDelegate.performAction", "FolderInfo;", ".container:", "return ", ".moveToWorkspace:")
+    code = dump(16)
+    ordered(code, "WorkspaceItemProcessor.finalizeData", ".commitDeleted:", "NestedModel;.link:", ".processFolderItems:")
+    assert "NestedModel;.copyBranch:" in code and "NestedModel;.migrationKey:" in code
     code = dump(17)
+    ordered(code, "FolderPagedView.createNewView", "FolderInfo;", ".folder_application:",
+            "NestedFolders;.bind:", "AppPairInfo;", ".setOnFocusChangeListener:")
+    ordered(code, "PreviewItemManager.setDrawable", "NestedFolders;.badge:", ".drawable:", ".setBounds:", ".setCallback:")
+    ordered(code, "Folder.replaceFolderWithFinalItem", "NestedFolders;.containsFolder:", "return-void", ".isInAppDrawer:")
     ordered(code, "ExpandedFolderPreview.<init>", "FolderLook;.large:", "if-eqz", "LargeFolderPanel;.<init>")
     ordered(code, "ExpandedFolderPreview$Page.draw", "LargeFolderPanel;.badges:")
     ordered(code, "ExpandedFolderGrid.appAt", ".indexAt:", ".mLargeGrid:", "if-eqz", "return ")
@@ -36,7 +51,8 @@ def check(apk, tmp):
     ordered(code, "FolderLongPress.startLongPressAction", "FolderResize;.dragItem:",
             "if-eqz", ".action_resize:", ".clickListener:", ".editableDock:", ".dock_edit_title:",
             "FolderOptions;.title:", "FolderOptions;.<init>", ".v5_widgets:", "#int 4 ",
-            "FolderOptions;.<init>", ".homeLocked:", ".home_screen_unlock:",
+            "FolderOptions;.<init>", "NestedFolders;.label:", ".ic_folder:", ".IGNORE:",
+            "NestedFolders;.<init>", "OptionItem;.<init>", ".homeLocked:", ".home_screen_unlock:",
             "OptionsPopupView;.show:", ".deep_shortcuts_start_drag_threshold:")
     ordered(code, "FolderLongPress.editableDock", ".container:", ".isAttachedToWindow:",
             ".isWorkspaceLocked:", "DockEditor;.canEdit$lawnchair:")
@@ -57,6 +73,11 @@ def check(apk, tmp):
     ordered(code, "FolderCoverModeGestureListener.onSwipeTop", ".isDestroyed:",
             "RadialFolder;.tryOpen:", "if-nez", "Folder;.animateOpen:")
     code = dump(25)
+    ordered(code, "NestedFolders.drop", "NestedModel;.canNest:", ".removeWorkspaceItem:",
+            ".modifyItemInDatabase:", ".notifyItemModified:", ".onItemsChanged:")
+    ordered(code, "NestedFolders.extract", ".findCellForSpan:", ".modifyItemInDatabase:",
+            ".removeFolderContent:", ".inflateAndBindItemWithAnimation:")
+    ordered(code, "NestedPanel.goBack", ".dismiss:", ".remove:", ".render:")
     ordered(code, "FolderOptions.onLongClick", ".closeAllOpenViews:", "FolderSession;.<init>",
             "FolderSession;.editable:", "FolderOptions$Editor;.<init>", ".show:")
     for page in ("size", "style", "opening", "decorations", "widgets"):

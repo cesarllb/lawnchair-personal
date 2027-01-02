@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.8
+# Actualización de prueba de Personal 7.9
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -16,6 +16,9 @@ python3 tests/folders/check-closing.py
 python3 tests/wall/check.py
 python3 tests/wall/check-performance.py
 python3 tests/folders/check-quick-widgets.py
+python3 tests/folders/check-nested-model.py
+python3 tests/folders/check-nested-moves.py
+python3 tests/home/check-app-double-tap.py
 bash tests/check-splat.sh
 bash tests/check-search.sh
 bash tests/check-drawer.sh
@@ -43,23 +46,38 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.8.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-7.8.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.8.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-7.8.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-7.8.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.8.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.8.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-7.8.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.8.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.8.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.8.apk
-python3 tests/redirect/check.py /ruta/Personal-7.8.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.8.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.8.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.9.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-7.9.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-7.9.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-7.9.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-7.9.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.9.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-7.9.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-7.9.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.9.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.9.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-7.9.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.9.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.9.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.9.apk
+python3 tests/redirect/check.py /ruta/Personal-7.9.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.9.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.9.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Doble toque, subcarpetas y widgets en 7.9
+
+Mantén pulsada una aplicación en el escritorio o en la fila de apps del dock y toca **Doble toque**. El ajuste se comparte entre los iconos del mismo componente y perfil. La pulsación larga, el gesto de deslizar y el doble toque sobre un espacio vacío se gestionan por separado.
+
+- **Desactivado** mantiene el toque inmediato. Al activar una acción, el primer toque espera el intervalo de doble toque de Android. El teclado y la exploración táctil de TalkBack mantienen el comportamiento habitual.
+- **Widget** abre el selector de proveedores del launcher. Solo se cambia el ajuste cuando se completa la selección y, si corresponde, la configuración. El panel muestra una instancia interactiva, con escucha limitada al tiempo visible. Desactivar el gesto o cambiar a ventana libera esa instancia. Los grupos de la barra y el widget de deslizamiento conservan sus propios identificadores.
+- **Ventana flotante** pide a Android que abra esa actividad en un rectángulo centrado mediante `LauncherApps` y `ActivityOptions.setLaunchBounds`. Android puede ignorar el tamaño o reutilizar una tarea existente. No se solicita permiso de superposición.
+
+Para crear una **subcarpeta**, arrastra una carpeta del escritorio sobre otra cerrada o mantén pulsada la primera y elige **Mover a otra carpeta**. Abre la subcarpeta para navegar, lanzar una app o **Sacar al inicio**. Esta última opción requiere una celda libre y crea un acceso de 1 × 1 que puedes redimensionar. La carpeta conserva su identificador y sus aplicaciones. La rueda usa la cuadrícula mientras haya subcarpetas. Antes de eliminar una carpeta contenedora hay que sacar las subcarpetas. La exportación XML para desarrolladores agrupa los elementos en un solo nivel porque ese formato no representa la jerarquía.
+
+El host de **widgets del escritorio** vuelve a comprobar si necesita escuchar al ejecutar cada cambio de estado. Así evita que una parada tardía desconecte el escritorio ya visible. Si una transición deja una actualización pendiente, el host la procesa al vencer el plazo o al volver a estar visible. Esto requiere que la app proveedora haya enviado contenido.
 
 ## Barra de accesos y widgets en 7.8
 
@@ -321,3 +339,7 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 50. Baja la cantidad a un icono, guarda y vuelve a ampliarla hasta ocho. Revisa el orden, las asignaciones y los widgets tras reiniciar. Desplaza la barra del escritorio en una pantalla estrecha y vuelve a asignar Google.
 51. Prueba un toque corto, el arrastre con un segundo dedo, la cancelación, las acciones de TalkBack y Ctrl con las flechas. Repite en horizontal, en una interfaz de derecha a izquierda y con animaciones desactivadas.
 52. Abre un grupo vacío y otro con varios widgets. Cambia las cinco alturas, pulsa Listo y vuelve a abrir el grupo. Comprueba los botones y la marca de selección con texto grande y en los dos temas.
+53. Pon un widget de música en el escritorio. Inicia y pausa la reproducción, sal y vuelve rápidamente varias veces, bloquea el teléfono y cambia de pista. Comprueba el contenido y los controles sin redimensionar el widget.
+54. Mueve una carpeta grande sobre otra cerrada. Repite con el menú y otra página. Reinicia el launcher, abre los niveles, lanza una app y saca una subcarpeta. Comprueba que un escritorio lleno conserva la subcarpeta y que el botón Atrás vuelve al nivel anterior.
+55. Configura Doble toque para una app con dos iconos en el mismo perfil y una copia de trabajo. Selecciona un widget, cancela su sustitución, vuelve a abrirlo y prueba sus botones. Comprueba los temas, texto grande, el gesto de deslizar y la pulsación larga.
+56. Cambia a Ventana flotante y prueba tanto en modo de ventanas libres como en un móvil sin soporte. Verifica una única apertura por gesto, el toque simple y la respuesta inmediata al desactivar. Prueba teclado, TalkBack y arrastre.

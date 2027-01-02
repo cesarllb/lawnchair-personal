@@ -31,6 +31,7 @@ stub('android.content.SharedPreferences', '''
     final java.util.Map<String,Object> data = new java.util.HashMap<>();
     public int getInt(String k, int d){return (int)data.getOrDefault(k, d);}
     public String getString(String k,String d){return (String)data.getOrDefault(k,d);}
+    public java.util.Map<String,?> getAll(){return new java.util.HashMap<>(data);}
     public Editor edit(){return new Editor();}
     public class Editor {
         final java.util.Map<String,Object> writes = new java.util.HashMap<>();
@@ -79,6 +80,22 @@ class Check {
             "compact_widget:0:1:size","compact_widget:0:6","compact_widget:8:0","compact_widget:3-2","compact_widget:10:0"})
             assert QuickWidgetGroup.hostId(key)==0;
         assert hosts.size()==10 && keys.size()==48;
+        // Per-profile tap widgets share a dedicated host. Cancelling preserves floating mode.
+        String tap=QuickWidgetGroup.TAP_PREFIX+"0:org.sample/.Main";
+        String work=QuickWidgetGroup.TAP_PREFIX+"10:org.sample/.Main";
+        assert hosts.add(QuickWidgetGroup.hostId(tap)) && QuickWidgetGroup.hostId(work)==QuickWidgetGroup.TAP_HOST;
+        prefs.edit().putInt(tap+":mode",1).putInt(work+":mode",1).apply();
+        SharedPreferences.Editor choose=prefs.edit().putInt(tap,733);
+        QuickWidgetGroup.prepare(prefs,choose,tap,733);
+        assert prefs.getInt(tap+":mode",0)==1 && prefs.getInt(tap,0)==0;
+        choose.apply();
+        assert prefs.getInt(tap+":mode",0)==0 && prefs.getInt(tap,0)==733;
+        assert prefs.getInt(work+":mode",0)==1 && prefs.getInt(work,0)==0;
+        AppWidgetHost taps=new AppWidgetHost(733,734);
+        assert !QuickWidgetGroup.canRelease(prefs,taps,work,733);
+        assert !QuickWidgetGroup.canRelease(prefs,taps,tap,101);
+        prefs.edit().remove(tap).apply();
+        assert QuickWidgetGroup.canRelease(prefs,taps,tap,733);
         // A legacy widget moves one visible position right to make room for Google.
         Map<String,String> shortcuts=new HashMap<>();
         shortcuts.put(QuickDraft.ORDER,"3102");

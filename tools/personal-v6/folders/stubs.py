@@ -32,11 +32,48 @@ define(base, 'Launcher extends android.app.Activity implements com.android.launc
     public native boolean isWorkspaceLocked();
     public native com.android.launcher3.model.ModelWriter getModelWriter();
     public native Workspace getWorkspace();
+    public native android.view.View.OnClickListener getItemOnClickListener();
+    public native void inflateAndBindItemWithAnimation(com.android.launcher3.model.data.ItemInfo item);
 ''')
-define(base, 'Workspace', 'public native boolean isFinishedSwitchingState();')
-define(base + '.model', 'ModelWriter', '')
+define(base, 'Workspace', '''
+    public native boolean isFinishedSwitchingState();
+    public native int getPageCount();
+    public native int getNextPage();
+    public native int getScreenIdForPageIndex(int page);
+    public native CellLayout getScreenWithId(int screen);
+    public native void removeWorkspaceItem(android.view.View item);
+''')
+define(base, 'CellLayout', '''
+    public native ShortcutAndWidgetContainer getShortcutsAndWidgets();
+    public native boolean findCellForSpan(int[] position, int width, int height);
+''')
+define(base, 'ShortcutAndWidgetContainer', '''
+    public native int getChildCount();
+    public native android.view.View getChildAt(int i);
+''')
+define(base + '.model', 'DatabaseHelper', '''
+    public native android.database.sqlite.SQLiteDatabase getWritableDatabase();
+    public native int generateNewItemId();
+''')
+define(base, 'BubbleTextView extends android.widget.TextView', '''
+    public BubbleTextView(android.content.Context c) { super(c); }
+    public native int getIconSize();
+    public native void setNestedIcon(com.android.launcher3.icons.FastBitmapDrawable icon);
+''')
+define(base + '.folder', 'FolderPagedView', '''
+    public native android.view.View createNewView(com.android.launcher3.model.data.ItemInfo item);
+''')
+define(base + '.model', 'ModelWriter', '''
+    public native void modifyItemInDatabase(com.android.launcher3.model.data.ItemInfo item,
+        int container, int screen, int col, int row, int width, int height);
+    public native void notifyItemModified(com.android.launcher3.model.data.ItemInfo item);
+''')
 define(base + '.model.data', 'ItemInfo', '''
-    public int spanX, spanY, container, id;
+    public int spanX, spanY, container, id, screenId, cellX, cellY, rank;
+    public int itemType;
+    public android.os.UserHandle user;
+    public native android.content.ComponentName getTargetComponent();
+    public native boolean isDisabled();
     public CharSequence title, contentDescription;
 ''')
 define(base + '.model.data', 'FolderInfo extends ItemInfo', '''
@@ -72,6 +109,7 @@ define(base + '.icons', 'IconCache', '''
         com.android.launcher3.icons.cache.CacheLookupFlag flag);
 ''')
 define(base + '.icons', 'FastBitmapDrawable extends android.graphics.drawable.Drawable', '''
+    public FastBitmapDrawable(android.graphics.Bitmap bitmap) {}
     public native void draw(android.graphics.Canvas canvas);
     public native void setAlpha(int alpha);
     public native void setColorFilter(android.graphics.ColorFilter color);
@@ -82,6 +120,9 @@ define(base + '.touch', 'ItemClickHandler', '''
         com.android.launcher3.model.data.WorkspaceItemInfo item, com.android.launcher3.Launcher launcher);
 ''')
 define(base + '.folder', 'Folder', '''
+    public native FolderPagedView getContent();
+    public native FolderIcon getFolderIcon();
+    public native void removeFolderContent(boolean animate, com.android.launcher3.model.data.ItemInfo... items);
     public native boolean isOpen();
     public native boolean isDestroyed();
     public native void animateOpen();
@@ -152,4 +193,14 @@ define(studio, 'Target', '''
 define(studio, 'DecorRenderer', '''
     public static DecorRenderer INSTANCE;
     public native void draw(android.graphics.Canvas canvas, Target target, Decor decor, float progress);
+''')
+define(base + '.popup', 'SystemShortcut implements android.view.View.OnClickListener', '''
+    public SystemShortcut(int icon, int label, com.android.launcher3.views.ActivityContext context, com.android.launcher3.model.data.ItemInfo item, android.view.View source, boolean collapse) {}
+    public native void onClick(android.view.View v);
+    public native void setIconAndLabelFor(android.view.View icon, android.widget.TextView label);
+    public native void setIconAndContentDescriptionFor(android.widget.ImageView view);
+    public native android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction createAccessibilityAction(android.content.Context context);
+    public interface Factory {
+        SystemShortcut getShortcut(com.android.launcher3.views.ActivityContext context, com.android.launcher3.model.data.ItemInfo item, android.view.View original);
+    }
 ''')

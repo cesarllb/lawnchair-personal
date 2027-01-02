@@ -13,6 +13,8 @@ public final class QuickWidgetGroup {
     static final int LIMIT = 6;
     private static final String PREFIX = "compact_widget:";
     private static final int FIRST_HOST = 0x517400;
+    static final String TAP_PREFIX = "double_widget:";
+    static final int TAP_HOST = 0x517500;
     private final int slot;
     private final SharedPreferences prefs;
 
@@ -28,6 +30,7 @@ public final class QuickWidgetGroup {
     int size(int index) { return Math.max(0, Math.min(4, prefs.getInt(key(index) + ":size", 0))); }
 
     public static int hostId(String key) {
+        if (key != null && key.startsWith(TAP_PREFIX) && !key.endsWith(":mode")) return TAP_HOST;
         int prefix = PREFIX.length();
         if (key == null || key.length() != prefix + 3 || !key.startsWith(PREFIX)
                 || key.charAt(prefix + 1) != ':') return 0;
@@ -79,6 +82,11 @@ public final class QuickWidgetGroup {
 
     public static void prepare(SharedPreferences prefs, SharedPreferences.Editor edit, String key, int id) {
         int host = hostId(key);
+        if (host == TAP_HOST) {
+            // A successful picker result replaces floating mode in the same commit.
+            if (id > 0) edit.remove(key + ":mode");
+            return;
+        }
         if (host == 0 || prefs.getInt(key, 0) == id) return;
         QuickWidgetGroup group = new QuickWidgetGroup(prefs, host - FIRST_HOST);
         int n = key.charAt(key.length() - 1) - '0';
@@ -93,8 +101,15 @@ public final class QuickWidgetGroup {
         int target = hostId(key);
         if (target == 0) return true;
         // Refuse to delete stale IDs from another host or another live entry.
-        QuickWidgetGroup group = new QuickWidgetGroup(prefs, target - FIRST_HOST);
-        for (int i = 0; i < LIMIT; i++) if (group.id(i) == old) return false;
+        if (target == TAP_HOST) {
+            for (java.util.Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+                if (entry.getKey().startsWith(TAP_PREFIX) && !entry.getKey().endsWith(":mode")
+                        && Integer.valueOf(old).equals(entry.getValue())) return false;
+            }
+        } else {
+            QuickWidgetGroup group = new QuickWidgetGroup(prefs, target - FIRST_HOST);
+            for (int i = 0; i < LIMIT; i++) if (group.id(i) == old) return false;
+        }
         try {
             for (int id : host.getAppWidgetIds()) if (id == old) return true;
         } catch (RuntimeException unavailable) {

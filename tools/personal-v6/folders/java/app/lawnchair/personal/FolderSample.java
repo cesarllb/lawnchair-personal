@@ -17,6 +17,7 @@ import app.lawnchair.studio.StudioStore;
 import app.lawnchair.studio.Target;
 import app.lawnchair.util.LawnchairUtilsKt;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import java.util.ArrayList;
 
@@ -64,6 +65,11 @@ final class FolderSample extends View {
         super.onAttachedToWindow();
         scene.attach();
         for (ItemInfo item : session.info.getContents()) {
+            if (item instanceof FolderInfo) {
+                icons.add(NestedFolders.badge(session.launcher, (FolderInfo) item, 96));
+                if (icons.size() == 16) break;
+                continue;
+            }
             if (!(item instanceof WorkspaceItemInfo)) continue;
             int index = icons.size();
             FolderIcons loader = new FolderIcons();

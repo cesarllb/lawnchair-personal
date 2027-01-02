@@ -371,7 +371,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                 AppWidgetHostView view = host.createView(owner, group.id(index), provider);
                 int height = QuickWidgetGroup.heightDp(provider, theme.density, group.size(index));
                 view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-                    if (r - l != or - ol || b - t != ob - ot) updateSize(view);
+                    if (r - l != or - ol || b - t != ob - ot) updateSize(view, theme);
                 });
                 card.addView(view, MATCH, dp(height));
                 return;
@@ -385,7 +385,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         card.addView(fallback, MATCH, WRAP);
     }
 
-    private void updateSize(AppWidgetHostView view) {
+    static void updateSize(AppWidgetHostView view, FolderTheme theme) {
         float w = view.getWidth() / theme.density, h = view.getHeight() / theme.density;
         if (w <= 0 || h <= 0) return;
         try {
@@ -570,7 +570,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
 
     /** Let embedded mail and calendar lists own a drag while they have more
      * rows in that direction. Headers and margins always scroll the group. */
-    private static final class WidgetScroll extends ScrollView {
+    static final class WidgetScroll extends ScrollView {
         private final int slop;
         private View nested;
         private float start;

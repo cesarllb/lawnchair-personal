@@ -9,7 +9,7 @@ import android.graphics.drawable.Drawable;
 
 /** Small monochrome vectors for the widget controls. Heights share a baseline. */
 final class WidgetSymbol extends Drawable {
-    static final int PLUS = 5, DONE = 6, REPLACE = 7, REMOVE = 8, EMPTY = 9;
+    static final int PLUS = 5, DONE = 6, REPLACE = 7, REMOVE = 8, EMPTY = 9, OFF = 10, WINDOW = 11;
     private final int kind, size;
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -61,6 +61,15 @@ final class WidgetSymbol extends Drawable {
                 c.drawRoundRect(6, 6, 18, 21, 2.5f, 2.5f, ink);
                 c.drawLine(10, 10, 10, 17, ink);
                 c.drawLine(14, 10, 14, 17, ink);
+                break;
+            case OFF:
+                c.drawCircle(12, 12, 9, ink);
+                c.drawLine(5.7f, 5.7f, 18.3f, 18.3f, ink);
+                break;
+            case WINDOW:
+                c.drawRoundRect(2, 4, 22, 20, 3, 3, ink);
+                c.drawLine(2, 9, 22, 9, ink);
+                c.drawLine(6, 6.5f, 7, 6.5f, ink);
                 break;
             case EMPTY:
                 c.drawRoundRect(2, 3, 10, 11, 2.4f, 2.4f, ink);
