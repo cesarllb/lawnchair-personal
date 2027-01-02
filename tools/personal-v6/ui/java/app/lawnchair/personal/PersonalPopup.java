@@ -133,7 +133,13 @@ public class PersonalPopup extends Dialog {
     /** The original folder widget picker already supplies its own callback. */
     public static void widgets(Context context, int title, CharSequence[] labels,
             DialogInterface.OnClickListener action) {
-        PersonalPopup box = new PersonalPopup(context, context.getString(title));
+        actions(context, context.getString(title), labels, action);
+    }
+
+    /** A list of actions, without the selection indicators used by choose(). */
+    static Dialog actions(Context context, String title, CharSequence[] labels,
+            DialogInterface.OnClickListener action) {
+        PersonalPopup box = new PersonalPopup(context, title);
         ListView list = box.choices(null);
         list.setAdapter(box.rows(Arrays.asList(labels), null));
         list.setOnItemClickListener((parent, row, i, id) -> {
@@ -141,6 +147,7 @@ public class PersonalPopup extends Dialog {
             action.onClick(box, i);
         });
         box.present();
+        return box;
     }
 
     static Dialog confirm(Context context, String title, String message, String positive, Runnable action) {

@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.5
+# Actualización de prueba de Personal 7.6
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -39,21 +39,33 @@ javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockS
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
 javac -d "$out" dock/java/app/lawnchair/personal/QuickAction.java tests/dock/QuickActionTest.java
 java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.5.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-7.5.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.5.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.5.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.5.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-7.5.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.5.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.5.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.5.apk
-python3 tests/redirect/check.py /ruta/Personal-7.5.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.5.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.5.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.6.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-7.6.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.6.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-7.6.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-7.6.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.6.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.6.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-7.6.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.6.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.6.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.6.apk
+python3 tests/redirect/check.py /ruta/Personal-7.6.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.6.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.6.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Editor de Wallpaper Studio en 7.6
+
+Las tres pestañas comparten el mismo borrador. La vista previa indica **Actual** o **Borrador** y permite ocultar los iconos, cambiar de página y ampliar el fondo. Pulsa **Aplicar** para cambiar el fondo del launcher.
+
+- En **Estilos**, desliza la fila de Flow o pulsa **Ver todas** para comparar los nueve diseños. Si has modificado uno, puedes recuperar sus valores originales con **Restaurar**.
+- En **Ajustar**, elige la base y el color, ajusta la composición y selecciona el movimiento. Los controles dependen del patrón y del modo elegido. Puedes escribir un color en formato `#RRGGBB`. **Restablecer** recupera los ajustes del diseño.
+- En **Biblioteca**, pulsa **Guardar estilo** para conservar una copia editable con nombre. La acción **Cargar** abre el diseño en **Ajustar**. Usa los códigos para compartir un diseño editable o **Exportar PNG** para obtener una imagen fija.
+
+**Deshacer** y **Rehacer** conservan hasta 40 cambios del borrador durante la sesión. Cada arrastre cuenta como un paso. El historial solo incluye el diseño. Las operaciones sobre la biblioteca y la eliminación de adornos se gestionan por separado. El editor pide confirmación antes de reemplazar o eliminar un estilo y antes de quitar todos los adornos.
 
 ## Accesos del sistema y contraste en 7.5
 
@@ -274,3 +286,7 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 39. En los temas claro y oscuro, abre la lista de accesos, busca hasta dejar una sola coincidencia y después ninguna. Revisa el texto, los estados de selección y el teclado en horizontal. Prueba también los diálogos de widgets y carpetas.
 40. Como launcher predeterminado, asigna una acción publicada por una aplicación y otra del perfil de trabajo. Reinicia, prueba ambas y pausa el perfil de trabajo. Comprueba que no se abre la cuenta personal. Vuelve a probar sin ser launcher predeterminado.
 41. Prueba Alarmas con y sin actividad pública, Cámara, Voz, Calendario, Ajustes, Google, Buscar apps, una app y un grupo de widgets. Verifica el margen al 0 %, 100 % y 170 % con gestos y navegación por botones. Comprueba que puedes tocar la fila inferior sin interceptar el gesto de inicio.
+42. Alterna entre **Ver todas** y **Ver fila**, abre un diseño de Flow y oculta los iconos. Comprueba que la selección se mantiene al ampliar la vista previa y al cambiar de pestaña.
+43. Arrastra el tono sin soltarlo durante varios segundos. Pulsa Deshacer una sola vez y comprueba que recuperas el color inicial. Rehaz el cambio, prueba otra composición y verifica que el escritorio conserva el estilo anterior hasta que pulses Aplicar.
+44. Guarda un estilo con nombre, carga su miniatura y comprueba que se abre Ajustar. Cancela primero el reemplazo y luego la eliminación del estilo. Exporta un PNG e importa un código. Verifica que sigues teniendo la copia inicial.
+45. Alterna entre un patrón estático, Flow y un fondo 3D en los temas claro y oscuro. Revisa los controles de composición y movimiento, el contraste de los diálogos y el acceso a las acciones con una pantalla estrecha y el teclado visible.

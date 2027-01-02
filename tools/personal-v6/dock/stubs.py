@@ -20,6 +20,7 @@ define('kotlin.ranges', 'IntRange implements ClosedRange<Integer>', 'public IntR
 
 runtime = 'androidx.compose.runtime'
 interface(runtime, 'State<T>', 'T getValue();')
+interface(runtime, 'MutableState<T> extends State<T>', 'void setValue(T value);')
 define(runtime, 'CompositionLocal', '')
 define(runtime, 'ProvidableCompositionLocal extends CompositionLocal', '')
 interface(runtime, 'Composer', '''

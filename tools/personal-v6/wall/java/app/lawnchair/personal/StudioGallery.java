@@ -2,7 +2,7 @@ package app.lawnchair.personal;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -10,19 +10,24 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Shader;
-import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
 import android.widget.TextView;
 
 import java.util.Collections;
 
+import app.lawnchair.studio.Art;
 import app.lawnchair.studio.Design;
 import app.lawnchair.studio.Motion;
 import app.lawnchair.studio.Page;
@@ -31,11 +36,10 @@ import app.lawnchair.studio.Scene;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
 
-/** A native shelf in Studio's scrollable Styles column. Taps update the same
- * draft as the regular patterns, leaving Apply, tune, export and cancel intact. */
+/** The carousel and grid share native Pages, one selection and Studio's existing draft. */
 public final class StudioGallery extends LinearLayout {
     private static final int WRAP = LayoutParams.WRAP_CONTENT, MATCH = LayoutParams.MATCH_PARENT;
-    private static final int DURATION = 2600, INTERVAL = 48;
+    private static final int DURATION = 2400, INTERVAL = 56;
     private static final Scene PREVIEW = new Scene(360, 640, 0, Collections.emptyList());
     private static final Pulse[] PULSES = new Pulse[25];
     static {
@@ -45,118 +49,244 @@ public final class StudioGallery extends LinearLayout {
     }
 
     private Function1<Design, Unit> select;
+    private Design current;
+    private Bitmap photo;
     private final boolean es;
-    private final int accent;
-    private final TextView replay;
+    private final FolderTheme theme;
+    private final TextView status;
+    private final GradientDrawable cardBackground;
+    private final Button toggle, action;
+    private final View replay;
     private final HorizontalScrollView strip;
+    private final Grid grid;
     private final Tile[] tiles = new Tile[FlowCollection.ALL.length];
     private final Rect visibleBounds = new Rect();
     private final Runnable begin = this::start;
     private final Runnable frame = this::advance;
     private long started;
-    private boolean first = true;
-    private boolean scrolling;
+    private int selected = -1;
+    private boolean expanded, scrolling;
 
     public static Function1<Context, View> factory() {
         return StudioGallery::new;
     }
 
-    public static Function1<View, Unit> bind(Design current, Function1<Design, Unit> update) {
+    public static Function1<View, Unit> bind(Design current, Function1<Design, Unit> update, Bitmap photo) {
         return view -> {
             StudioGallery row = (StudioGallery) view;
             row.select = update;
-            int selected = FlowCollection.selected(current);
-            for (int i = 0; i < row.tiles.length; i++) row.tiles[i].setSelected(i == selected);
-            if (row.first && selected > 0) row.post(() -> row.reveal(selected));
-            row.first = false;
+            row.display(current, photo);
             return Unit.INSTANCE;
         };
     }
 
+    private void display(Design next, Bitmap image) {
+        if (next.equals(current) && image == photo) return;
+        current = next;
+        int index = FlowCollection.selected(next);
+        boolean edited = index >= 0 && !next.equals(FlowCollection.ALL[index].design);
+        String name = FlowCollection.nameOf(next);
+        boolean active = next.getArt() == Art.FLOW;
+        if (name == null) {
+            status.setText(active ? str("Personalizado", "Custom") : str("9 diseños", "9 designs"));
+        } else {
+            status.setText(edited ? name + str(" · Editado", " · Edited") : name);
+        }
+        status.setTextColor(active ? theme.accent : theme.quiet);
+        cardBackground.setStroke(active ? dp(2) : 0, theme.accent);
+        action.setVisibility(!active || edited ? VISIBLE : GONE);
+        action.setText(edited ? str("Restaurar ", "Restore ") + name
+                : str("Usar Flow con mis ajustes", "Use Flow with my settings"));
+        for (int i = 0; i < tiles.length; i++) {
+            Tile tile = tiles[i];
+            if (tile.isSelected() != (i == index)) {
+                tile.setSelected(i == index);
+                tile.invalidate();
+            }
+            tile.show(i == index ? next : FlowCollection.ALL[i].design);
+            if (image != photo && !tile.design.getGradient()) tile.invalidate();
+        }
+        photo = image;
+        if (selected != index && index >= 0) post(this::reveal);
+        selected = index;
+    }
+
     private StudioGallery(Context context) {
         super(context);
-        Configuration config = getResources().getConfiguration();
-        es = "es".equals(config.getLocales().get(0).getLanguage());
-        boolean dark = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        accent = dark ? 0xffd6c7ff : 0xff58408e;
+        es = "es".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
+        theme = new FolderTheme(context);
         setOrientation(VERTICAL);
+
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(VERTICAL);
+        cardBackground = theme.box(theme.card, 22);
+        card.setBackground(cardBackground);
+        card.setPadding(dp(12), dp(10), dp(12), dp(12));
+        addView(card, new LayoutParams(MATCH, WRAP));
+
         LinearLayout top = new LinearLayout(context);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView heading = label(es ? "Colección Flow" : "Flow collection", 17, true);
-        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
-        top.addView(heading, new LayoutParams(0, WRAP, 1));
-        replay = label(es ? "Repetir" : "Replay", 14, true);
-        replay.setGravity(Gravity.CENTER);
-        replay.setMinHeight(dp(48));
-        replay.setMinWidth(dp(72));
-        replay.setTextColor(accent);
-        replay.setOnClickListener(v -> start());
-        top.addView(replay, new LayoutParams(WRAP, WRAP));
-        addView(top, new LayoutParams(MATCH, WRAP));
+        LinearLayout title = new LinearLayout(context);
+        title.setOrientation(VERTICAL);
+        title.addView(heading("Flow"));
+        status = theme.text("", 13, theme.quiet, false);
+        status.setPadding(0, dp(3), 0, 0);
+        status.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        title.addView(status);
+        top.addView(title, new LayoutParams(0, WRAP, 1));
 
-        strip = new HorizontalScrollView(context);
+        replay = new View(context) {
+            final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas c) {
+                int save = c.save();
+                c.translate(getWidth() * .5f, getHeight() * .5f);
+                c.scale(theme.density, theme.density);
+                ink.setColor(theme.accent);
+                ink.setStyle(Paint.Style.STROKE);
+                ink.setStrokeWidth(2);
+                ink.setStrokeCap(Paint.Cap.ROUND);
+                c.drawArc(-8, -8, 8, 8, -140, 296, false, ink);
+                c.drawLine(-7,-10,-7,-4,ink);
+                c.drawLine(-7,-4,-1,-4,ink);
+                c.restoreToCount(save);
+            }
+            @Override public CharSequence getAccessibilityClassName() { return Button.class.getName(); }
+        };
+        String replayLabel = str("Repetir animación", "Replay animation");
+        replay.setContentDescription(replayLabel);
+        replay.setTooltipText(replayLabel);
+        replay.setFocusable(true);
+        replay.setBackground(theme.touch(Color.TRANSPARENT, 24));
+        replay.setOnClickListener(v -> start());
+        top.addView(replay, new LayoutParams(dp(48),dp(48)));
+        toggle = theme.button(str("Ver todas", "View all"), this::toggleGrid);
+        toggle.setTextColor(theme.accent);
+        toggle.setBackground(theme.touch(theme.selected, 20));
+        toggle.setPadding(dp(12), 0, dp(12), 0);
+        toggle.setMaxWidth(dp(124));
+        top.addView(toggle, new LayoutParams(WRAP, WRAP));
+        card.addView(top, new LayoutParams(MATCH, WRAP));
+
+        grid = new Grid(context);
+        strip = new HorizontalScrollView(context) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                grid.availableWidth = MeasureSpec.getSize(widthSpec);
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
         strip.setHorizontalScrollBarEnabled(false);
         strip.setOverScrollMode(OVER_SCROLL_NEVER);
-        LinearLayout content = new LinearLayout(context);
-        strip.addView(content, new HorizontalScrollView.LayoutParams(WRAP, WRAP));
+        strip.addView(grid, new HorizontalScrollView.LayoutParams(WRAP, WRAP));
         for (int i = 0; i < tiles.length; i++) {
             int index = i;
             Tile tile = new Tile(context, FlowCollection.ALL[i]);
             tile.setOnClickListener(v -> {
-                if (select != null) select.invoke(FlowCollection.ALL[index].design);
-                reveal(index);
+                // A second tap replays the sample. Only Restore discards edits.
+                if (select != null && index != selected) select.invoke(FlowCollection.ALL[index].design);
                 start();
             });
-            LayoutParams lp = new LayoutParams(dp(118), dp(162));
-            if (i > 0) lp.setMarginStart(dp(10));
-            content.addView(tiles[i] = tile, lp);
+            grid.addView(tiles[i] = tile);
         }
         strip.setOnScrollChangeListener((v, x, y, oldX, oldY) -> {
             if (x == oldX) return;
             scrolling = true;
-            removeCallbacks(frame);
-            removeCallbacks(begin);
+            stop();
             postDelayed(begin, 160);
         });
-        addView(strip, new LayoutParams(MATCH, WRAP));
-        TextView hint = label(es ? "Elige un fondo y toca Aplicar. Puedes cambiarlo en Ajustar."
-                : "Choose a design and tap Apply. Customize it in Adjust.", 13, false);
-        hint.setPadding(0, dp(9), 0, dp(10));
-        hint.setAlpha(.78f);
-        addView(hint, new LayoutParams(MATCH, WRAP));
-        addView(label(es ? "Patrones" : "Patterns", 17, true), new LayoutParams(MATCH, WRAP));
+        LayoutParams previews = new LayoutParams(MATCH, WRAP);
+        previews.topMargin = dp(12);
+        card.addView(strip, previews);
+        action = theme.button("", () -> {
+            if (select == null || current == null) return;
+            select.invoke(selected < 0 ? FlowCollection.withSettings(current)
+                    : FlowCollection.ALL[selected].design);
+        });
+        action.setBackground(theme.touch(Color.TRANSPARENT, 18));
+        action.setTextColor(theme.accent);
+        action.setVisibility(GONE);
+        card.addView(action, new LayoutParams(MATCH, WRAP));
+
+        TextView patterns = heading(str("Patrones", "Patterns"));
+        patterns.setPadding(dp(4), dp(16), dp(4), 0);
+        addView(patterns, new LayoutParams(MATCH, WRAP));
     }
 
-    private TextView label(String value, int size, boolean bold) {
-        TextView text = new TextView(getContext());
-        text.setText(value);
-        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
-        if (bold) text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        return text;
+    private TextView heading(String text) {
+        TextView heading = theme.text(text, 17, theme.ink, true);
+        if (android.os.Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        return heading;
     }
 
-    private void reveal(int i) {
-        View tile = tiles[i];
+    private String str(String spanish, String english) { return es ? spanish : english; }
+    private int dp(float d) { return theme.dp(d); }
+
+    private void toggleGrid() {
+        expanded = !expanded;
+        toggle.setText(expanded ? str("Ver fila", "Carousel") : str("Ver todas", "View all"));
+        grid.requestLayout();
+        strip.post(() -> {
+            if (expanded || selected < 0) strip.scrollTo(0, 0);
+            else reveal();
+            start();
+        });
+    }
+
+    private void reveal() {
+        if (selected < 0 || expanded) return;
+        View tile = tiles[selected];
         int x = strip.getScrollX();
-        if (tile.getLeft() < x) strip.smoothScrollTo(tile.getLeft(), 0);
-        else if (tile.getRight() > x + strip.getWidth()) strip.smoothScrollTo(tile.getRight() - strip.getWidth(), 0);
+        if (tile.getLeft() < x) strip.scrollTo(tile.getLeft(), 0);
+        else if (tile.getRight() > x + strip.getWidth()) strip.scrollTo(tile.getRight() - strip.getWidth(), 0);
     }
 
-    private int dp(float d) { return Math.round(d * getResources().getDisplayMetrics().density); }
+    /** In the grid each row uses the full available width, with the same gap as Patterns. */
+    private final class Grid extends ViewGroup {
+        int availableWidth, columns, width, height;
+        final int gap = dp(12);
+
+        Grid(Context c) { super(c); }
+
+        @Override protected void onMeasure(int w, int h) {
+            int min = Math.round(dp(104) * Math.min(1.45f, getResources().getConfiguration().fontScale));
+            columns = expanded ? Math.max(1, Math.min(3, (availableWidth + gap) / (min + gap))) : tiles.length;
+            width = expanded ? Math.max(1, (availableWidth + gap) / columns - gap) : Math.max(dp(116), min);
+            height = Math.round(width * 4 / 3f);
+            int rows = (tiles.length + columns - 1) / columns;
+            for (Tile tile : tiles) {
+                tile.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+            }
+            setMeasuredDimension(expanded ? availableWidth : columns * (width + gap) - gap,
+                    rows * (height + gap) - gap);
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+            for (int i = 0; i < tiles.length; i++) {
+                int x = (i % columns) * (width + gap);
+                if (rtl) x = getWidth() - width - x;
+                int y = (i / columns) * (height + gap);
+                tiles[i].layout(x, y, x + width, y + height);
+            }
+        }
+    }
 
     private boolean available() {
         return isAttachedToWindow() && hasWindowFocus() && getWindowVisibility() == VISIBLE
                 && isShown() && strip.getLocalVisibleRect(visibleBounds);
     }
 
+    private boolean motionAllowed() {
+        PowerManager pm = getContext().getSystemService(PowerManager.class);
+        return ValueAnimator.areAnimatorsEnabled() && (pm == null || !pm.isPowerSaveMode());
+    }
+
     private void start() {
-        removeCallbacks(frame);
-        removeCallbacks(begin);
+        stop();
         scrolling = false;
         if (!available()) return;
-        PowerManager pm = getContext().getSystemService(PowerManager.class);
-        boolean allow = ValueAnimator.areAnimatorsEnabled() && (pm == null || !pm.isPowerSaveMode());
-        replay.setVisibility(allow ? VISIBLE : INVISIBLE);
+        boolean allow = motionAllowed();
+        replay.setVisibility(allow ? VISIBLE : GONE);
         started = SystemClock.uptimeMillis() - (allow ? 0 : DURATION);
         advance();
     }
@@ -164,14 +294,21 @@ public final class StudioGallery extends LinearLayout {
     private void advance() {
         if (scrolling || !available()) return;
         long elapsed = SystemClock.uptimeMillis() - started;
-        boolean visible = false;
-        for (Tile tile : tiles) {
-            if (tile.getRight() <= strip.getScrollX() || tile.getLeft() >= strip.getScrollX() + strip.getWidth()) continue;
-            visible = true;
+        if (elapsed < DURATION && !motionAllowed()) {
+            replay.setVisibility(GONE);
+            elapsed = DURATION;
+        }
+        int moving = 0;
+        // Prioritize the selected design even when the grid shows more than four.
+        for (int i = 0; i < tiles.length; i++) {
+            Tile tile = tiles[(Math.max(0, selected) + i) % tiles.length];
+            if (tile.getRight() <= strip.getScrollX() || tile.getLeft() >= strip.getScrollX() + strip.getWidth()
+                    || !tile.getLocalVisibleRect(visibleBounds) || !tile.animates()) continue;
             tile.elapsed = (int) Math.min(elapsed, DURATION);
             tile.invalidate();
+            if (++moving == 4) break;
         }
-        if (elapsed < DURATION && visible) postDelayed(frame, INTERVAL);
+        if (elapsed < DURATION && moving > 0) postDelayed(frame, INTERVAL);
     }
 
     private void stop() {
@@ -195,75 +332,114 @@ public final class StudioGallery extends LinearLayout {
         if (focus) post(begin);
     }
 
-    private final class Tile extends View {
+    private final class Tile extends FrameLayout {
         private final FlowCollection entry;
-        private final String motion;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint shadow = new Paint();
-        private final int radius = dp(19);
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint shade = new Paint();
+        private final int radius = dp(16);
         private Page page;
+        private Design design;
         private int elapsed = DURATION;
 
-        Tile(Context context, FlowCollection value) {
-            super(context);
+        Tile(Context c, FlowCollection value) {
+            super(c);
             entry = value;
-            Motion mode = value.design.getMotion();
-            motion = mode == Motion.STATIC ? (es ? "Fijo" : "Still") :
-                    mode == Motion.INTERACTIVE ? (es ? "Al tocar" : "On touch") : (es ? "Dinámico" : "Dynamic");
-            setContentDescription(value.name + ", " + motion);
+            show(value.design);
             setFocusable(true);
+            setWillNotDraw(false);
             setOutlineProvider(new ViewOutlineProvider() {
                 @Override public void getOutline(View v, Outline outline) {
                     outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
                 }
             });
             setClipToOutline(true);
+            TextView caption = theme.text(value.name, 15, Color.WHITE, true);
+            caption.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            caption.setGravity(Gravity.CENTER);
+            caption.setSingleLine();
+            caption.setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            caption.setPadding(dp(6), dp(8), dp(6), dp(13));
+            addView(caption, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
+        }
+
+        void show(Design next) {
+            if (next.equals(design)) return;
+            design = next;
+            page = null;
+            elapsed = DURATION;
+            Motion mode = next.getMotion();
+            String motion = !animates() ? str("Fijo", "Still") : mode == Motion.INTERACTIVE
+                    ? str("Al tocar", "On touch") : str("Dinámico", "Dynamic");
+            setContentDescription(entry.name + ", " + motion);
+            invalidate();
+        }
+
+        boolean animates() {
+            return design.getMotion() != Motion.STATIC && design.getMovement() > 0 && design.getOpacity() > 0;
+        }
+
+        @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setClassName(RadioButton.class.getName());
+            info.setCheckable(true);
+            info.setChecked(isSelected());
+        }
+
+        @Override protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            invalidate();
         }
 
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
-            shadow.setShader(new LinearGradient(0, h * .42f, 0, h,
-                    0x00080a19, 0xea090b18, Shader.TileMode.CLAMP));
+            super.onSizeChanged(w, h, oldW, oldH);
+            shade.setShader(new LinearGradient(0, h * .5f, 0, h,
+                    0x00080a19, 0xf0090b18, Shader.TileMode.CLAMP));
         }
 
         @Override protected void onDraw(Canvas c) {
-            if (page == null) page = new Page(PREVIEW, entry.design);
+            if (page == null) page = new Page(PREVIEW, design);
             int w = getWidth(), h = getHeight();
+            if (!design.getGradient()) {
+                c.drawColor(theme.segment);
+                if (photo != null && !photo.isRecycled()) {
+                    int saved = c.save();
+                    float zoom = Math.max(w / (float) photo.getWidth(), h / (float) photo.getHeight());
+                    c.translate((w - photo.getWidth() * zoom) / 2, (h - photo.getHeight() * zoom) / 2);
+                    c.scale(zoom, zoom);
+                    c.drawBitmap(photo, 0, 0, null);
+                    c.restoreToCount(saved);
+                }
+            }
             int save = c.save();
-            // A short camera move shows the static sample without changing its mode.
-            boolean still = entry.design.getMotion() == Motion.STATIC;
-            float zoom = still ? 1 + .10f * (1 - elapsed / (float) DURATION) : 1;
-            float scale = Math.max(w / 360f, h / 640f) * zoom;
+            float scale = Math.max(w / 360f, h / 640f);
             c.translate((w - 360 * scale) / 2, (h - 640 * scale) / 2);
             c.scale(scale, scale);
-            Pulse pulse = !still && elapsed < 1200 ? PULSES[elapsed / 48] : null;
+            Pulse pulse = animates() && elapsed < 1200 ? PULSES[elapsed / 48] : null;
             page.draw(c, elapsed / 520f, pulse);
             c.restoreToCount(save);
-            c.drawRect(0, 0, w, h, shadow);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.WHITE);
-            paint.setTextSize(dp(16));
-            paint.setFakeBoldText(true);
-            c.drawText(entry.name, dp(12), h - dp(29), paint);
-            paint.setTextSize(dp(12));
-            paint.setFakeBoldText(false);
-            paint.setColor(0xffe3e3f0);
-            c.drawText(motion, dp(12), h - dp(12), paint);
+            c.drawRect(0, 0, w, h, shade);
+            if (isPressed()) c.drawColor(0x3cffffff);
             if (isSelected() || isFocused()) {
-                paint.setColor(isSelected() ? 0xffebdfff : Color.WHITE);
+                float inset = dp(2);
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(dp(3));
-                float inset = dp(1.5f);
+                paint.setColor(isSelected() ? theme.accent : Color.WHITE);
+                paint.setStrokeWidth(dp(4));
                 c.drawRoundRect(inset, inset, w-inset, h-inset, radius-inset, radius-inset, paint);
+                paint.setColor(Color.WHITE);
+                paint.setStrokeWidth(dp(1));
+                c.drawRoundRect(2*inset, 2*inset, w-2*inset, h-2*inset, radius-2*inset, radius-2*inset, paint);
             }
             if (isSelected()) {
-                float x = w - dp(20), y = dp(20);
+                float x = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? dp(21) : w - dp(21);
+                float y = dp(21);
                 paint.setStyle(Paint.Style.FILL);
-                c.drawCircle(x, y, dp(11), paint);
+                paint.setColor(theme.accent);
+                c.drawCircle(x, y, dp(12), paint);
                 paint.setStrokeWidth(dp(2));
                 paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setColor(0xff291d49);
-                c.drawLine(x-dp(4),y,x-dp(1),y+dp(3),paint);
-                c.drawLine(x-dp(1),y+dp(3),x+dp(4),y-dp(3),paint);
+                paint.setColor(theme.onAccent);
+                c.drawLine(x-dp(5),y,x-dp(1),y+dp(4),paint);
+                c.drawLine(x-dp(1),y+dp(4),x+dp(5),y-dp(4),paint);
             }
         }
     }

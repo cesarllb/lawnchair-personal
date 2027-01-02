@@ -6,7 +6,7 @@ base.mkdir(exist_ok=True, parents=True)
 members = {
     'Scene': 'public Scene(int w, int h, int page, java.util.List<?> items) {} public native int getWidth(); public native int getHeight(); public native int getPage(); public native java.util.List<Target> getTargets();',
     'Design': 'public Design(Art art, int seed, int color, int density, int shape, int movement, Motion motion, boolean gradient, int opacity) {} public native Art getArt(); public native boolean getGradient(); public native Motion getMotion(); public native int getColor(); public native int getSeed(); public native int getDensity(); public native int getShape(); public native int getMovement(); public native int getOpacity();',
-    'Art': 'public static Art FLOW, OFF, SPLATS, ORBIT;',
+    'Art': 'public static Art FLOW, OFF, SPLATS, ORBIT, BOTANICAL, CONSTELLATION, MATERIAL, DOODLE;',
     'Page': 'public Page(Scene scene, Design design) {} public native void draw(android.graphics.Canvas canvas, float time, Pulse pulse);',
     'Pulse': 'public Pulse(float x, float y, float progress) {} public native float getProgress(); public native float getX(); public native float getY();',
     'Motion': 'public static Motion STATIC, INTERACTIVE, DYNAMIC;',

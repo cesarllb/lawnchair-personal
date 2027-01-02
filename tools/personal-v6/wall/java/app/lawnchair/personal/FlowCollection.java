@@ -31,8 +31,25 @@ final class FlowCollection {
         this.design = new Design(Art.FLOW, seed, color, density, size, amount, motion, true, opacity);
     }
 
+    /** Seed identifies the composition. Tuning its colors or motion does not change its name. */
     static int selected(Design current) {
-        for (int i = 0; i < ALL.length; i++) if (ALL[i].design.equals(current)) return i;
+        if (current == null || current.getArt() != Art.FLOW) return -1;
+        for (int i = 0; i < ALL.length; i++) {
+            if (ALL[i].design.getSeed() == current.getSeed()) return i;
+        }
         return -1;
+    }
+
+    static String nameOf(Design current) {
+        int index = selected(current);
+        return index < 0 ? null : ALL[index].name;
+    }
+
+    /** The native Flow pattern action changes only the art, unlike picking a preset. */
+    static Design withSettings(Design current) {
+        if (current.getArt() == Art.FLOW) return current;
+        return new Design(Art.FLOW, current.getSeed(), current.getColor(), current.getDensity(),
+                current.getShape(), current.getMovement(), current.getMotion(), current.getGradient(),
+                current.getOpacity());
     }
 }

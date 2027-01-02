@@ -50,6 +50,18 @@ class CheckStudio {
         for (int i = 0; i < FlowCollection.ALL.length; ++i) {
             Design d = FlowCollection.ALL[i].design;
             assert FlowCollection.selected(d) == i;
+            Design edit = new Design(Art.FLOW,d.getSeed(),0xff30685f,45,28,15,Motion.STATIC,false,20);
+            assert !edit.equals(d);
+            assert FlowCollection.selected(edit) == i;
+            assert FlowCollection.ALL[i].name.equals(FlowCollection.nameOf(edit));
+            assert FlowCollection.withSettings(edit) == edit;
+            // The headless test enum only includes FLOW. A different art with the same seed
+            // must not keep the Flow badge, and adopting Flow must preserve every setting.
+            Design other = new Design(null,d.getSeed(),0xff30685f,45,28,15,Motion.STATIC,false,20);
+            assert FlowCollection.nameOf(other) == null;
+            assert FlowCollection.withSettings(other).equals(edit);
+            Design shuffled = new Design(Art.FLOW,0x03000456,0xff30685f,45,28,15,Motion.STATIC,false,20);
+            assert FlowCollection.nameOf(shuffled) == null;
             for (int w : new int[]{360,780}) {
                 FlowArt art = new FlowArt(w,1140-w,205,.8f,d,home);
                 int initial = hash(frame(art,0,-1,w,1140-w));
