@@ -12,7 +12,7 @@ import java.util.Map;
 
 /** Editor access to PeekWidgets' existing per-placement binding. */
 final class SwipeWidget {
-    private static final int PEEK_HOST = 3405;
+    static final int PEEK_HOST = 3405;
     private static final DockWidgets WIDGETS = DockWidgets.INSTANCE;
 
     private SwipeWidget() {}
@@ -25,7 +25,7 @@ final class SwipeWidget {
                 && item.user != null && item.getTargetComponent() != null && !item.isDisabled();
     }
 
-    private static String slot(WorkspaceItemInfo item) {
+    static String slot(WorkspaceItemInfo item) {
         // Match v6 PeekWidgets.iconKey exactly, including the user handle hash.
         return "peek_v4:icon:" + item.id + ":" + item.user.hashCode() + ":"
                 + item.getTargetComponent().flattenToString();

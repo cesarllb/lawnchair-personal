@@ -207,6 +207,7 @@ class PhoneFavorites {
     stub(personal + 'SwipeWidget', '''
 class SwipeWidget {
     static int widget;
+    static String slot(WorkspaceItemInfo item){return "peek_v4:icon:test";}
     static int id(Launcher home,WorkspaceItemInfo item){return widget;}
     static boolean supported(WorkspaceItemInfo item){return item.container!=-103;}
     static void clear(Launcher home,WorkspaceItemInfo item){widget=0;}
@@ -264,6 +265,7 @@ class DoubleTapPanel {
     void pick(){}
     void render(){}
     void failedPicker(){throw new AssertionError();}
+    void sizeButton(String binding,int id){assert binding!=null && id>0;}
     DoubleTapPanel(Launcher home,View cell,String key){
         this.home=home; this.source=cell; lastKey=this.key=key;
     }
@@ -533,8 +535,11 @@ def check_dex(path):
     method('HoldPreview.enabled', 'HoldPreview;.slot:', 'AppDoubleTap;.enabled:')
     method('HoldPreview.show', 'AppDoubleTap;.key:', 'Launcher;.isWorkspaceLocked:',
            'HoldPreview;.slot:', 'AppDoubleTap;.action:', 'HoldPreview;.attach:', 'HoldPreview;.hide:')
-    method('HoldPreview.attach', 'AppWindow;.<init>:', 'AppWidgetHost;.getAppWidgetIds:',
-           'AppWidgetHost;.createView:', 'AppWidgetHost;.startListening:', 'ViewGroup;.addView:')
+    method('HoldPreview.attach', 'WidgetBinding;.<init>:', 'HoldStrip;.<init>:',
+           'AppWindow;.<init>:', 'WidgetFrame;.fit:', 'WidgetBinding;.start:', 'ViewGroup;.addView:')
+    method('WidgetBinding.<init>', 'WidgetBinding;.current:', 'AppWidgetHost;.createView:')
+    method('WidgetBinding.current', 'AppWidgetHost;.getAppWidgetIds:')
+    method('WidgetBinding.start', 'AppWidgetHost;.startListening:')
 
     # DEX 7 entry points are checked in check-double-tap.py. Verify the other
     # end of the bridge, including native drag handoff and both resource owners.
@@ -548,7 +553,7 @@ def check_dex(path):
     method('DoubleTapGesture.cancel', 'DoubleTapGesture;.hidePreview:')
     method('DoubleTapGesture.hidePreview', 'ViewParent;.requestDisallowInterceptTouchEvent:',
            'HoldPreview;.hide:')
-    method('HoldPreview.hide', 'AppWindow;.release:', 'AppWidgetHost;.stopListening:',
+    method('HoldPreview.hide', 'AppWindow;.release:', 'WidgetBinding;.stop:',
            'ViewGroup;.removeView:')
     method('HoldPreview.move', 'HoldStrip;.move:')
     method('HoldPreview.release', 'HoldStrip;.release:')

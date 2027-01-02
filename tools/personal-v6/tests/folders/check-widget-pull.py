@@ -71,6 +71,8 @@ class View {
     boolean animating;
     int getWidth(){return w;}
     int getHeight(){return h;}
+    float getScaleX(){return 1;}
+    float getScaleY(){return 1;}
     float getX(){return left;}
     float getY(){return top+shift;}
     int getScrollX(){return scrollX;}

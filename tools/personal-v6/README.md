@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 9.3
+# Actualización de prueba de Personal 9.4
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -35,6 +35,8 @@ bash tests/personalize/check.sh
 out=$(mktemp -d)
 javac -d "$out" folders/java/app/lawnchair/personal/ShelfSize.java tests/folders/ShelfSizeTest.java
 java -ea -cp "$out" app.lawnchair.personal.ShelfSizeTest
+javac -d "$out" folders/java/app/lawnchair/personal/WidgetGrid.java tests/folders/WidgetGridTest.java
+java -ea -cp "$out" app.lawnchair.personal.WidgetGridTest
 python3 tests/large/check.py
 python3 tests/folders/check-session.py
 python3 tests/folders/check-art.py
@@ -58,39 +60,50 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.3.apk
-python3 tests/home/check-favorites.py /ruta/Personal-9.3.apk
-python3 tests/home/check-swipe-widget.py /ruta/Personal-9.3.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.4.apk
+python3 tests/home/check-favorites.py /ruta/Personal-9.4.apk
+python3 tests/home/check-swipe-widget.py /ruta/Personal-9.4.apk
+python3 tests/home/check-widget-frame.py /ruta/Personal-9.4.apk
 python3 tests/folders/check-device-backup.py
-python3 tests/home/check-stack.py /ruta/Personal-9.3.apk
-python3 tests/home/check-stack-pager.py /ruta/Personal-9.3.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-9.3.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-9.3.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-9.3.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-9.3.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-9.3.apk
-python3 tests/wall/check-dock.py /ruta/Personal-9.3.apk
-python3 tests/home/check-glance.py /ruta/Personal-9.3.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.3.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-9.3.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-9.3.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.3.apk
-python3 tests/folders/check-apk.py /ruta/Personal-9.3.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-9.3.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-9.3.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.3.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-9.3.apk
-python3 tests/redirect/check.py /ruta/Personal-9.3.apk
-python3 tests/dock/check-picker.py /ruta/Personal-9.3.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-9.3.apk
-python3 tests/dock/check-controls.py /ruta/Personal-9.3.apk
-python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.3.apk
+python3 tests/home/check-stack.py /ruta/Personal-9.4.apk
+python3 tests/home/check-stack-pager.py /ruta/Personal-9.4.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-9.4.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-9.4.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-9.4.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-9.4.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-9.4.apk
+python3 tests/wall/check-dock.py /ruta/Personal-9.4.apk
+python3 tests/home/check-glance.py /ruta/Personal-9.4.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.4.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-9.4.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-9.4.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.4.apk
+python3 tests/folders/check-apk.py /ruta/Personal-9.4.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-9.4.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-9.4.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.4.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-9.4.apk
+python3 tests/redirect/check.py /ruta/Personal-9.4.apk
+python3 tests/dock/check-picker.py /ruta/Personal-9.4.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-9.4.apk
+python3 tests/dock/check-controls.py /ruta/Personal-9.4.apk
+python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.4.apk
 python3 tests/folders/check-device-backup.py
 python3 tests/folders/check-studio-backup.py
-python3 tests/backup/check-backup-apk.py /ruta/Personal-9.3.apk
+python3 tests/backup/check-backup-apk.py /ruta/Personal-9.4.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Tamaño y posición de los widgets en 9.4
+
+- **Acceso del dock**. Abre un grupo, toca **Editar** y selecciona una tarjeta. Arrastra su cabecera para moverla y tira de la esquina inferior derecha para cambiar el tamaño. Las tarjetas comparten doce columnas con separación de 8 dp. Puedes poner dos o tres en la misma fila. Una tarjeta alta se desplaza desde el cuerpo para que puedas alcanzar su esquina. Los cambios se guardan al soltar. El cierre deslizando hacia abajo vuelve a estar disponible al tocar **Listo**.
+- **Ajustar** ofrece controles de ancho, alto y posición, además de las alturas rápidas. **Restablecer la lista** vuelve a colocar el grupo en una columna y conserva las alturas predefinidas. Al abrir grupos anteriores se conservan el orden, las alturas y las vinculaciones.
+- **Doble toque y deslizar hacia arriba**. Abre el widget desde un icono del escritorio o del dock, toca **Editar** y arrastra la cabecera o la esquina. También puedes usar **Ajustar**. Toca **Listo** para guardar o **×** para descartar. El tamaño se guarda en dp y la posición se adapta al espacio que queda al cambiar la ventana.
+- **Mantener**. Abre **Gestos de la app → Mantener → Tamaño y posición** para editar sin tener que mantener pulsado. La vista se ajusta al espacio encima o debajo del icono y reserva sitio para los accesos. Cada gesto conserva su propio ajuste.
+- **Carpetas**. Amplía el widget desde su título y toca el botón de ancho en la cabecera. Las medidas y la posición se aplican al widget actual dentro del área que dejan libres las apps.
+- **Copias de seguridad**. Cada geometría se guarda junto al proveedor y perfil. Al restaurar, solo se asocia a un identificador Android verificado en ese dispositivo. Si hay que autorizar otra vez al proveedor, la geometría queda pendiente hasta la vinculación en la misma posición. Reemplazar el widget por otro descarta ese ajuste.
+- **Prueba en Android**. Combina un reproductor y dos widgets pequeños. Prueba a moverlos a la misma fila, cancelar un gesto con dos dedos, desplazar una lista de correo, cambiar de orientación y abrir de nuevo el grupo. Repite los tres gestos de un icono. Comprueba que los controles de la app funcionan al salir de **Editar** y que un perfil bloqueado no recibe acciones. Verifica también la vista ampliada de una carpeta con dos proveedores. Algunas apps tienen tamaños mínimos y pueden verse a escala reducida.
 
 ## Diseños del dock con barra de accesos en 9.3
 
@@ -216,7 +229,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.3.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.4.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
@@ -264,7 +277,7 @@ Mantén pulsado cualquier icono de la barra, incluido Google, o entra en **Dock 
 
 Usa **−** y **+** para mostrar entre uno y ocho iconos en total. Al actualizar desde 7.7 aparecen Google y tus cuatro accesos en el orden que tenías. Google puede moverse o sustituirse igual que cualquier otro acceso. Para recuperarlo, elige una posición y toca **Asignar → Google**. Al reducir la cantidad, las últimas posiciones quedan ocultas y reaparecen al ampliarla. **Guardar** aplica el orden, la cantidad y las asignaciones. Cerrar descarta ese borrador.
 
-Cada grupo de widgets conserva su identificador aunque el acceso cambie de posición. Los cambios dentro del grupo se guardan inmediatamente. En **Widgets → Editar**, toca la altura de una tarjeta para elegir entre Automática, Compacta, Media, Grande y Extra grande. La app que ofrece el widget puede limitar su tamaño. El panel y el selector usan controles agrupados, iconos de altura y una marca de selección inspirados en Material 3 Expressive.
+Cada grupo de widgets conserva su identificador aunque el acceso cambie de posición. Los cambios dentro del grupo se guardan inmediatamente. En **Widgets → Editar**, selecciona una tarjeta y toca **Ajustar** para elegir entre Automática, Compacta, Media, Grande y Extra grande. La app que ofrece el widget puede limitar su tamaño. El panel y el selector usan controles agrupados, iconos de altura y una marca de selección inspirados en Material 3 Expressive.
 
 Las pruebas automáticas cubren la migración, los gestos con eventos simulados, la distribución y la integración en la APK. Los pasos 49 a 52 requieren comprobar el comportamiento en Android.
 

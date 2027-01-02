@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.UserManager;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -39,6 +40,7 @@ public final class DeviceBackup {
 
     private static final String FILE = "com.android.launcher3.device.prefs";
     private static final String PENDING = "personal_rebind:";
+    private static final String WAIT_FRAME = "personal_frame_pending:";
     private static final String SPLIT = "dock_widgets_split";
     private static final String COMPONENT = "[A-Za-z_][A-Za-z0-9_.]*/[A-Za-z0-9_.$]+";
     private static final Pattern PROVIDER = Pattern.compile(COMPONENT);
@@ -146,6 +148,41 @@ public final class DeviceBackup {
         }
     }
 
+    // Carry only the rectangle on a verified slot. An archived Android ID must
+    // never be accepted as a binding, even when the local number happens to match.
+    private static boolean validFrame(String key, String value, int id) {
+        if (QUICK.matcher(key).matches()) return WidgetGrid.decode(value, id) != null;
+        return (TAP.matcher(key).matches() || PEEK.matcher(key).matches())
+                && WidgetFrame.valid(value, id);
+    }
+
+    private static String bindFrame(String slot, String fields, int id) {
+        String frame = "1:" + id + ":" + fields;
+        return validFrame(slot, frame, id) ? frame : null;
+    }
+
+    // Called by the existing picker in the same edit as the successful new binding.
+    public static void rebind(Context c, SharedPreferences prefs, SharedPreferences.Editor edit,
+                              String key, int id) {
+        String meta, pending;
+        try {
+            meta = prefs.getString(PENDING + key, null);
+            if (meta == null) return;
+            pending = prefs.getString(WAIT_FRAME + key, null);
+        } catch (ClassCastException damaged) {
+            return;
+        }
+        edit.remove(PENDING + key).remove(WAIT_FRAME + key);
+        if (pending == null || id <= 0 || !meta.equals(new Bindings(c).lookup(key, id))) return;
+        String frame = bindFrame(key, pending, id);
+        if (frame != null) edit.putString(WidgetFrame.PREFIX + key, frame);
+    }
+
+    private static boolean frameKey(String key) {
+        String prefix = key.startsWith(WAIT_FRAME) ? WAIT_FRAME : WidgetFrame.PREFIX;
+        return key.startsWith(prefix) && type(key.substring(prefix.length())) == Type.SLOT;
+    }
+
     public static void export(Context c, File target) throws IOException {
         Map<String, ?> data = new TreeMap<>(c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getAll());
         Bindings bindings = new Bindings(c);
@@ -177,6 +214,13 @@ public final class DeviceBackup {
                 int split = meta.indexOf(':');
                 item.setAttribute("profile", meta.substring(0, split));
                 item.setAttribute("provider", meta.substring(split + 1));
+                Object raw = data.get((pending ? WAIT_FRAME : WidgetFrame.PREFIX) + key);
+                if (raw instanceof String) {
+                    String frame = (String) raw;
+                    if (pending && bindFrame(key, frame, 1) != null) item.setAttribute("frame", frame);
+                    if (!pending && validFrame(key, frame, (Integer) value))
+                        item.setAttribute("frame", frame.substring(frame.indexOf(':', 2) + 1));
+                }
             }
             root.appendChild(item);
         }
@@ -199,7 +243,7 @@ public final class DeviceBackup {
             Element item = (Element) n;
             String key = item.getAttribute("name");
             Type type = type(key);
-            if (type == null && !(key.startsWith(PENDING)
+            if (type == null && !frameKey(key) && !(key.startsWith(PENDING)
                     && type(key.substring(PENDING.length())) == Type.SLOT)) continue;
             if (type == Type.SLOT && "int".equals(item.getTagName())) {
                 try {
@@ -226,7 +270,16 @@ public final class DeviceBackup {
                 String meta = metadata(item.getAttribute("profile"), item.getAttribute("provider"));
                 if (meta == null) continue;
                 Integer id = local.get(key);
-                if (id != null && meta.equals(bindings.lookup(key, id)) && used.add(id)) {
+                boolean bound = id != null && meta.equals(bindings.lookup(key, id)) && used.add(id);
+                String fields = item.getAttribute("frame");
+                String frame = bindFrame(key, fields, bound ? id : 1);
+                if (frame != null) {
+                    Element geometry = doc.createElement("string");
+                    geometry.setAttribute("name", (bound ? WidgetFrame.PREFIX : WAIT_FRAME) + key);
+                    geometry.appendChild(doc.createTextNode(bound ? frame : fields));
+                    root.appendChild(geometry);
+                }
+                if (bound) {
                     value = id;
                 } else {
                     // Not an active slot. Keep the identity for a subsequent user-authorized

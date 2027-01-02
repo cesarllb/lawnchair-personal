@@ -76,7 +76,7 @@ def check(peek, code):
     method(code, 'QuickPicker.<init>', 'PersonalPopup;.search:')
     method(code, 'FolderOptions$Editor.apply', 'PersonalPopup;.confirm:')
     assert 'PersonalPopup;.choose:' not in method(code, 'QuickWidgets.editor')
-    method(code, 'QuickWidgets.chooseHeight', 'QuickWidgetGroup;.size:', '.sizeButton:')
+    method(code, 'QuickWidgets.adjustWidget', 'QuickWidgetGroup;.size:', '.sizeButton:')
     method(code, 'QuickWidgets.sizeButton', '.setSelected:', '.setCompoundDrawablesRelative:')
     assert code.count('PersonalPopup;.confirm:') >= 2
     method(code, 'PersonalPopup.<init>', 'FolderTheme;.isDark:', '.ink:', '.text:', '.surface:', '.box:')

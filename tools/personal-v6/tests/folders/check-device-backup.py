@@ -140,6 +140,12 @@ public class Check {
         store.put(group+"order","20");store.put(slot+":size",4);
         store.put(slot,8015);store.put(group+"0",8016);
         store.put(folder,8017);store.put(icon,8018);
+        String frame="widget_frame:", waiting="personal_frame_pending:";
+        store.put(frame+slot,"1:8015:6:32:6:168");
+        store.put(frame+hold,"1:8014:256:314:1800:3250");
+        store.put(frame+icon,"1:8018:288:192:10000:0");
+        store.put(frame+group+"0","1:9025:6:0:6:200"); // stale
+        store.put(frame+folder,"1:8017:192:192:10001:0"); // invalid position
         owned.put(QuickWidgetGroup.TAP_HOST,new int[]{8014});
         owned.put(0x517407,new int[]{8015,8016});
         owned.put(3405,new int[]{8017,8018});
@@ -164,6 +170,10 @@ public class Check {
         assert fields.get(swipe).equals("boolean:true") && fields.get(prediction).equals("boolean:true");
         assert fields.get(split).equals("boolean:true") && fields.get(group+"order").equals("string:20");
         assert fields.get(slot+":size").equals("int:4");
+        assert fields.get(waiting+slot).equals("string:6:32:6:168");
+        assert fields.get(waiting+icon).equals("string:288:192:10000:0");
+        assert !fields.containsKey(frame+slot) && !fields.containsKey(waiting+folder);
+        assert !fields.containsKey(waiting+group+"0");
         // Existing logical slots survive visual reordering. Native local values stay intact.
         String current="<map><long name='private_device_token' value='784'/>"
             +"<set name='native'><string>one &amp; two</string><string>three</string></set>"
@@ -173,6 +183,8 @@ public class Check {
         Files.writeString(local,current);
         fields=merge();
         assert fields.get("private_device_token").equals("long:784");
+        assert fields.get(frame+slot).equals("string:1:8015:6:32:6:168");
+        assert fields.get(frame+hold).equals("string:1:8014:256:314:1800:3250");
         assert fields.get("native").equals("set:one & twothree");
         assert !fields.containsKey("compact_widget:6:1:size");
         for (String k:List.of(slot,group+"0",icon,folder,hold,second)) {
@@ -191,6 +203,8 @@ public class Check {
         providers.remove(8016);
         fields=merge();
         assert fields.get(icon).equals("int:8118");
+        assert fields.get(frame+icon).equals("string:1:8118:288:192:10000:0");
+        assert !fields.containsKey(frame+hold) && !fields.containsKey(frame+slot);
         for(String k:List.of(slot,group+"0",folder,hold,second)){
             assert !fields.containsKey(k) && fields.containsKey(prefix+k):k;
         }
@@ -211,8 +225,20 @@ public class Check {
         invalid(start+"<item key='"+first+"'/><item key='"+first+"'/></device>");
         invalid("<!DOCTYPE device><device version='1'/>");
         store.clear();store.put(prefix+slot,"42:weather/.Card");
+        store.put(waiting+slot,"6:32:6:168");
         export();
         assert merge().get(prefix+slot).equals("string:42:weather/.Card");
+        assert merge().get(waiting+slot).equals("string:6:32:6:168");
+        class Edit extends android.content.SharedPreferences.Editor {
+            String value;
+            public Edit putString(String key, String v){assert key.equals(frame+slot);value=v;return this;}
+        }
+        Edit draft=new Edit();
+        DeviceBackup.rebind(c,c.prefs,draft,slot,8015);
+        assert draft.value==null; // Different provider
+        providers.put(8015,new AppWidgetProviderInfo("weather/.Card",42));
+        DeviceBackup.rebind(c,c.prefs,draft,slot,8015);
+        assert "1:8015:6:32:6:168".equals(draft.value);
         System.out.println("DeviceBackup OK: allowlist, host/profile ownership, offline merge, .bak, pending rebind and invalid snapshots");
     }
 }
@@ -225,6 +251,7 @@ with TemporaryDirectory(prefix='personal-device-backup-') as folder:
         (tmp / (name + '.java')).write_text('package ' + package + ';\n' + text)
     (tmp / 'Check.java').write_text(test)
     subprocess.run(['javac', '-d', tmp, *tmp.glob('*.java'), src / 'DeviceBackup.java',
-                    src / 'QuickWidgetGroup.java', kit / 'dock/java/app/lawnchair/personal/QuickAction.java'],
+                    src / 'QuickWidgetGroup.java', src / 'WidgetGrid.java',
+                    kit / 'home/java/app/lawnchair/personal/WidgetFrame.java', kit / 'dock/java/app/lawnchair/personal/QuickAction.java'],
                    check=True)
     subprocess.run(['java', '-ea', '-cp', tmp, 'app.lawnchair.personal.Check'], cwd=tmp, check=True)

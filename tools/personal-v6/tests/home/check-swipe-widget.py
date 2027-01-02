@@ -183,7 +183,7 @@ def dex(tmp, path):
     method(listener, prefix + 'hasGestureConfigured', '.SWIPE_UP:', 'if-ne ', '.hasSwipeWidget:', check)
     method(listener, prefix + 'handleGesture', '.SWIPE_UP:', 'if-ne ', check, 'move-result v4',
            'if-nez v4', '.hasSwipeWidget:', '.animateSwipe:', '.playToken:', 'if-eqz v4',
-           show, 'return v1', '.showForIcon:', 'return v1', '.resolveGesture:')
+           show, 'return v1', 'WidgetWindow;.showForIcon:', 'return v1', '.resolveGesture:')
     if path.suffix != '.dex':
         peek = dump(14)
         method(peek, 'app.lawnchair.peek.PeekWidgets.iconKey', '.id:', '.user:', '.hashCode:',

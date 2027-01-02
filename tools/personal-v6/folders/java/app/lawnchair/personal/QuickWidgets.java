@@ -36,6 +36,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import app.lawnchair.personal.WidgetGrid.Box;
 import app.lawnchair.hotseat.DockEditor;
 import app.lawnchair.hotseat.DockWidgetPickerActivity;
 import app.lawnchair.hotseat.DockWidgets;
@@ -64,6 +65,9 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     private boolean captured, settling;
     private final TextView subtitle;
     private final Button mode, add;
+    private final LinearLayout tools;
+    private WidgetBoard board;
+    private String[] labels;
     private AppWidgetHost host;
     private Dialog prompt;
     private boolean editing;
@@ -146,7 +150,10 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                 int available = getResources().getConfiguration().screenHeightDp;
                 int max = dp(Math.min(760, Math.max(196, available - (available < 460 ? 16 : 56))));
                 if (MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED) max = Math.min(max, MeasureSpec.getSize(h));
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                // Anchor the editing canvas while dragging the last card. In view mode
+                // a single small widget still wraps its contents at the bottom.
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max,
+                        editing && board != null ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST));
             }
         };
         sheet.setOrientation(LinearLayout.VERTICAL);
@@ -192,6 +199,9 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         page.setPadding(dp(12), 0, dp(12), dp(2));
         scroll.addView(page, MATCH, WRAP);
         sheet.addView(scroll, new LinearLayout.LayoutParams(MATCH, WRAP, 1));
+        tools = row();
+        tools.setPadding(dp(12), dp(compact ? 0 : 6), dp(12), 0);
+        sheet.addView(tools, MATCH, WRAP);
         add = button(str("Añadir widget", "Add widget"), () -> pick(group.empty(), 0));
         add.setCompoundDrawablesRelative(glyph(WidgetSymbol.PLUS, theme.onAccent, 21), null, null, null);
         add.setCompoundDrawablePadding(dp(8));
@@ -373,24 +383,48 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         mode.setCompoundDrawablePadding(dp(narrow ? 0 : 6));
         mode.setCompoundDrawablesRelative(editing ? glyph(WidgetSymbol.DONE, theme.onAccent, 20)
                 : theme.symbol(FolderTheme.EDIT, theme.accent, 20), null, null, null);
-        add.setVisibility(editing && items.size() < QuickWidgetGroup.LIMIT ? View.VISIBLE : View.GONE);
-        // Keep the live-save notice in the scroll area on short screens.
-        if (notice != null) page.addView(notice, MATCH, WRAP);
-        if (items.isEmpty()) emptyState();
-        if (!editing) host = new AppWidgetHost(owner, group.hostId());
-        for (int position = 0; position < items.size(); ++position) {
-            int index = items.get(position);
-            AppWidgetProviderInfo provider = WIDGETS.info(owner, group.key(index));
+        board = null;
+        tools.removeAllViews();
+        tools.setVisibility(editing && !items.isEmpty() ? View.VISIBLE : View.GONE);
+        add.setVisibility(editing && items.size() < QuickWidgetGroup.LIMIT && (!compact || items.isEmpty())
+                ? View.VISIBLE : View.GONE);
+        if (editing && notice != null) page.addView(notice, MATCH, WRAP);
+        if (items.isEmpty()) {
+            emptyState();
+            return;
+        }
+        if (editing) {
+            TextView tip = theme.text(str("Toca un widget y arrástralo para moverlo. Tira de la esquina para cambiar el tamaño.",
+                    "Tap a widget and drag it to move. Drag its corner to resize."), 14, theme.quiet, false);
+            tip.setPadding(dp(6), 0, dp(6), dp(12));
+            page.addView(tip, MATCH, WRAP);
+        }
+        host = new AppWidgetHost(owner, group.hostId());
+        AppWidgetProviderInfo[] providers = new AppWidgetProviderInfo[items.size()];
+        labels = new String[items.size()];
+        int[] defaults = new int[items.size()];
+        for (int i = 0; i < items.size(); i++) {
+            int index = items.get(i);
+            providers[i] = WIDGETS.info(owner, group.key(index));
+            defaults[i] = defaultHeight(providers[i], group.size(index));
+        }
+        board = new WidgetBoard(theme, scroll, group, items, defaults, focus, editing, new WidgetBoard.Listener() {
+            @Override public boolean canEdit() { return editing && picking < 0 && isShowing() && editable(); }
+            @Override public void stale() { dismiss(); }
+            @Override public void selected(int at) { editor(); }
+        });
+        page.addView(board, MATCH, WRAP);
+        for (int at = 0; at < items.size(); ++at) {
+            int index = items.get(at);
+            AppWidgetProviderInfo provider = providers[at];
             CharSequence name = WIDGETS.labelForProvider(owner, provider);
-            String label = name == null ? str("Widget no disponible", "Unavailable widget") : name.toString();
+            labels[at] = name == null ? str("Widget no disponible", "Unavailable widget") : name.toString();
             LinearLayout card = column();
             card.setBackground(theme.box(theme.card, 22));
             card.setClipToOutline(true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(MATCH, WRAP);
-            if (position + 1 < items.size()) lp.bottomMargin = dp(12);
-            page.addView(card, lp);
+            board.card(card, labels[at]);
             LinearLayout title = row();
-            title.setPaddingRelative(dp(14), dp(compact ? 1 : 4), dp(6), dp(compact ? 1 : 4));
+            title.setPaddingRelative(dp(10), 0, dp(6), 0);
             title.setMinimumHeight(dp(44));
             if (provider != null) {
                 try {
@@ -402,15 +436,15 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                     // The profile or package can disappear while the sheet opens.
                 }
             }
-            TextView text = theme.text(label, 15, theme.ink, true);
-            text.setMaxLines(2);
+            TextView text = theme.text(labels[at], 14, theme.ink, true);
+            text.setSingleLine();
             text.setEllipsize(TextUtils.TruncateAt.END);
             text.setPaddingRelative(dp(9), 0, dp(6), 0);
             title.addView(text, weight());
-            card.addView(title, MATCH, WRAP);
-            if (editing) editor(card, title, index, position, items.size(), label);
-            else widget(card, provider, index);
+            card.addView(title, MATCH, dp(44));
+            widget(card, provider, index, at);
         }
+        if (editing) editor();
         if (host != null) {
             try {
                 host.startListening();
@@ -418,17 +452,12 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                 message(str("No se pudieron activar las actualizaciones.", "Could not start widget updates."));
             }
         }
-        int match = items.indexOf(focus);
-        int row = match < 0 || notice == null ? match : match + 1;
-        scroll.post(() -> {
-            if (row < 0) scroll.scrollTo(0, 0);
-            else if (row < page.getChildCount()) {
-                View target = page.getChildAt(row);
-                if (target.getTop() < scroll.getScrollY()) scroll.smoothScrollTo(0, target.getTop());
-                else if (target.getBottom() > scroll.getScrollY() + scroll.getHeight())
-                    scroll.smoothScrollTo(0, target.getBottom() - scroll.getHeight());
-            }
-        });
+        if (focus < 0) scroll.scrollTo(0, 0);
+        else board.reveal();
+    }
+
+    private int defaultHeight(AppWidgetProviderInfo provider, int choice) {
+        return provider == null ? 144 : 44 + QuickWidgetGroup.heightDp(provider, theme.density, choice);
     }
 
     private void emptyState() {
@@ -459,15 +488,12 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         page.addView(empty, MATCH, WRAP);
     }
 
-    private void widget(LinearLayout card, AppWidgetProviderInfo provider, int index) {
+    private void widget(LinearLayout card, AppWidgetProviderInfo provider, int index, int at) {
         if (provider != null) {
             try {
                 AppWidgetHostView view = host.createView(owner, group.id(index), provider);
-                int height = QuickWidgetGroup.heightDp(provider, theme.density, group.size(index));
-                view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-                    if (r - l != or - ol || b - t != ob - ot) updateSize(view, theme);
-                });
-                card.addView(view, MATCH, dp(height));
+                board.host(at, view);
+                card.addView(new FolderShelf.Fit(view), new LinearLayout.LayoutParams(MATCH, 0, 1));
                 return;
             } catch (RuntimeException unavailable) {
                 // Keep unavailable IDs so the user can unlock a profile or replace the widget.
@@ -491,46 +517,22 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         }
     }
 
-    private void editor(LinearLayout card, LinearLayout title, int index, int position, int count, String label) {
-        int id = group.id(index);
-        if (count > 1) {
-            for (int direction : new int[]{-1, 1}) {
-                String action = direction < 0 ? str("Subir", "Move up") : str("Bajar", "Move down");
-                ImageButton move = symbol(FolderTheme.NEXT, action + " · " + label, () -> {
-                    if (!editable() || id != group.id(index)) return;
-                    group.move(index, direction);
-                    render(index);
-                    page.announceForAccessibility(label + ", " + (position + direction + 1)
-                            + str(" de ", " of ") + count);
-                });
-                move.setRotation(90 * direction);
-                move.setEnabled(position + direction >= 0 && position + direction < count);
-                move.setAlpha(move.isEnabled() ? 1 : .3f);
-                title.addView(move, dp(48), dp(48));
-            }
-        }
-        int choice = group.size(index);
-        String size = str("Altura · ", "Height · ") + sizes[choice];
-        Button height = button(narrow ? sizes[choice] : size, () -> {
-            if (editable() && id == group.id(index)) chooseHeight(index, id, label);
+    private void editor() {
+        tools.removeAllViews();
+        int index = board.index(), id = board.id();
+        String label = labels[board.current()];
+        Button adjust = button(str("Ajustar", "Adjust"), () -> {
+            if (editable() && group.id(index) == id) adjustWidget(index, id, label);
         });
-        height.setContentDescription(label + ", " + size);
-        height.setBackground(theme.touch(theme.selected, 18));
-        height.setCompoundDrawablesRelative(glyph(choice, theme.accent, 22), null,
-                narrow ? null : theme.symbol(FolderTheme.NEXT, theme.accent, 18), null);
-        height.setCompoundDrawablePadding(dp(5));
-        height.setPaddingRelative(dp(10), dp(6), dp(8), dp(6));
-        height.setMaxLines(2);
-        height.setEllipsize(TextUtils.TruncateAt.END);
-
-        LinearLayout controls = row();
-        controls.setPaddingRelative(dp(10), dp(2), dp(6), dp(compact ? 6 : 10));
-        LinearLayout.LayoutParams body = weight();
-        body.setMarginEnd(dp(4));
-        controls.addView(height, body);
+        adjust.setContentDescription(str("Tamaño y posición de ", "Size and position of ") + label);
+        adjust.setBackground(theme.touch(theme.selected, 24));
+        adjust.setCompoundDrawablesRelative(theme.symbol(FolderTheme.WIDE, theme.accent, 21),
+                null, null, null);
+        adjust.setCompoundDrawablePadding(dp(6));
+        tools.addView(adjust, weight());
         ImageButton replace = iconButton(glyph(WidgetSymbol.REPLACE, theme.accent, 21),
                 str("Cambiar", "Replace") + " · " + label, theme.surface, () -> pick(index, id));
-        controls.addView(replace, dp(48), dp(48));
+        tools.addView(replace, dp(48), dp(48));
         ImageButton remove = iconButton(glyph(WidgetSymbol.REMOVE, theme.ink, 21),
                 str("Quitar", "Remove") + " · " + label, theme.surface, () -> {
             if (!editable() || group.id(index) != id) return;
@@ -542,12 +544,15 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                         render(-1);
                     });
         });
-        controls.addView(remove, dp(48), dp(48));
-        card.addView(controls, MATCH, WRAP);
+        tools.addView(remove, dp(48), dp(48));
+        if (compact && group.empty() >= 0) {
+            tools.addView(iconButton(glyph(WidgetSymbol.PLUS, theme.onAccent, 22),
+                    str("Añadir widget", "Add widget"), theme.accent, () -> pick(group.empty(), 0)), dp(48), dp(48));
+        }
     }
 
     /** A short view can scroll the size choices independently of the close button. */
-    private void chooseHeight(int index, int id, String widgetName) {
+    private void adjustWidget(int index, int id, String widgetName) {
         if (prompt != null && prompt.isShowing()) return;
         Dialog picker = new Dialog(owner, FolderTheme.isDark(owner) ? android.R.style.Theme_Material_Dialog
                 : android.R.style.Theme_Material_Light_Dialog);
@@ -557,7 +562,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         Window window = picker.getWindow();
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         window.setDimAmount(.42f);
-        String title = str("Altura del widget", "Widget height");
+        String title = str("Tamaño y posición", "Size and position");
         picker.setTitle(title);
         LinearLayout panel = column();
         if (Build.VERSION.SDK_INT >= 29) panel.setForceDarkAllowed(false);
@@ -584,7 +589,61 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         ScrollView options = new ScrollView(getContext());
         LinearLayout content = column();
         options.addView(content, MATCH, WRAP);
+        final Runnable[] refresh = new Runnable[4];
+        for (int n = 0; n < refresh.length; n++) {
+            final int field = n;
+            LinearLayout step = row();
+            TextView caption = theme.text("", 14, theme.ink, true);
+            caption.setPaddingRelative(dp(8), 0, dp(4), 0);
+            step.addView(caption, weight());
+            String label = (es ? new String[]{"Ancho", "Alto", "Desde la izquierda", "Desde arriba"}
+                    : new String[]{"Width", "Height", "From left", "From top"})[field];
+            Button[] buttons = new Button[2];
+            for (int i = 0; i < 2; i++) {
+                int sign = 2*i-1;
+                Button button = button(sign < 0 ? "−" : "+", () -> {
+                    if (!editable() || !isShowing() || group.id(index) != id) { picker.dismiss(); return; }
+                    Box old = board.bounds();
+                    int w = old.w + (field == 0 ? sign : 0);
+                    int h = old.h + (field == 1 ? sign * WidgetGrid.STEP : 0);
+                    int x = old.x + (field == 2 ? sign : 0);
+                    int y = old.y + (field == 3 ? sign * WidgetGrid.STEP : 0);
+                    board.adjust(new Box(x, y, w, h));
+                    for (Runnable update : refresh) update.run();
+                });
+                button.setContentDescription((sign < 0 ? str("Reducir ", "Decrease ")
+                        : str("Aumentar ", "Increase ")) + label);
+                button.setTextSize(20);
+                button.setPadding(0, 0, 0, 0);
+                button.setBackground(new InsetDrawable(theme.touch(theme.selected, 22), dp(3)));
+                step.addView(button, dp(48), dp(48));
+                buttons[i] = button;
+            }
+            refresh[n] = () -> {
+                Box b = board.bounds();
+                int value = new int[]{b.w,b.h,b.x,b.y}[field];
+                String unit = field == 0 || field == 2 ? " / 12" : " dp";
+                caption.setText(label + "   " + value + unit);
+                buttons[0].setEnabled(value > new int[]{4,WidgetGrid.MIN_H,0,0}[field]);
+                buttons[1].setEnabled(value < new int[]{12,WidgetGrid.MAX_H,12-b.w,WidgetGrid.END-b.h}[field]);
+                for (Button button : buttons) button.setAlpha(button.isEnabled() ? 1 : .4f);
+            };
+            refresh[n].run();
+            content.addView(step, MATCH, WRAP);
+        }
+        Button reset = button(str("Restablecer la lista", "Reset to list"), () -> {
+            picker.dismiss();
+            if (board.reset()) render(index);
+            else dismiss();
+        });
+        reset.setBackground(theme.touch(theme.card, 24));
+        content.addView(reset, MATCH, WRAP);
+        TextView headingHeight = theme.text(str("Alturas rápidas", "Height presets"), 15, theme.ink, true);
+        headingHeight.setPadding(dp(6), dp(16), 0, dp(4));
+        content.addView(headingHeight, MATCH, WRAP);
         int current = group.size(index);
+        AppWidgetProviderInfo info = WIDGETS.info(owner, group.key(index));
+        if (Math.min(WidgetGrid.MAX_H, (defaultHeight(info, current)+7)/8*8) != board.bounds().h) current = -1;
         for (int choice = 0; choice < sizes.length;) {
             int columns = choice == 0 || stack ? 1 : 2;
             LinearLayout line = row();
@@ -594,10 +653,9 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                 Button option = sizeButton(value, value == current, () -> {
                     picker.dismiss();
                     if (!isShowing() || !editable() || group.id(index) != id) return;
-                    if (value != group.size(index)) {
-                        group.resize(index, value);
-                        render(index);
-                    }
+                    group.resize(index, value);
+                    Box b = board.bounds();
+                    board.adjust(new Box(b.x, b.y, b.w, (defaultHeight(info, value)+7)/8*8));
                 });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MATCH, 1);
                 if (col > 0) lp.setMarginStart(dp(8));
@@ -605,8 +663,8 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
             }
             content.addView(line, MATCH, WRAP);
         }
-        TextView note = theme.text(str("La app puede limitar la altura del widget.",
-                "The app may limit the widget height."), 13, theme.quiet, false);
+        TextView note = theme.text(str("El contenido se adapta a los tamaños que admite la app.",
+                "Content adapts to the sizes supported by the app."), 13, theme.quiet, false);
         note.setPadding(dp(6), dp(12), dp(6), dp(4));
         content.addView(note, MATCH, WRAP);
         panel.addView(options, new LinearLayout.LayoutParams(MATCH, WRAP, 1));
@@ -710,6 +768,8 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
                     View child = group.getChildAt(i);
                     if (child.getVisibility() != VISIBLE) continue;
                     float dx = x + view.getScrollX() - child.getX(), dy = y + view.getScrollY() - child.getY();
+                    dx /= child.getScaleX();
+                    dy /= child.getScaleY();
                     if (dx >= 0 && dy >= 0 && dx < child.getWidth() && dy < child.getHeight())
                         return atTop(child, dx, dy);
                 }
@@ -718,11 +778,14 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         }
 
         private static View find(View view, float x, float y) {
+            if (view instanceof WidgetBoard && ((WidgetBoard) view).editing()) return null;
             if (view instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup) view;
                 for (int i = group.getChildCount() - 1; i >= 0; --i) {
                     View v = group.getChildAt(i);
                     float dx = x + view.getScrollX() - v.getX(), dy = y + view.getScrollY() - v.getY();
+                    dx /= v.getScaleX();
+                    dy /= v.getScaleY();
                     if (v.getVisibility() != VISIBLE || dx < 0 || dx >= v.getWidth() || dy < 0 || dy >= v.getHeight())
                         continue;
                     View scrolling = find(v, dx, dy);

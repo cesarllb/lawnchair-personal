@@ -63,6 +63,7 @@ edit(picker, 'private final Header(', label, f'''    invoke-static {{v7}}, {grou
 # cancellation and pending IDs. Update group metadata in its same final edit.
 save = f'    invoke-interface {{v5}}, {editor}->apply()V'
 edit(store, 'public final replace(', save, f'''    invoke-static {{v0, v5, p3, p4}}, {group}->prepare({prefs}{editor}{string}I)V
+    invoke-static {{p1, v0, v5, p3, p4}}, Lapp/lawnchair/personal/DeviceBackup;->rebind(Landroid/content/Context;{prefs}{editor}{string}I)V
 ''' + save)
 release = f'    invoke-virtual {{p0, p2, v1}}, {widgets}->release({host}I)V'
 edit(store, 'public final replace(', release, f'''    invoke-static {{v0, p2, p3, v1}}, {group}->canRelease({prefs}{host}{string}I)Z

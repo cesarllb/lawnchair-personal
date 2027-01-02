@@ -47,7 +47,7 @@ def patch(source):
     invoke-static {{v3}}, {SHOW}
     return v1
     :personal_widget
-{play}""")
+    invoke-static {{v2, v3}}, Lapp/lawnchair/personal/WidgetWindow;->showForIcon(Lcom/android/launcher3/Launcher;{VIEW})V""")
         else:
             # Vertical global gestures and the drawer already ask this listener
             # about configured icon swipes before intercepting the DOWN event.

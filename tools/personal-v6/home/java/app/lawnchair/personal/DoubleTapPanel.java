@@ -3,8 +3,6 @@ package app.lawnchair.personal;
 import android.app.Activity;
 import android.app.Application;
 import android.app.Dialog;
-import android.appwidget.AppWidgetHost;
-import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetProviderInfo;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -13,7 +11,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -27,7 +24,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-/** Either the per-app editor or a single live widget. Only the latter subscribes to updates. */
+/** Per-app gesture editor. WidgetWindow owns the separate interactive widget. */
 final class DoubleTapPanel extends Dialog implements Application.ActivityLifecycleCallbacks {
     private final Launcher home;
     private final View source;
@@ -40,7 +37,6 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
     private int selectedTab, previousId;
     private WorkspaceItemInfo pendingSwipe;
     private final ScrollView scroll;
-    private AppWidgetHost host;
 
     DoubleTapPanel(Launcher home, View source, String key) {
         super(home, FolderTheme.isDark(home) ? android.R.style.Theme_Material_Dialog
@@ -150,6 +146,7 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
             change.setTextColor(theme.accent);
             change.setBackground(theme.touch(theme.surface, 24));
             add(change, 4);
+            sizeButton(slot, action);
         }
         if (hold) {
             add(theme.text(es
@@ -197,6 +194,7 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
                     + "\n" + (name != null ? name : (es ? "No disponible" : "Unavailable"))
                     : (es ? "Elegir widget" : "Choose widget");
             option(label, WidgetSymbol.EMPTY, !favorite && hasWidget, () -> swipe(item));
+            if (hasWidget && !favorite) sizeButton(SwipeWidget.slot(item), SwipeWidget.id(home, item));
         }
     }
 
@@ -289,53 +287,18 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
                 Toast.LENGTH_SHORT).show();
     }
 
-    boolean widget(int id) {
-        AppWidgetProviderInfo provider = DockWidgets.INSTANCE.info(home, key);
-        if (provider == null) return false;
-        AppWidgetHost owner = new AppWidgetHost(home, QuickWidgetGroup.TAP_HOST);
-        boolean owned = false;
-        for (int candidate : owner.getAppWidgetIds()) if (candidate == id) owned = true;
-        if (!owned) return false;
-        int pad = theme.dp(10);
-        page.setPadding(pad, 0, pad, pad);
-        LinearLayout header = new LinearLayout(getContext());
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView label = theme.text(DockWidgets.INSTANCE.labelForProvider(home, provider).toString(),
-                15, theme.ink, true);
-        label.setPaddingRelative(pad, 0, pad, 0);
-        header.addView(label, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-        ImageButton close = new ImageButton(getContext());
-        close.setImageDrawable(theme.symbol(FolderTheme.CLOSE, theme.ink, 22));
-        close.setContentDescription(es ? "Cerrar widget" : "Close widget");
-        close.setBackground(theme.touch(theme.surface, 24));
-        close.setOnClickListener(v -> dismiss());
-        header.addView(close, theme.dp(48), theme.dp(48));
-        add(header, 4);
-        AppWidgetHostView view = owner.createView(home, id, provider);
-        view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) QuickWidgets.updateSize(view, theme);
+    private void sizeButton(String binding, int id) {
+        Button size = theme.button(es ? "Tamaño y posición" : "Size and position", () -> {
+            if (!valid()) { dismiss(); return; }
+            if (!WidgetWindow.open(home, source, binding, id, true)) WidgetWindow.unavailable(home);
         });
-        page.addView(view, MATCH_PARENT, theme.dp(QuickWidgetGroup.heightDp(provider, theme.density, 0)));
-        host = owner;
-        try {
-            owner.startListening();
-            open(560);
-            return true;
-        } catch (RuntimeException unavailable) {
-            stopHost();
-            dismiss();
-            return false;
-        }
+        size.setTextColor(theme.accent);
+        size.setBackground(theme.touch(theme.segment, 24));
+        add(size, 4);
     }
 
-    private void stopHost() {
-        if (host == null) return;
-        try {
-            host.stopListening();
-        } catch (RuntimeException unavailable) {
-            // The profile may already have stopped.
-        }
-        host = null;
+    boolean widget(int id) {
+        return WidgetWindow.open(home, source, key, id, false);
     }
 
     @Override protected void onStart() {
@@ -344,7 +307,6 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
     }
     @Override protected void onStop() {
         home.getApplication().unregisterActivityLifecycleCallbacks(this);
-        stopHost();
         super.onStop();
     }
     @Override public void onActivityPaused(Activity a) { if (a == home && !picking) dismiss(); }

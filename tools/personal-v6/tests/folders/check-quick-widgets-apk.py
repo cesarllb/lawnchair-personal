@@ -28,7 +28,7 @@ def check(picker, panel):
            'DockWidgets;.replace:', '.pending:', '.finish:')
     method(picker, name + 'onActivityResult', '.cancelPending$default:', '.configure:', '.complete:')
     method(picker, name + 'cancelPending', '.pending:', 'DockWidgets;.release:', '.pending:')
-    method(picker, 'DockWidgets.replace', '.putInt:', 'QuickWidgetGroup;.prepare:', '.apply:',
+    method(picker, 'DockWidgets.replace', '.putInt:', 'QuickWidgetGroup;.prepare:', 'DeviceBackup;.rebind:', '.apply:',
            'FolderShelf;.changed:', 'QuickWidgetGroup;.canRelease:', 'if-eqz', 'DockWidgets;.release:')
     for action in ('show', 'edit'):
         public_static(panel, 'QuickWidgets.' + action, '(Landroid/content/Context;I)V')
@@ -37,8 +37,14 @@ def check(picker, panel):
     method(panel, 'QuickWidgets.pick', '.editable:', 'QuickWidgetGroup;.id:', '.picking:',
            'DockWidgetPickerActivity$Companion;.open$lawnchair:')
     method(panel, 'QuickWidgets.render', '.stopHost:', '.removeAllViews:', '.items:',
-           'QuickWidgetGroup;.hostId:', 'AppWidgetHost;.<init>:', '.info:', '.editor:', '.widget:', '.startListening:')
-    method(panel, 'QuickWidgets.widget', '.createView:', '.heightDp:', '.addOnLayoutChangeListener:', '.addView:')
+           'QuickWidgetGroup;.hostId:', 'AppWidgetHost;.<init>:', '.info:', 'WidgetBoard;.<init>:', '.widget:', '.editor:', '.startListening:')
+    method(panel, 'QuickWidgets.widget', '.createView:', 'WidgetBoard;.host:', 'FolderShelf$Fit;.<init>:', '.addView:')
+    method(panel, 'WidgetBoard.<init>', 'QuickWidgetGroup;.frame:', 'WidgetGrid;.decode:', 'WidgetGrid;.arrange:')
+    method(panel, 'WidgetBoard.dispatchTouchEvent', '.canEdit:', '.preview:', '.finish:')
+    method(panel, 'WidgetBoard.preview', 'WidgetGrid;.drag:', '.requestLayout:')
+    method(panel, 'WidgetBoard.host', '.addOnLayoutChangeListener:')
+    method(panel, 'WidgetBoard.commit', '.canEdit:', 'WidgetGrid;.encode:', 'QuickWidgetGroup;.place:')
+    method(panel, 'QuickWidgetGroup.place', '.items:', '.edit:', '.id:', '.apply:')
     method(panel, 'QuickWidgets.updateSize', '.getWidth:', '.getHeight:', '.SDK_INT:',
            '.updateAppWidgetSize:', '.updateAppWidgetSize:')
     method(panel, 'QuickWidgets.onActivityResumed', '.picking:', '.isShowing:', '.editable:', '.render:')

@@ -123,13 +123,19 @@ class Check {
             for(int i=0;i<6;i++)assert group.id(i)==100+10*draft.group(pos)+i;
         }
         QuickWidgetGroup g=new QuickWidgetGroup(prefs,1);
+        int[] ids={110,111,112,113,114,115};
+        String[] frames={"a","b","c","d","e","f"};
+        assert g.place(g.items(),ids,frames) && g.frame(4).equals("e");
+        int[] stale=ids.clone();
+        stale[5]=441;
+        assert !g.place(g.items(),stale,new String[6]) && g.frame(0).equals("a");
         g.resize(4,3);
         g.move(4,-1);g.move(0,-1);
         order(g,0,1,2,4,3,5);
         replace(g,4,500,false); // picker cancelled
-        assert g.id(4)==114 && g.size(4)==3;
+        assert g.id(4)==114 && g.size(4)==3 && g.frame(4).equals("e");
         replace(g,4,500,true);
-        assert g.id(4)==500 && g.size(4)==0;
+        assert g.id(4)==500 && g.size(4)==0 && g.frame(4).isEmpty() && g.frame(5).equals("f");
         order(new QuickWidgetGroup(prefs,1),0,1,2,4,3,5);
         replace(g,1,0,true);
         assert g.empty()==1;

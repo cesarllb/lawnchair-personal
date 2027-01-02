@@ -1,5 +1,6 @@
 package app.lawnchair.personal;
 
+import android.app.Dialog;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetProviderInfo;
@@ -20,6 +21,7 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import app.lawnchair.hotseat.DockWidgets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -142,7 +144,22 @@ public final class FolderShelf {
             int gap = dp(panel, 5);
             lp.setMargins(gap, 0, gap, gap);
         }
-        if (floating) return index;
+        if (floating) {
+            if (shell instanceof FrameLayout) {
+                ImageButton size = new ImageButton(panel.getContext());
+                FolderTheme theme = new FolderTheme(panel.getContext());
+                size.setImageDrawable(theme.symbol(FolderTheme.WIDE, ink, 22));
+                size.setContentDescription(es ? "Tamaño y posición" : "Size and position");
+                size.setTooltipText(size.getContentDescription());
+                size.setBackground(theme.touch(0, 24));
+                size.setOnClickListener(v -> {
+                    View current = ((FrameLayout) shell).getChildAt(0);
+                    if (current instanceof ShelfFrame) ((ShelfFrame) current).edit(es);
+                });
+                bar.addView(size, new LinearLayout.LayoutParams(header, header));
+            }
+            return index;
+        }
         int expanded = ShelfSize.reserve(available, panel.getLayoutParams().height, header, false);
         boolean collapsed = shell == null || p.getBoolean(id + "folded", false);
         panel.getLayoutParams().height = ShelfSize.reserve(available, expanded, header, collapsed);
@@ -187,13 +204,64 @@ public final class FolderShelf {
             shell.addView(host, lp);
             return;
         }
-        Fit fit = new Fit((AppWidgetHostView) host);
-        shell.addView(fit, lp);
+        shell.addView(new ShelfFrame((AppWidgetHostView) host, key), lp);
+    }
+
+    /** The folder reserves its app rows first. Adjust only the widget within
+     * the remaining shelf, including when returning from the expanded view. */
+    private static final class ShelfFrame extends ViewGroup {
+        final String key;
+        final int id;
+        final Fit fit;
+        final WidgetFrame frame;
+        final SharedPreferences prefs;
+        Dialog controls;
+
+        ShelfFrame(AppWidgetHostView host, String key) {
+            super(host.getContext());
+            this.key = key;
+            id = host.getAppWidgetId();
+            prefs = DockWidgets.INSTANCE.prefs(getContext());
+            fit = new Fit(host);
+            addView(fit);
+            frame = new WidgetFrame(id, getResources().getDisplayMetrics().density,
+                    dp(this, 96), dp(this, 64), Integer.MAX_VALUE);
+            frame.fillByDefault();
+            try { frame.restore(prefs.getString(WidgetFrame.PREFIX + key, null)); }
+            catch (ClassCastException corrupt) { frame.restore(null); }
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            int width = MeasureSpec.getSize(w), height = MeasureSpec.getSize(h);
+            setMeasuredDimension(width, height);
+            frame.fit(width, height);
+            fit.measure(MeasureSpec.makeMeasureSpec(frame.width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(frame.height, MeasureSpec.EXACTLY));
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            fit.layout(frame.left, frame.top, frame.left + frame.width, frame.top + frame.height);
+        }
+
+        void edit(boolean es) {
+            if (controls != null || id <= 0 || !QuickShortcuts.editable(this, true)) return;
+            controls = WidgetControls.show(getContext(), frame, es, this::requestLayout, () -> {
+                if (!isAttachedToWindow() || prefs.getInt(key, 0) != id
+                        || !QuickShortcuts.editable(this, true)) return;
+                prefs.edit().putString(WidgetFrame.PREFIX + key, frame.encode()).apply();
+            });
+            controls.setOnDismissListener(d -> controls = null);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            if (controls != null) controls.dismiss();
+            super.onDetachedFromWindow();
+        }
     }
 
     /** Scale the actual interactive view, never a screenshot. Android applies
      * the inverse view transform when dispatching events to the provider. */
-    private static final class Fit extends ViewGroup {
+    static final class Fit extends ViewGroup {
         final AppWidgetHostView child;
         Fit(AppWidgetHostView host) {
             super(host.getContext());

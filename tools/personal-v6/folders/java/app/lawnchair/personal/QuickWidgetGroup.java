@@ -29,6 +29,29 @@ public final class QuickWidgetGroup {
     int id(int index) { return prefs.getInt(key(index), 0); }
     int size(int index) { return Math.max(0, Math.min(4, prefs.getInt(key(index) + ":size", 0))); }
 
+    String frame(int index) {
+        try {
+            return prefs.getString("widget_frame:" + key(index), "");
+        } catch (ClassCastException invalid) {
+            return "";
+        }
+    }
+
+    // Commit a whole move, including any displaced neighbours, or none of it.
+    boolean place(List<Integer> items, int[] ids, String[] frames) {
+        if (items.size() != ids.length || frames.length != ids.length || !items.equals(items())) return false;
+        SharedPreferences.Editor write = prefs.edit();
+        for (int i = 0; i < ids.length; ++i) {
+            int n = items.get(i);
+            if (ids[i] <= 0 || id(n) != ids[i]) return false;
+            String name = "widget_frame:" + key(n);
+            if (frames[i] == null) write.remove(name);
+            else write.putString(name, frames[i]);
+        }
+        write.apply();
+        return true;
+    }
+
     public static int hostId(String key) {
         if (key != null && key.startsWith(TAP_PREFIX) && !key.endsWith(":mode")) return TAP_HOST;
         int prefix = PREFIX.length();
@@ -82,6 +105,8 @@ public final class QuickWidgetGroup {
 
     public static void prepare(SharedPreferences prefs, SharedPreferences.Editor edit, String key, int id) {
         int host = hostId(key);
+        if ((host != 0 || (key != null && key.startsWith("peek_v4:"))) && prefs.getInt(key, 0) != id)
+            edit.remove("widget_frame:" + key);
         if (host == TAP_HOST) {
             // A successful picker result replaces floating mode in the same commit.
             if (id > 0) edit.remove(key + ":mode");

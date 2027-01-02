@@ -1,8 +1,5 @@
 package app.lawnchair.personal;
 
-import android.appwidget.AppWidgetHost;
-import android.appwidget.AppWidgetHostView;
-import android.appwidget.AppWidgetProviderInfo;
 import android.graphics.Rect;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -14,7 +11,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import app.lawnchair.hotseat.DockWidgets;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
@@ -25,7 +21,7 @@ final class HoldPreview {
     private final ViewGroup decor;
     private final FrameLayout layer;
     private final FolderTheme theme;
-    private AppWidgetHost host;
+    private WidgetBinding binding;
     private AppWindow app;
     private boolean closed;
     private HoldStrip strip;
@@ -89,6 +85,13 @@ final class HoldPreview {
         WorkspaceItemInfo item = (WorkspaceItemInfo) cell.getTag();
         boolean live = action == AppDoubleTap.FLOATING;
         int width = Math.min(area.width(), theme.dp(live ? 380 : 480));
+        if (!live) {
+            binding = new WidgetBinding(home, cell, slot(key), action, theme);
+            binding.frame.fit(area.width(), area.height());
+            // Preserve all three shortcut targets and More even for a narrow widget.
+            int stripWidth = Math.min(area.width(), theme.dp(16) + 4 * theme.dp(70));
+            width = Math.max(stripWidth, binding.frame.width);
+        }
         LinearLayout card = new LinearLayout(home);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setElevation(theme.dp(10));
@@ -132,24 +135,20 @@ final class HoldPreview {
             app = new AppWindow(home, item, width, height, widget);
             card.addView(app.view(), MATCH_PARENT, height);
         } else {
-            AppWidgetProviderInfo provider = DockWidgets.INSTANCE.info(home, slot(key));
-            if (provider == null) return false;
-            AppWidgetHost owner = new AppWidgetHost(home, QuickWidgetGroup.TAP_HOST);
-            boolean ours = false;
-            for (int id : owner.getAppWidgetIds()) if (id == action) ours = true;
-            if (!ours) return false;
-            height = Math.min(cap, theme.dp(QuickWidgetGroup.heightDp(provider, theme.density, 0)));
-            AppWidgetHostView widget = owner.createView(home, action, provider);
-            widget.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-                if (!closed && (r - l != or - ol || b - t != ob - ot)) QuickWidgets.updateSize(widget, theme);
-            });
-            card.addView(widget, MATCH_PARENT, height);
-            host = owner;
-            owner.startListening();
+            binding.frame.fit(area.width(), cap);
+            height = binding.frame.height;
+            LinearLayout.LayoutParams widget = new LinearLayout.LayoutParams(binding.frame.width, height);
+            widget.gravity = Gravity.CENTER_HORIZONTAL;
+            card.addView(new FolderShelf.Fit(binding.view), widget);
+            binding.start();
         }
         if (onTop) card.addView(strip.view(), MATCH_PARENT, strip.height());
         int total = top + height;
         int left = Math.max(area.left, Math.min(area.right - width, anchor.centerX() - width / 2));
+        if (!live) {
+            left = area.left + binding.frame.holdLeft(anchor.centerX() - area.left, width);
+            gap += binding.frame.holdGap(onTop);
+        }
         int y = above >= below ? anchor.top - gap - total : anchor.bottom + gap;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, total, Gravity.TOP | Gravity.LEFT);
         lp.topMargin = Math.max(area.top, Math.min(area.bottom - total, y));
@@ -179,9 +178,9 @@ final class HoldPreview {
         closed = true;
         if (strip != null) strip.close();
         if (app != null) app.release();
-        if (host != null) {
-            try { host.stopListening(); } catch (RuntimeException ignored) {}
-            host = null;
+        if (binding != null) {
+            binding.stop();
+            binding = null;
         }
         if (layer.getParent() == decor && layer.isAttachedToWindow()) decor.removeView(layer);
     }
