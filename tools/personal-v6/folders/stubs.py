@@ -118,6 +118,8 @@ define(hotseat, 'DockEditor', '''
 ''')
 define(hotseat, 'DockWidgets', '''
     public static DockWidgets INSTANCE;
+    public native void replace(android.content.Context context, android.appwidget.AppWidgetHost host,
+        String slot, int id);
     public native android.content.SharedPreferences prefs(android.content.Context context);
     public native android.appwidget.AppWidgetProviderInfo info(android.content.Context context, String key);
     public native CharSequence labelForProvider(android.content.Context context, android.appwidget.AppWidgetProviderInfo p);

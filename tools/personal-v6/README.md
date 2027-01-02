@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 7.3
+# Actualización de prueba de Personal 7.4
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -11,6 +11,8 @@ python3 tests/test.py
 python3 tests/dock/check-preview.py
 python3 tests/folders/check-closing.py
 python3 tests/wall/check.py
+python3 tests/wall/check-performance.py
+python3 tests/folders/check-quick-widgets.py
 bash tests/check-splat.sh
 bash tests/check-search.sh
 bash tests/check-drawer.sh
@@ -33,18 +35,34 @@ python3 tests/appearance/check.py
 python3 tests/pillgeometry/check.py
 javac -d "$out" dock/java/app/lawnchair/personal/DockShape.java tests/dock/DockShapeTest.java
 java -ea -cp "$out" app.lawnchair.personal.DockShapeTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.3.apk
-python3 tests/folders/check-apk.py /ruta/Personal-7.3.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-7.3.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-7.3.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.3.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-7.3.apk
-python3 tests/redirect/check.py /ruta/Personal-7.3.apk
-python3 tests/dock/check-picker.py /ruta/Personal-7.3.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-7.3.apk
+javac -d "$out" dock/java/app/lawnchair/personal/QuickAction.java tests/dock/QuickActionTest.java
+java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-7.4.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-7.4.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-7.4.apk
+python3 tests/folders/check-apk.py /ruta/Personal-7.4.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-7.4.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-7.4.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-7.4.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-7.4.apk
+python3 tests/redirect/check.py /ruta/Personal-7.4.apk
+python3 tests/dock/check-picker.py /ruta/Personal-7.4.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-7.4.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Colección Flow y accesos del dock en 7.4
+
+En **Estudio de fondos → Estilos → Colección Flow**, toca una tarjeta y pulsa **Aplicar**. Puedes modificar el diseño en **Ajustar** antes de guardarlo. Marea, Ocaso e Iris conservan los valores de la versión 7.3. Aurora, Dunas, Bruma, Coral, Lago y Seda añaden nuevas curvas y paletas. Los diseños se guardan en el formato habitual de Estudio.
+
+Solo se animan las tarjetas visibles. La reproducción dura 2,6 segundos y se pausa durante el desplazamiento horizontal. Usa **Repetir** para verlas otra vez. Con el ahorro de batería activo o las animaciones de Android desactivadas, la galería muestra imágenes fijas. La vista previa de Ocaso acerca la cámara para enseñar el diseño y el fondo aplicado es estático.
+
+En el escritorio, un contacto inicia un único pulso. Mantener el dedo apoyado, arrastrar iconos o mover un widget no reinicia el efecto. El modo dinámico mantiene su movimiento ambiental. Elige el modo interactivo si solo quieres que el fondo se mueva al tocarlo. Estudio reutiliza el dibujo entre actualizaciones, limita el trabajo adicional al abrir el cajón y evita repetir cálculos de la escena 3D. Las pruebas de JVM comprueban cuándo se redibuja cada escena. Para medir fluidez y consumo se necesita un dispositivo real.
+
+Activa **Dock → Buscar → Google y accesos** (*Dock → Search → Google & shortcuts*). Google ocupa el primer botón y abre su búsqueda, con acceso web si falta la aplicación. Los otros cuatro empiezan con Buscar apps, Cámara, Grupo de widgets y Añadir. Puedes cambiar cada uno desde la misma pantalla o manteniéndolo pulsado en el dock. En una barra estrecha puedes desplazar los cuatro botones. El ajuste anterior de la barra se conserva al actualizar.
+
+Elige **Configurar widgets… → Añadir widget** para abrir el selector de Android. Cada acceso admite de uno a seis widgets, por ejemplo dos bandejas de correo o varios índices de bolsa. Dependen de las aplicaciones instaladas y de los permisos y ajustes que soliciten. El primer proveedor da su icono al acceso cuando está disponible y el número indica el total. Toca el acceso para consultar el grupo y **Editar** para cambiar la altura, reordenar, reemplazar o quitar elementos. El panel deja de escuchar actualizaciones al cerrarse. Al cambiar temporalmente un acceso por otra acción, se conserva el grupo en esa posición.
 
 ## Dock, cierre de carpetas y Estudio en 7.3
 
@@ -58,7 +76,7 @@ En **Estudio de fondos**, los códigos y diseños guardados de Liquid Glass se a
 
 Flow reutiliza los trazados y degradados de cada página. Botanical y Constellation agrupan el polvo estelar en ocho pasadas. Las vistas previas y la exportación reutilizan los adornos de la misma escena hasta que cambian. La prueba de escritorio usa Java2D. Puedes guardar una muestra de las bandas sin el fondo con `python3 tests/wall/check.py /ruta/flow.png`.
 
-Pega uno de estos códigos en **Estudio de fondos → Guardar → Importar** y pulsa **Aplicar**.
+En la versión 7.3 puedes pegar uno de estos códigos en **Estudio de fondos → Guardar → Importar** y pulsar **Aplicar**. Desde la versión 7.4 basta con elegir el diseño en la galería.
 
 - **Marea** (al tocar) · `LC1.FLOW.42.-12407849.31.65.38.INTERACTIVE.1.66`
 - **Ocaso** (estático) · `LC1.FLOW.15.-1214373.16.88.0.STATIC.1.74`
@@ -236,3 +254,7 @@ Para generar imágenes de referencia, pasa a `bash tests/check-splat.sh` la ruta
 32. Desplaza el editor del dock con el desenfoque activado. Alterna forma, tamaño de iconos, número de filas, etiquetas y buscador. Comprueba que el fondo se mantiene alineado y que no se ven apps del escritorio en la vista previa.
 33. Abre una carpeta 2 × 2 y una 1 × 3, con y sin widget. Pulsa Atrás durante la apertura y vuelve a abrirla. Comprueba la posición final, el recorte y las insignias. En la rueda, cierra tocando fuera durante el giro.
 34. Carga un código antiguo de Liquid Glass. Comprueba que se abre en Flow y mantiene la paleta. Cambia de página, prueba la respuesta al toque y exporta una imagen. Añade y quita un adorno y comprueba que la vista previa se actualiza.
+35. Selecciona los nueve fondos, desplaza la colección y pulsa Repetir. Ajusta el color, cancela y vuelve a abrir. Después aplica una variante nueva, reinicia y verifica que conserva su forma. Repite con ahorro de batería.
+36. En Marea, mantén el dedo apoyado cinco segundos y muévelo ligeramente. Comprueba que el pulso se agota y solo vuelve al tocar de nuevo. Arrastra un icono y prueba el cajón y la rueda. Compara con el movimiento ambiental de Iris.
+37. Alterna entre barra grande, píldora y Google y accesos. Cambia dos accesos desde Ajustes y otros dos desde el dock. Prueba la búsqueda de Google, una app, un perfil bloqueado y el desplazamiento con poco ancho.
+38. Crea dos grupos con proveedores distintos. Cancela un permiso, añade dos widgets al primero y cambia su orden. Verifica el icono, la cifra, la altura y el desplazamiento de las listas. Cierra el panel, vuelve a abrirlo y comprueba que quitar un widget no afecta al segundo grupo ni al escritorio.

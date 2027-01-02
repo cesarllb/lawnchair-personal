@@ -18,10 +18,15 @@ with TemporaryDirectory() as tmp:
     studio = 'app.lawnchair.studio.'
     graphics = 'android.graphics.'
     stub('android.content.Context', 'class Context {}')
+    stub(studio + 'Art', 'enum Art { FLOW }')
     stub(studio + 'Motion', 'enum Motion { STATIC, DYNAMIC, INTERACTIVE }')
     stub(studio + 'Kind', 'enum Kind { ICON, FOLDER, WIDGET }')
-    stub(studio + 'Design', '''record Design(Motion getMotion, int getDensity, int getShape,
-            int getOpacity, int getMovement, boolean getGradient) {}''')
+    stub(studio + 'Design', '''record Design(Art getArt, int getSeed, int getColor, int getDensity, int getShape,
+            int getMovement, Motion getMotion, boolean getGradient, int getOpacity) {
+        public Design(Motion motion, int density, int shape, int opacity, int movement, boolean gradient) {
+            this(Art.FLOW, 0, 0, density, shape, movement, motion, gradient, opacity);
+        }
+    }''')
     stub(studio + 'Target', 'record Target(int getId, Kind getKind, android.graphics.RectF getRect) {}')
     stub(studio + 'Scene', 'record Scene(java.util.List<Target> getTargets) {}')
     stub(studio + 'Decor', 'record Decor(int id) {}')
@@ -117,5 +122,6 @@ with TemporaryDirectory() as tmp:
                 g.fill(new java.awt.geom.Ellipse2D.Float(xy[j],xy[j+1],p.width,p.width));
         }
     }''')
-    run(['javac', '-d', out, *out.glob('*.java'), *wall.glob('*.java'), here/'CheckStudio.java'], check=True)
-    run(['java', '-Djava.awt.headless=true', '-ea', '-cp', out, 'CheckStudio', *sys.argv[1:]], check=True)
+    renderers = [wall/(name+'.java') for name in ('FlowArt', 'FlowCollection', 'StudioDust', 'PreviewOrnaments')]
+    run(['javac', '-d', out, *out.glob('*.java'), *renderers, here/'CheckStudio.java'], check=True)
+    run(['java', '-Djava.awt.headless=true', '-ea', '-cp', out, 'app.lawnchair.personal.CheckStudio', *sys.argv[1:]], check=True)

@@ -62,6 +62,15 @@ final class OrbitalCloud {
         }
         if (field != null) {
             relief(cols, lines);
+            // Wallpaper parallax translates the camera parallel to the image.
+            // The depth order is invariant under this motion, even during a
+            // drawer swipe. Sort the complete field once and cull in that order.
+            for (int p = 0; p < size; p++) {
+                depth[p] = depthKey(6f + cloud[p*STRIDE+2]);
+                scratch[p] = p;
+            }
+            sortPass(size, scratch, order, 0);
+            sortPass(size, order, scratch, 8);
             return;
         }
         colors(hue);
@@ -275,7 +284,8 @@ final class OrbitalCloud {
         rotate(1,2,pitch);
         rotate(2,0,yaw);
         int count=0;
-        for (int p=0; p<size; p++) {
+        for (int point=0; point<size; point++) {
+            int p = field == null ? point : scratch[point];
             if (field == null && p==background) {
                 rotate(0,1,roll);
                 rotate(1,2,inclination);
@@ -283,21 +293,35 @@ final class OrbitalCloud {
             }
             int i=p*STRIDE;
             float x=cloud[i], y=cloud[i+1], z=cloud[i+2];
-            float d=6+r[6]*x+r[7]*y+r[8]*z;
-            if (d<=.1f) continue;
-            float k=focal/d;
-            float u=(r[0]*x+r[1]*y+r[2]*z+shiftX)/d;
-            float v=(r[3]*x+r[4]*y+r[5]*z+shiftY)/d;
+            float a,b,c,d,u,v;
+            if (field != null) {
+                // Relief kernels are axis-aligned. With no camera rotation,
+                // the zero cross terms of A C A^T drop out exactly.
+                d=6+z;
+                if (d<=.1f) continue;
+                float k=focal/d;
+                u=(x+shiftX)/d;
+                v=(y+shiftY)/d;
+                float az=-k*u, bz=-k*v, zz=cloud[i+8];
+                a=k*cloud[i+3]*k+az*zz*az+.30f;
+                b=az*zz*bz;
+                c=k*(k*cloud[i+6])+bz*(bz*zz)+.30f;
+            } else {
+                d=6+r[6]*x+r[7]*y+r[8]*z;
+                if (d<=.1f) continue;
+                float k=focal/d;
+                u=(r[0]*x+r[1]*y+r[2]*z)/d;
+                v=(r[3]*x+r[4]*y+r[5]*z)/d;
+                // A = J(camera point) * R. Screen covariance is A C A^T.
+                float ax=k*(r[0]-u*r[6]), ay=k*(r[1]-u*r[7]), az=k*(r[2]-u*r[8]);
+                float bx=k*(r[3]-v*r[6]), by=k*(r[4]-v*r[7]), bz=k*(r[5]-v*r[8]);
+                float xx=cloud[i+3],xy0=cloud[i+4],xz=cloud[i+5],yy=cloud[i+6],yz=cloud[i+7],zz=cloud[i+8];
+                float qx=ax*xx+ay*xy0+az*xz, qy=ax*xy0+ay*yy+az*yz, qz=ax*xz+ay*yz+az*zz;
+                a=qx*ax+qy*ay+qz*az+.30f;
+                b=qx*bx+qy*by+qz*bz;
+                c=bx*(bx*xx+by*xy0+bz*xz)+by*(bx*xy0+by*yy+bz*yz)+bz*(bx*xz+by*yz+bz*zz)+.30f;
+            }
             float sx=cx+focal*u, sy=cy+focal*v;
-
-            // A = J(camera point) * R. Screen covariance is A C A^T.
-            float ax=k*(r[0]-u*r[6]), ay=k*(r[1]-u*r[7]), az=k*(r[2]-u*r[8]);
-            float bx=k*(r[3]-v*r[6]), by=k*(r[4]-v*r[7]), bz=k*(r[5]-v*r[8]);
-            float xx=cloud[i+3],xy0=cloud[i+4],xz=cloud[i+5],yy=cloud[i+6],yz=cloud[i+7],zz=cloud[i+8];
-            float qx=ax*xx+ay*xy0+az*xz, qy=ax*xy0+ay*yy+az*yz, qz=ax*xz+ay*yz+az*zz;
-            float a=qx*ax+qy*ay+qz*az+.30f;
-            float b=qx*bx+qy*by+qz*bz;
-            float c=bx*(bx*xx+by*xy0+bz*xz)+by*(bx*xy0+by*yy+bz*yz)+bz*(bx*xz+by*yz+bz*zz)+.30f;
             // Symmetric square root of the filtered 2x2 covariance.
             float det=(float)Math.sqrt(Math.max(0f,a*c-b*b));
             float scale=EXTENT/(float)Math.sqrt(a+c+2*det);
@@ -308,12 +332,14 @@ final class OrbitalCloud {
             ellipses[q]=sx; ellipses[q+1]=sy;
             ellipses[q+2]=dx; ellipses[q+3]=skew; ellipses[q+4]=dy;
             ellipses[q+5]=cloud[i+9]; ellipses[q+6]=d;
-            depth[count]=(short)(65535-Math.min(65535,(int)(d*3500f)));
+            if (field == null) depth[count]=depthKey(d);
             order[count]=count;
             count++;
         }
-        sortPass(count, order, scratch, 0);
-        sortPass(count, scratch, order, 8);
+        if (field == null) {
+            sortPass(count, order, scratch, 0);
+            sortPass(count, scratch, order, 8);
+        }
         for(int i=0; i<count; ++i) {
             int q=7*order[i], f=8*i;
             float x=ellipses[q],y=ellipses[q+1],a=ellipses[q+2],b=ellipses[q+3],c=ellipses[q+4];
@@ -330,6 +356,10 @@ final class OrbitalCloud {
     }
 
     float depthAt(int n) { return ellipses[7*order[n]+6]; }
+
+    private static short depthKey(float distance) {
+        return (short)(65535-Math.min(65535,(int)(distance*3500f)));
+    }
 
     private void sortPass(int n, int[] src, int[] dst, int shift) {
         java.util.Arrays.fill(counts,0);

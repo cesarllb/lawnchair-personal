@@ -10,6 +10,8 @@ import android.graphics.Shader;
 
 import java.util.List;
 
+import static app.lawnchair.personal.FlowCollection.*;
+
 import app.lawnchair.studio.Design;
 import app.lawnchair.studio.Kind;
 import app.lawnchair.studio.Motion;
@@ -29,7 +31,7 @@ public final class FlowArt {
         bands = new Band[count];
         for (int i = 0; i < count; i++) {
             float depth = i / (float) (count - 1);
-            bands[i] = new Band(w, h, hue, phase, size, alpha, depth, items);
+            bands[i] = new Band(w, h, hue, phase, size, alpha, depth, design.getSeed(), items);
         }
     }
 
@@ -49,13 +51,15 @@ public final class FlowArt {
         final float phase, level, range;
 
         Band(float w, float h, float hue, float seed, float size, float alpha, float depth,
-                List<Target> items) {
+                int style, List<Target> items) {
             phase = seed + depth * 3.9f;
-            level = h * (.18f + .65f * depth);
+            float start = style == DUNAS ? .40f : style == LAGO ? .48f : .18f;
+            level = h * (start + (.83f - start) * depth);
             range = (6 + 7 * depth) * size;
             float tilt = (float) Math.cos(seed) * .14f;
             float radius = (45 + 45 * depth) * size;
-            float tint = hue - 32 + depth * 68;
+            float spread = style == DUNAS ? 27 : style == LAGO ? 32 : 68;
+            float tint = hue - (spread == 68 ? 32 : spread * .5f) + depth * spread;
             float x0 = tilt < 0 ? w : 0;
             float x1 = w - x0;
             fill.setShader(new LinearGradient(x0, level - radius, x1, level + radius,
@@ -76,11 +80,43 @@ public final class FlowArt {
             float[] top = new float[n + 1], bottom = new float[n + 1];
             for (int j = 0; j <= n; j++) {
                 float x = j * step - 40, u = x / w;
-                float y = level + h * (u - .5f) * tilt
-                        + radius * (.69f * (float) Math.sin(4.5f * u + phase)
-                        + .24f * (float) Math.cos(6.4f * u - seed + depth * 2));
+                // New families only vary the cached curves. There is no additional
+                // sampling, path rebuilding or extra compositing on animation ticks.
+                float y, thickness;
+                switch (style) {
+                    case AURORA:
+                        y = level + h * (.43f * (.5f - u) + .10f * sin(4 * u + phase));
+                        thickness = radius * (1.35f + .92f * sin(3 * u + phase));
+                        break;
+                    case DUNAS:
+                        y = level + radius * (.82f * sin(3.1f * u + phase) + .25f * sin(5 * u - depth));
+                        thickness = radius * (1.63f + .5f * sin(3.2f * u - phase));
+                        break;
+                    case BRUMA:
+                        y = level + radius * sin(4 * u + phase) + (.5f - u) * h * .16f;
+                        thickness = radius * (.5f + .39f * sin(4 * u + depth * 7));
+                        break;
+                    case CORAL:
+                        float fan = u * u * (.80f - depth * .66f);
+                        y = level + h * (fan - .29f) + radius * .62f * sin(5 * u + phase);
+                        thickness = radius * (1.44f - .85f * u + .3f * sin(6 * u - phase));
+                        break;
+                    case LAGO:
+                        y = level + radius * .25f * sin(5.2f * u + phase);
+                        thickness = radius * (.58f + .52f * sin(4.7f * u - phase));
+                        break;
+                    case SEDA:
+                        y = level + h * ((.5f - depth) * .74f * sin(3.3f * u))
+                                + radius * .82f * sin(4 * u + phase);
+                        thickness = radius * (1.19f + .91f * sin(4.8f * u - phase));
+                        break;
+                    default:
+                        y = level + h * (u - .5f) * tilt + radius * (.69f * sin(4.5f * u + phase)
+                                + .24f * (float) Math.cos(6.4f * u - seed + depth * 2));
+                        thickness = radius * (.83f + .71f * (float) Math.cos(5.6f * u - phase));
+                }
                 top[j] = bend(x, y, items);
-                bottom[j] = top[j] + radius * (.83f + .71f * (float) Math.cos(5.6f * u - phase));
+                bottom[j] = top[j] + thickness;
             }
             edge.moveTo(-40, top[0]);
             trace(edge, top, step, 0, 1);
@@ -89,6 +125,8 @@ public final class FlowArt {
             trace(silk, bottom, step, n, -1);
             silk.close();
         }
+
+        private static float sin(float angle) { return (float) Math.sin(angle); }
 
         private static float bend(float x, float y, List<Target> items) {
             float shift = 0;

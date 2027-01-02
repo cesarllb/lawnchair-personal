@@ -138,13 +138,74 @@ public final class LiveBackdrop {
 
     public static void art(ArtRenderer renderer, Canvas canvas, Scene scene, Design design,
                            float time, Pulse pulse) {
+        art(renderer, canvas, scene, design, time, pulse, null);
+    }
+
+    public static void art(ArtRenderer renderer, Canvas canvas, Scene scene, Design design,
+                           float time, Pulse pulse, Frame frame) {
         boolean painted = false;
         if (Build.VERSION.SDK_INT >= 31 && design.getArt() != Art.OFF) {
             if (scene != previewScene) previewScene = scene;
-            painted = Api31.render(renderer, canvas, scene, design, time, pulse);
+            painted = Api31.render(renderer, canvas, scene, design, time, pulse, frame);
+        }
+        if (!painted && frame != null && Build.VERSION.SDK_INT >= 29
+                && design.getArt() != Art.OFF && canvas.isHardwareAccelerated()
+                && scene.getWidth() > 0 && scene.getHeight() > 0) {
+            Api29.direct(frame, renderer, canvas, scene, design, time, pulse);
+            painted = true;
         }
         if (!painted) renderer.draw(canvas, scene, design, time, pulse);
         applyTint(canvas);
+    }
+
+    /** Per StudioLayer; never cache a Canvas, Activity, icon contents or tint. */
+    public static final class Frame {
+        private Object direct, node;
+        private Scene scene;
+        private Design design;
+        private Pulse pulse;
+        private float time;
+        private int version;
+
+        public void clear() {
+            direct = node = null;
+            scene = null;
+            design = null;
+            pulse = null;
+        }
+    }
+
+    // RenderNode can be used without Gaussian effects on Android 10 and 11.
+    private static final class Api29 {
+        static void direct(Frame frame, ArtRenderer renderer, Canvas canvas, Scene scene,
+                           Design design, float time, Pulse pulse) {
+            if (frame.direct == null) frame.direct = new RenderNode("Studio frame");
+            RenderNode node = (RenderNode) frame.direct;
+            node.setPosition(0, 0, scene.getWidth(), scene.getHeight());
+            record(node, frame, renderer, scene, design, time, pulse);
+            canvas.drawRenderNode(node);
+        }
+
+        static void record(RenderNode node, Frame frame, ArtRenderer renderer, Scene scene,
+                           Design design, float time, Pulse pulse) {
+            if (frame != null && frame.node == node && frame.scene == scene && frame.design == design
+                    && frame.version == revision && frame.time == time
+                    && java.util.Objects.equals(frame.pulse, pulse) && node.hasDisplayList()) return;
+            Canvas record = node.beginRecording();
+            try {
+                renderer.draw(record, scene, design, time, pulse);
+            } finally {
+                node.endRecording();
+            }
+            if (frame != null) {
+                frame.node = node;
+                frame.scene = scene;
+                frame.design = design;
+                frame.time = time;
+                frame.pulse = pulse;
+                frame.version = revision;
+            }
+        }
     }
 
     public static void overlay(View view, Canvas canvas, String area, Path clip) {
@@ -251,15 +312,11 @@ public final class LiveBackdrop {
         }
 
         static boolean render(ArtRenderer renderer, Canvas canvas, Scene scene, Design design,
-                              float time, Pulse pulse) {
+                              float time, Pulse pulse, Frame frame) {
             Api31 state = active;
             if (state == null || !canvas.isHardwareAccelerated()) return false;
-            Canvas record = state.raw.beginRecording();
-            try {
-                renderer.draw(record, scene, design, time, pulse);
-            } finally {
-                state.raw.endRecording();
-            }
+            if (frame != null) frame.direct = null;
+            Api29.record(state.raw, frame, renderer, scene, design, time, pulse);
             state.hasArt = true;
             state.paint(canvas, state.radii[0]);
             return true;

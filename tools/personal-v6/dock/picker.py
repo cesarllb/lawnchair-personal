@@ -7,6 +7,7 @@ HOTSEAT = "Lapp/lawnchair/hotseat/"
 MODE = HOTSEAT + "HotseatMode;"
 WIDE = HOTSEAT + "LawnchairHotseat;"
 PILL = HOTSEAT + "PillHotseat;"
+QUICK = HOTSEAT + "QuickHotseat;"
 COMPOSER = "Landroidx/compose/runtime/Composer;"
 
 
@@ -27,13 +28,13 @@ def pill(text):
 
 
 def sealed_modes(text):
-    # Append descriptor index 24 to the Kotlin metadata string table, keeping
-    # all the other indices stable. Its four-byte record grows 64 to 68.
-    text = once(text, r'"\u0000@\n', r'"\u0000D\n')
-    text = once(text, r'\n\u0000\u00087\u0018', r'\n\u0000\n\u0002\u0018\u0002\u00087\u0018')
+    # Append descriptor indices 24 and 25 to the Kotlin metadata string table, keeping
+    # all the other indices stable. Two four-byte records grow 64 to 72.
+    text = once(text, r'"\u0000@\n', r'"\u0000H\n')
+    text = once(text, r'\n\u0000\u00087\u0018', r'\n\u0000\n\u0002\u0018\u0002\n\u0002\u0018\u0002\u00087\u0018')
     text = once(text, r'\u0082\u0001\u0004\u0011\u0012\u0013\u0014',
-                r'\u0082\u0001\u0005\u0011\u0012\u0013\u0018\u0014')
-    return once(text, '        "parameters"\n', f'        "parameters",\n        "{PILL}"\n')
+                r'\u0082\u0001\u0006\u0011\u0012\u0013\u0018\u0019\u0014')
+    return once(text, '        "parameters"\n', f'        "parameters",\n        "{PILL}",\n        "{QUICK}"\n')
 
 
 def choices(text):
@@ -43,20 +44,30 @@ def choices(text):
     text = once(text, lookup, f"""    const-string v0, "pill"
     invoke-virtual {{p1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
-    if-eqz v0, :existing_mode
+    if-eqz v0, :try_quick
     sget-object v0, {PILL}->INSTANCE:{PILL}
+    return-object v0
+    :try_quick
+    const-string v0, "quick"
+    invoke-virtual {{p1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :existing_mode
+    sget-object v0, {QUICK}->INSTANCE:{QUICK}
     return-object v0
     :existing_mode
 """ + lookup)
-    # Place the two built-in modes together. The existing picker still
+    # Place the three built-in modes together. The existing picker still
     # checks each mode's isAvailable(context), including the Google widget.
-    text = once(text, "    const/4 v0, 0x4", "    const/4 v0, 0x5")
-    text = once(text, "    const/4 v2, 0x3", "    const/4 v2, 0x4")
-    text = once(text, "    const/4 v2, 0x2", "    const/4 v2, 0x3")
+    text = once(text, "    const/4 v0, 0x4", "    const/4 v0, 0x6")
+    text = once(text, "    const/4 v2, 0x3", "    const/4 v2, 0x5")
+    text = once(text, "    const/4 v2, 0x2", "    const/4 v2, 0x4")
     google = HOTSEAT + "GoogleSearchHotseat;"
     entry = f"    sget-object v1, {google}->INSTANCE:{google}"
     return once(text, entry, f"""    sget-object v1, {PILL}->INSTANCE:{PILL}
     const/4 v2, 0x2
+    aput-object v1, v0, v2
+    sget-object v1, {QUICK}->INSTANCE:{QUICK}
+    const/4 v2, 0x3
     aput-object v1, v0, v2
 
 """ + entry)
@@ -71,7 +82,17 @@ def picker(text):
     block = text[text.index(entry):text.index(capture)]
     if "v38" in block or "    move-object/from16 v34, p2" not in block:
         raise ValueError("Unexpected v6 search mode captures")
-    text = once(text, entry, f"""    instance-of v2, v1, {PILL}
+    text = once(text, entry, f"""    instance-of v2, v1, {QUICK}
+    if-eqz v2, :other_mode
+    const v2, 0x6498d0a
+    invoke-interface {{v3, v2}}, {COMPOSER}->startReplaceGroup(I)V
+    invoke-static {{v3}}, Lapp/lawnchair/ui/preferences/components/search/DockSearchPreferencesKt;->quickSettings({COMPOSER})V
+    const/4 v1, 0x1
+    const/4 v8, 0x0
+    const/16 v38, 0x0
+    goto :goto_3
+    :other_mode
+    instance-of v2, v1, {PILL}
     move/from16 v38, v2
 """ + entry)
     # The full launcher preview observes the hotseat mode already. Hide
@@ -111,7 +132,9 @@ def picker(text):
     label = text[pos:text.index(trace, pos)]
     if "->stringResource(" not in label:
         raise ValueError("Missing v6 mode title")
-    return once(text, label, f"""    instance-of v2, p0, {PILL}
+    return once(text, label, f"""    instance-of v2, p0, {QUICK}
+    if-nez v2, :localize
+    instance-of v2, p0, {PILL}
     if-nez v2, :localize
     instance-of v0, p0, {WIDE}
     if-eqz v0, :resource
@@ -133,6 +156,11 @@ def picker(text):
     invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
     if-eqz v0, :english
+    instance-of v1, p0, {QUICK}
+    if-eqz v1, :other_es
+    const-string v0, "Google y accesos"
+    goto :mode_label
+    :other_es
     if-eqz v2, :wide_es
     const-string v0, "Píldora de búsqueda"
     goto :mode_label
@@ -140,6 +168,11 @@ def picker(text):
     const-string v0, "Barra grande · Lawnchair"
     goto :mode_label
     :english
+    instance-of v1, p0, {QUICK}
+    if-eqz v1, :other_en
+    const-string v0, "Google & shortcuts"
+    goto :mode_label
+    :other_en
     if-eqz v2, :wide_en
     const-string v0, "Search pill"
     goto :mode_label
@@ -151,19 +184,39 @@ def picker(text):
 """)
 
 
+QUICK_SETTINGS = """
+.method private static quickSettings(Landroidx/compose/runtime/Composer;)V
+    .locals 6
+    invoke-static {}, Lapp/lawnchair/personal/QuickBar;->settings()Lkotlin/jvm/functions/Function1;
+    move-result-object v0
+    sget-object v1, Landroidx/compose/ui/Modifier;->Companion:Landroidx/compose/ui/Modifier$Companion;
+    const/4 v2, 0x0
+    move-object v3, p0
+    const/4 v4, 0x0
+    const/4 v5, 0x4
+    invoke-static/range {v0 .. v5}, Landroidx/compose/ui/viewinterop/AndroidView_androidKt;->AndroidView(Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+    return-void
+.end method
+"""
+
+
 def apply(root):
     hotseat = Path(root) / "smali_classes13/app/lawnchair/hotseat"
     search = Path(root) / "smali_classes12/app/lawnchair/ui/preferences/components/search/DockSearchPreferencesKt.smali"
     mode = hotseat / "HotseatMode.smali"
     companion = hotseat / "HotseatMode$Companion.smali"
     new = hotseat / "PillHotseat.smali"
+    quick = hotseat / "QuickHotseat.smali"
+    if quick.exists():
+        raise FileExistsError(quick)
     if new.exists():
         raise FileExistsError(new)
     edits = {
         new: pill((hotseat / "LawnchairHotseat.smali").read_text()),
+        quick: pill((hotseat / "LawnchairHotseat.smali").read_text()).replace(PILL, QUICK).replace('"pill"', '"quick"'),
         mode: sealed_modes(mode.read_text()),
         companion: choices(companion.read_text()),
-        search: picker(search.read_text()),
+        search: picker(search.read_text()) + QUICK_SETTINGS,
     }
     for path, text in edits.items():
         path.write_text(text)

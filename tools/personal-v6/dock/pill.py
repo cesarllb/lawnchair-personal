@@ -20,7 +20,16 @@ marker = "    invoke-static {}, Lcom/android/launcher3/Flags;->enableQsbOnHotsea
 text = host.read_text()
 if text.count(marker) != 1 or text.count("    .line 186\n    :goto_0") != 1:
     raise ValueError("Unexpected Hotseat inflation")
-text = text.replace(marker, f"""    instance-of v5, v0, Lapp/lawnchair/hotseat/PillHotseat;
+text = text.replace(marker, f"""    instance-of v5, v0, Lapp/lawnchair/hotseat/QuickHotseat;
+    if-eqz v5, :try_pill
+    new-instance v5, Lapp/lawnchair/personal/QuickBar;
+    iget-object v8, p0, {HOTSEAT}->mActivity:Lcom/android/launcher3/views/ActivityContext;
+    instance-of v8, v8, {LAUNCHER}
+    invoke-direct {{v5, p1, v8}}, Lapp/lawnchair/personal/QuickBar;-><init>({CONTEXT}Z)V
+    iput-object v5, p0, {HOTSEAT}->mQsb:Landroid/view/View;
+    goto :goto_0
+    :try_pill
+    instance-of v5, v0, Lapp/lawnchair/hotseat/PillHotseat;
     if-eqz v5, :native_qsb
     new-instance v5, {PILL}
     sget v6, Lcom/android/launcher3/R$string;->dock_edit_search:I
@@ -40,6 +49,15 @@ tap = f"onFinishInflate$lambda$0$0$0$0$5$0({CONTEXT}{PREFS}{PROVIDER})Lkotlin/Un
 if bar.count(".method private static final " + tap) != 1 or "activatePill(" in bar:
     raise ValueError("Unexpected LawnQsbLayout search action")
 bar += f"""
+.method public static final activateQuick({CONTEXT})V
+    .locals 2
+    invoke-static {{p0}}, {PREFS}->getInstance({CONTEXT}){PREFS}
+    move-result-object v0
+    sget-object v1, Lapp/lawnchair/qsb/providers/AppSearch;->INSTANCE:Lapp/lawnchair/qsb/providers/AppSearch;
+    invoke-static {{p0, v0, v1}}, {QSB}->{tap}
+    return-void
+.end method
+
 .method public static final activatePill({CONTEXT}Z)V
     .locals 3
     if-eqz p1, :search

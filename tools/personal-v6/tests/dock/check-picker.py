@@ -19,26 +19,37 @@ def check_modes(code):
     companion = "app.lawnchair.hotseat.HotseatMode$Companion."
     entries = method(code, companion + "values")
     assert re.findall(r"/hotseat/(\w+)Hotseat;\.INSTANCE:", entries) == [
-        "Disabled", "Lawnchair", "Pill", "GoogleSearch", "Widget",
+        "Disabled", "Lawnchair", "Pill", "Quick", "GoogleSearch", "Widget",
     ]
-    assert re.findall(r"const/4 v\d, #int (\d)", entries) == list("501234")
-    assert entries.count("aput-object") == 5
+    assert re.findall(r"const/4 v\d, #int (\d)", entries) == list("6012345")
+    assert entries.count("aput-object") == 6
     decode = method(code, companion + "fromString")
     assert decode.index('"pill"') < decode.index("/PillHotseat;.INSTANCE:") < decode.index("sparse-switch")
     assert '"pill"' in method(code, "app.lawnchair.hotseat.PillHotseat.toString")
-    for name in ["Pill", "Lawnchair"]:
+    assert decode.index('"quick"') < decode.index("/QuickHotseat;.INSTANCE:") < decode.index("sparse-switch")
+    assert '"quick"' in method(code, "app.lawnchair.hotseat.QuickHotseat.toString")
+    for name in ["Pill", "Quick", "Lawnchair"]:
         assert ".search_container_hotseat:I" in method(code, f"app.lawnchair.hotseat.{name}Hotseat.<init>")
 
 
 def check_picker(code):
     owner = "app.lawnchair.ui.preferences.components.search.DockSearchPreferencesKt."
     title = method(code, owner + "HotseatModePreference$lambda$0$0$0")
-    for label in ["Píldora de búsqueda", "Search pill", "Barra grande · Lawnchair", "Full bar · Lawnchair"]:
+    for label in ["Píldora de búsqueda", "Search pill", "Barra grande · Lawnchair", "Full bar · Lawnchair",
+                  "Google y accesos", "Google & shortcuts"]:
         assert label in title, label
     # The extra wide preview must be hidden. Keep the provider group visible
     # and ensure the conditional skips the style group, including its title.
     row = method(code, owner + "DockSearchPreference$lambda$1")
-    row = row.split("instance-of v2, v1, Lapp/lawnchair/hotseat/PillHotseat;")[1]
+    quick = row.split("instance-of v2, v1, Lapp/lawnchair/hotseat/QuickHotseat;")[1]
+    quick, row = quick.split("instance-of v2, v1, Lapp/lawnchair/hotseat/PillHotseat;")
+    assert quick.index(".startReplaceGroup:") < quick.index(".quickSettings:")
+    assert "const/4 v1, #int 1" in quick and "const/4 v8, #int 0" in quick
+    assert "const/16 v38, #int 0" in quick
+    end = re.search(r"goto ([0-9a-f]+)", quick)[1]
+    assert ".endReplaceGroup:" in row.split("|" + end + ":")[1].splitlines()[0]
+    factory = method(code, owner + "quickSettings")
+    assert factory.index("QuickBar;.settings:") < factory.index(".AndroidView:")
     preview = re.search(r"if-nez v38, ([0-9a-f]+)", row)[1]
     assert "|" + preview + ": const/16 v30, #int 0" in row
     pill = row.split("if-eqz v38, ")[1]
@@ -53,10 +64,45 @@ def check_picker(code):
     assert tail.index(".startReplaceGroup:") < tail.index(".endReplaceGroup:")
 
 
+def check_inflation(code):
+    quick = code.split("instance-of v5, v0, Lapp/lawnchair/hotseat/QuickHotseat;")[1]
+    quick, native = quick.split("instance-of v5, v0, Lapp/lawnchair/hotseat/PillHotseat;")
+    assert "instance-of v8, v8, Lcom/android/launcher3/Launcher;" in quick
+    assert "QuickBar;.<init>:(Landroid/content/Context;Z)V" in quick
+    assert ".mQsb:Landroid/view/View;" in quick
+    assert "PersonalSearchPill;.<init>:" in native and ".enableQsbOnHotseat:" in native
+
+
+def check_search(code):
+    target = method(code, "LawnQsbLayout.activateQuick")
+    assert "AppSearch;.INSTANCE:" in target and ".onFinishInflate$lambda" in target
+    assert ".getSearchProvider:" in method(code, "LawnQsbLayout.activatePill")
+
+
+def check_shortcuts(code):
+    google = method(code, "QuickShortcuts.google")
+    assert google.index("Google;.createSearchIntent:") < google.index("Google;.createWebsiteIntent:")
+    assert google.count(".startActivity:") == 2 and ".activateQuick:" not in google
+    dispatch = method(code, "QuickShortcuts.open")
+    assert dispatch.index(".getUserForSerialNumber:") < dispatch.index(".startMainActivity:")
+    assert ".activateQuick:" in dispatch and "QuickWidgets;.show:" in dispatch
+    save = method(code, "QuickShortcuts.save")
+    assert save.index(".editable:") < save.index(".putString:") < save.index("QuickWidgets;.edit:")
+    assert ".canEdit$lawnchair:" in method(code, "QuickShortcuts.editable")
+    assert ".getBadgedIcon:" in code
+    binding = method(code, "QuickBar$Shortcut.bind")
+    assert "QuickWidgets;.count:" in binding and "QuickShortcuts;.resolveGroup:" in binding
+    assert "QuickBar$Glyph;.count:" in method(code, "QuickBar$Glyph.onDraw")
+    assert "QuickShortcuts;.active:" in code and ".loadIcon:" in code
+    for callback in ["register", "unregister"]:
+        assert f".{callback}OnSharedPreferenceChangeListener:" in code
+
+
 if __name__ == "__main__":
     tool = shutil.which("dexdump") or Path(os.environ["ANDROID_HOME"]) / "build-tools/37.0.0/dexdump"
     with zipfile.ZipFile(sys.argv[1]) as apk, tempfile.TemporaryDirectory() as tmp:
-        for index, check in [(13, check_modes), (12, check_picker)]:
+        for index, check in [(13, check_modes), (12, check_picker), (7, check_inflation),
+                             (18, check_search), (25, check_shortcuts)]:
             dex = apk.extract(f"classes{index}.dex", tmp)
             check(subprocess.check_output([tool, "-d", dex], encoding="utf-8", errors="replace"))
-    print("Search modes, labels, preview and style guards verified in DEX 12 and 13")
+    print("Search modes, preview, shortcuts and Google fallback verified in DEX 7/12/13/18/25")

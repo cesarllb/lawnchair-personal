@@ -74,4 +74,11 @@ for name, signature in {
 }.items():
     define(controls, name + 'Kt', f'public static native void {name}({signature},androidx.compose.runtime.Composer composer,int changed,int defaults);')
 define('app.lawnchair.qsb', 'LawnQsbLayout',
-       'public static native void activatePill(android.content.Context context,boolean edit);')
+       'public static native void activatePill(android.content.Context context,boolean edit);'
+       'public static native void activateQuick(android.content.Context context);')
+define('app.lawnchair.qsb.providers', 'Google', '''
+    public static Google INSTANCE;
+    public native int getIcon();
+    public native android.content.Intent createSearchIntent();
+    public native android.content.Intent createWebsiteIntent();
+''')

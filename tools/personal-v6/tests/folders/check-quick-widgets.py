@@ -1,0 +1,122 @@
+"""Run the group store against delayed preference commits and separate host IDs."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+source = Path(__file__).resolve().parents[2] / 'folders/java/app/lawnchair/personal/QuickWidgetGroup.java'
+tmp = tempfile.TemporaryDirectory()
+root = Path(tmp.name)
+
+
+def stub(name, body):
+    file = root / (name.replace('.', '/') + '.java')
+    file.parent.mkdir(parents=True, exist_ok=True)
+    package, cls = name.rsplit('.', 1)
+    file.write_text(f'package {package}; public class {cls} ' + '{' + body + '}')
+
+
+stub('android.os.Build', 'public static class VERSION {public static int SDK_INT=31;}')
+stub('android.appwidget.AppWidgetProviderInfo', '''
+    public static final int RESIZE_VERTICAL=2;
+    public int minHeight, minResizeHeight, maxResizeHeight, targetCellHeight, resizeMode;
+''')
+stub('android.appwidget.AppWidgetHost', '''
+    public int[] ids;
+    public AppWidgetHost(int... values){ids=values;}
+    public int[] getAppWidgetIds(){if(ids==null)throw new SecurityException();return ids;}
+''')
+stub('android.content.SharedPreferences', '''
+    final java.util.Map<String,Object> data = new java.util.HashMap<>();
+    public int getInt(String k, int d){return (int)data.getOrDefault(k, d);}
+    public String getString(String k,String d){return (String)data.getOrDefault(k,d);}
+    public Editor edit(){return new Editor();}
+    public class Editor {
+        final java.util.Map<String,Object> writes = new java.util.HashMap<>();
+        public Editor putInt(String k,int v){writes.put(k,v);return this;}
+        public Editor putString(String k,String v){writes.put(k,v);return this;}
+        public Editor remove(String k){writes.put(k,null);return this;}
+        public void apply(){writes.forEach((k,v)->{if(v==null)data.remove(k);else data.put(k,v);});}
+    }
+''')
+(root / 'Check.java').write_text('''package app.lawnchair.personal;
+import android.content.SharedPreferences;
+import android.appwidget.*;
+import java.util.*;
+class Check {
+    static SharedPreferences prefs=new SharedPreferences();
+    static void replace(QuickWidgetGroup g,int index,int id,boolean commit) {
+        String key=g.key(index);
+        int old=g.id(index);
+        SharedPreferences.Editor edit=prefs.edit();
+        if(id>0)edit.putInt(key,id);
+        else edit.remove(key);
+        QuickWidgetGroup.prepare(prefs,edit,key,id);
+        assert g.id(index)==old;
+        if(commit)edit.apply();
+    }
+    static void order(QuickWidgetGroup group,Integer... expected){
+        assert group.items().equals(Arrays.asList(expected)):group.items();
+    }
+    public static void main(String[] args){
+        Set<Integer> hosts=new HashSet<>(Arrays.asList(1029,3405));
+        Set<String> keys=new HashSet<>();
+        for(int slot=0;slot<4;slot++){
+            QuickWidgetGroup group=new QuickWidgetGroup(prefs,slot);
+            assert hosts.add(group.hostId());
+            for(int i=0;i<6;i++){
+                String key=group.key(i);
+                assert keys.add(key) && QuickWidgetGroup.hostId(key)==group.hostId();
+                assert group.empty()==i;
+                replace(group,i,100+10*slot+i,true);
+            }
+            assert group.empty()==-1;
+            order(group,0,1,2,3,4,5);
+        }
+        for(String key:new String[]{"dock_widget_first","peek:7","compact_widget:0:order",
+            "compact_widget:0:1:size","compact_widget:0:6","compact_widget:4:0","compact_widget:3-2"})
+            assert QuickWidgetGroup.hostId(key)==0;
+        QuickWidgetGroup g=new QuickWidgetGroup(prefs,1);
+        g.resize(4,3);
+        g.move(4,-1);g.move(0,-1);
+        order(g,0,1,2,4,3,5);
+        replace(g,4,500,false); // picker cancelled
+        assert g.id(4)==114 && g.size(4)==3;
+        replace(g,4,500,true);
+        assert g.id(4)==500 && g.size(4)==0;
+        order(new QuickWidgetGroup(prefs,1),0,1,2,4,3,5);
+        replace(g,1,0,true);
+        assert g.empty()==1;
+        replace(g,1,510,true);
+        order(g,0,2,4,3,5,1);
+        order(new QuickWidgetGroup(prefs,0),0,1,2,3,4,5);
+        AppWidgetHost host=new AppWidgetHost(110,111,114,500);
+        assert QuickWidgetGroup.canRelease(prefs,host,g.key(4),114);
+        assert !QuickWidgetGroup.canRelease(prefs,host,g.key(4),500);
+        assert !QuickWidgetGroup.canRelease(prefs,host,g.key(4),100);
+        host.ids=null;
+        assert !QuickWidgetGroup.canRelease(prefs,host,g.key(1),111);
+        assert QuickWidgetGroup.canRelease(prefs,host,"dock_widget_first",7);
+        prefs.edit().putString("compact_widget:1:order","22x0").apply();
+        order(g,2,0,1,3,4,5);
+        for(int i=0;i<6;i++)replace(g,i,0,true);
+        assert g.items().isEmpty() && g.empty()==0;
+        assert prefs.getString("compact_widget:1:order",null)==null;
+
+        AppWidgetProviderInfo p=new AppWidgetProviderInfo();
+        p.minHeight=900;p.minResizeHeight=360;p.resizeMode=2;p.targetCellHeight=5;
+        assert QuickWidgetGroup.heightDp(p,3,0)==396;
+        assert QuickWidgetGroup.heightDp(p,3,1)==144;
+        p.maxResizeHeight=1200;
+        assert QuickWidgetGroup.heightDp(p,3,4)==416;
+        android.os.Build.VERSION.SDK_INT=26;
+        assert QuickWidgetGroup.heightDp(p,3,0)==316;
+        p.resizeMode=0;
+        assert QuickWidgetGroup.heightDp(p,3,1)==316;
+        p.minHeight=Integer.MAX_VALUE;
+        assert QuickWidgetGroup.heightDp(p,1,0)<=816;
+        System.out.println("Four widget hosts, order, picker cancellation, release guards and sizes OK");
+    }
+}''')
+subprocess.run(['javac', '-d', root, *root.rglob('*.java'), source], check=True)
+subprocess.run(['java', '-ea', '-cp', root, 'app.lawnchair.personal.Check'], check=True)

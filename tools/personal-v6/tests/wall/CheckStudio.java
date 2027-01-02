@@ -1,5 +1,6 @@
+package app.lawnchair.personal;
+
 import android.graphics.*;
-import app.lawnchair.personal.*;
 import app.lawnchair.studio.*;
 import java.util.Arrays;
 import java.util.List;
@@ -41,6 +42,22 @@ class CheckStudio {
 
     public static void main(String[] args) throws Exception {
         ornaments();
+        assert FlowCollection.ALL.length == 9;
+        assert FlowCollection.selected(still) == -1;
+        assert FlowCollection.ALL[0].design.equals(new Design(Art.FLOW,42,-12407849,31,65,38,Motion.INTERACTIVE,true,66));
+        assert FlowCollection.ALL[1].design.equals(new Design(Art.FLOW,15,-1214373,16,88,0,Motion.STATIC,true,74));
+        assert FlowCollection.ALL[2].design.equals(new Design(Art.FLOW,6,-7110150,74,63,23,Motion.DYNAMIC,true,75));
+        for (int i = 0; i < FlowCollection.ALL.length; ++i) {
+            Design d = FlowCollection.ALL[i].design;
+            assert FlowCollection.selected(d) == i;
+            for (int w : new int[]{360,780}) {
+                FlowArt art = new FlowArt(w,1140-w,205,.8f,d,home);
+                int initial = hash(frame(art,0,-1,w,1140-w));
+                assert (initial != hash(frame(art,1.6f,.25f,w,1140-w))) == (d.getMotion() != Motion.STATIC);
+                assert initial == hash(frame(art,0,-1,w,1140-w));
+            }
+        }
+        System.out.println("9 native Flow presets: original LC1 values, selection, orientation and motion OK");
         for (int w : new int[]{360,780}) {
             int h = 1140 - w;
             for (Design design : new Design[]{still, live, new Design(Motion.INTERACTIVE,100,100,100,100,false),
