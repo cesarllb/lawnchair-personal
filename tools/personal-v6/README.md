@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 9.4
+# Actualización de prueba de Personal 9.5
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -60,40 +60,55 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.4.apk
-python3 tests/home/check-favorites.py /ruta/Personal-9.4.apk
-python3 tests/home/check-swipe-widget.py /ruta/Personal-9.4.apk
-python3 tests/home/check-widget-frame.py /ruta/Personal-9.4.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.5.apk
+python3 tests/home/check-slider.py /ruta/Personal-9.5.apk
+python3 tests/dock/check-popup.py /ruta/Personal-9.5.apk
+python3 tests/home/check-favorites.py /ruta/Personal-9.5.apk
+python3 tests/home/check-swipe-widget.py /ruta/Personal-9.5.apk
+python3 tests/home/check-widget-frame.py /ruta/Personal-9.5.apk
 python3 tests/folders/check-device-backup.py
-python3 tests/home/check-stack.py /ruta/Personal-9.4.apk
-python3 tests/home/check-stack-pager.py /ruta/Personal-9.4.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-9.4.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-9.4.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-9.4.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-9.4.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-9.4.apk
-python3 tests/wall/check-dock.py /ruta/Personal-9.4.apk
-python3 tests/home/check-glance.py /ruta/Personal-9.4.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.4.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-9.4.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-9.4.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.4.apk
-python3 tests/folders/check-apk.py /ruta/Personal-9.4.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-9.4.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-9.4.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.4.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-9.4.apk
-python3 tests/redirect/check.py /ruta/Personal-9.4.apk
-python3 tests/dock/check-picker.py /ruta/Personal-9.4.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-9.4.apk
-python3 tests/dock/check-controls.py /ruta/Personal-9.4.apk
-python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.4.apk
+python3 tests/home/check-stack.py /ruta/Personal-9.5.apk
+python3 tests/home/check-stack-pager.py /ruta/Personal-9.5.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-9.5.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-9.5.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-9.5.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-9.5.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-9.5.apk
+python3 tests/wall/check-dock.py /ruta/Personal-9.5.apk
+python3 tests/home/check-glance.py /ruta/Personal-9.5.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.5.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-9.5.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-9.5.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.5.apk
+python3 tests/folders/check-apk.py /ruta/Personal-9.5.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-9.5.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-9.5.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.5.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-9.5.apk
+python3 tests/redirect/check.py /ruta/Personal-9.5.apk
+python3 tests/dock/check-picker.py /ruta/Personal-9.5.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-9.5.apk
+python3 tests/dock/check-controls.py /ruta/Personal-9.5.apk
+python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.5.apk
 python3 tests/folders/check-device-backup.py
 python3 tests/folders/check-studio-backup.py
-python3 tests/backup/check-backup-apk.py /ruta/Personal-9.4.apk
+python3 tests/backup/check-backup-apk.py /ruta/Personal-9.5.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Deslizador y ventanas del dock en 9.5
+
+**Deslizador** aparece al mantener pulsado el escritorio y en los ajustes de la pantalla de inicio. Añade una app o un acceso publicado por una app, elige un borde y toca **Guardar**. El primer elemento activa la barra. Mantén pulsado un icono de la barra para volver a editarla. Puedes reordenar los accesos, quitarlos o apagar la barra sin perder la lista.
+
+- La barra es compartida por las páginas de inicio. Admite hasta 32 elementos. Desliza a lo largo de la barra para ver los que no caben. Los toques fuera de ella siguen llegando al escritorio.
+- Arriba y abajo usan desplazamiento horizontal. Izquierda y derecha usan desplazamiento vertical. **Longitud** ajusta el tramo del 25 % al 100 %, con un mínimo de 104 dp si hay espacio. **Posición** recorre el espacio sobrante.
+- **De esquina a esquina** utiliza todo el borde disponible. Si desactivas **Dejar libre el dock**, el deslizador puede cubrir parte del dock. Se respetan las barras del sistema y los recortes de pantalla.
+- Se muestra sobre los iconos del escritorio. No reserva celdas. Al entrar al cajón, abrir una carpeta o arrastrar un elemento se oculta. Si una app deja de publicar un acceso, puedes eliminarlo desde el editor.
+
+**Ventanas del dock**. Abre un grupo de widgets o los controles del sistema y pulsa el icono **Tamaño y posición** de la cabecera. Arrastra las medidas para mover el panel o la esquina inferior derecha para cambiar su tamaño. **Ajustar** permite usar pasos o recuperar el tamaño automático. Pulsa **Listo** para guardar o **×** para cancelar. **Editar** sigue ajustando los widgets individuales.
+
+El tamaño se guarda en dp y la posición se adapta al espacio libre de la pantalla. Cada tipo de panel conserva un ajuste por identificador de acceso, aunque cambies el orden de la barra. La copia de **Diseño y configuración** incluye los ajustes en `dock_quick_v1.xml`. Las apps y los accesos publicados deben estar disponibles en el perfil correspondiente. Los paneles que abre Android o una app externa conservan el tamaño que decida su propietario.
 
 ## Tamaño y posición de los widgets en 9.4
 
@@ -229,7 +244,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.4.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.5.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1

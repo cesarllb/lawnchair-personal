@@ -37,7 +37,7 @@ final class QuickControlPanel {
     private final FolderTheme theme;
     private final Executor worker;
     private final boolean es;
-    private final int columns;
+    private int columns;
     private final Map<QuickControl, Pill> pills = new EnumMap<>(QuickControl.class);
     private final Runnable next = () -> refresh(null, null);
     private final boolean[] requested = new boolean[QuickControl.values().length];
@@ -130,9 +130,25 @@ final class QuickControlPanel {
                     "No controls are available on this device."));
             return;
         }
+        for (QuickControl control : entries.keySet()) pills.put(control, new Pill(control));
+        rows();
+    }
+
+    // Reparent existing cells only when the breakpoint changes. Rebuilding
+    // would lose live readings, focus listeners and permission callbacks.
+    void width(int pixels) {
+        float scale = Math.max(1, context.getResources().getConfiguration().fontScale);
+        int count = (pixels / theme.density - 32) / scale < 294 ? 1 : 2;
+        if (count == columns) return;
+        columns = count;
+        if (!pills.isEmpty()) rows();
+    }
+
+    private void rows() {
+        if (grid.getChildCount() > 1) grid.removeViews(1, grid.getChildCount() - 1);
         LinearLayout row = null;
         int gap = theme.dp(8), index = 0;
-        for (QuickControl control : entries.keySet()) {
+        for (Pill pill : pills.values()) {
             if (index % columns == 0) {
                 row = new LinearLayout(context);
                 row.setBaselineAligned(false);
@@ -140,8 +156,9 @@ final class QuickControlPanel {
                 lp.bottomMargin = gap;
                 grid.addView(row, lp);
             }
-            Pill pill = new Pill(control);
-            pills.put(control, pill);
+            if (pill.cell.getParent() != null) ((LinearLayout) pill.cell.getParent()).removeView(pill.cell);
+            pill.title.setTextSize(columns == 1 ? 15 : 13);
+            pill.status.setTextSize(columns == 1 ? 14 : 12);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, MATCH_PARENT, 1);
             if (index++ % columns != 0) lp.setMarginStart(gap);
             row.addView(pill.cell, lp);
@@ -163,7 +180,7 @@ final class QuickControlPanel {
         final FrameLayout icon = new FrameLayout(context);
         final QuickBar.Glyph glyph = new QuickBar.Glyph(context);
         final LinearLayout details = new LinearLayout(context);
-        final TextView status;
+        final TextView title, status;
         final String label;
         QuickControlState reading;
 
@@ -183,7 +200,7 @@ final class QuickControlPanel {
             LinearLayout text = new LinearLayout(context);
             text.setOrientation(LinearLayout.VERTICAL);
             text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            TextView title = theme.text(label, columns == 1 ? 15 : 13, theme.ink, true);
+            title = theme.text(label, columns == 1 ? 15 : 13, theme.ink, true);
             // Reserve the full title width. A trailing arrow on the status line
             // lets longer labels and SSIDs wrap without ellipsis on small phones.
             text.addView(title, MATCH_PARENT, WRAP_CONTENT);

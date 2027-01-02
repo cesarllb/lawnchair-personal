@@ -71,6 +71,7 @@ class View {
     boolean animating;
     int getWidth(){return w;}
     int getHeight(){return h;}
+    int getTop(){return top;}
     float getScaleX(){return 1;}
     float getScaleY(){return 1;}
     float getX(){return left;}
@@ -132,6 +133,13 @@ class Dialog {
 }
 public class QuickWidgets extends Dialog {
     static final int X=23,Y=117;
+    static class Popup {
+        boolean active;
+        int h=Y+640;
+        boolean editing(){return active;}
+        int getHeight(){return h;}
+    }
+    final Popup popup=new Popup();
     final WidgetPull pull=new WidgetPull(8,1);
     final int[] origin=new int[2];
     final ViewGroup sheet=new ViewGroup().add(new ViewGroup(),X,Y,360,640);
@@ -175,7 +183,7 @@ public class QuickWidgets extends Dialog {
     void checkEnd(boolean close,int cancels){
         if(settling){
             assert ValueAnimator.enabled && showing && sheet.animating;
-            assert sheet.target==(close?640:0);
+            assert sheet.target==(close?popup.h-Y:0);
             int size=events.size();
             assert send(ACTION_DOWN,123,55);
             assert size==events.size() && velocity==null;
@@ -224,6 +232,8 @@ public class QuickWidgets extends Dialog {
         q=new QuickWidgets(); q.access.exploration=true; q.blocked(130,190);
         q=new QuickWidgets(); q.access=null; q.drag(130,190,170,0,true);
         q=new QuickWidgets(); q.editing=true; q.blocked(130,190);
+        q=new QuickWidgets(); q.popup.active=true; q.blocked(80,40);
+        q=new QuickWidgets(); q.popup.h+=320; q.drag(130,190,145,0,true);
         q=new QuickWidgets(); q.picking=0; q.blocked(80,40);
     }
     static void passthrough(){

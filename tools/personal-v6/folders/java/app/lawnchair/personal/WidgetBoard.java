@@ -43,6 +43,7 @@ final class WidgetBoard extends ViewGroup {
     private int edge;
     private boolean revealPending, opening = true;
     private final int[] sentWidths, sentHeights;
+    private boolean popupDraft;
 
     WidgetBoard(FolderTheme theme, ScrollView scroll, QuickWidgetGroup group, List<Integer> items,
                 int[] heights, int focus, boolean editing, Listener listener) {
@@ -96,7 +97,15 @@ final class WidgetBoard extends ViewGroup {
         });
     }
 
+    // The outer popup can change width on every MOVE. Resume only after its
+    // final (or restored) size has been laid out, reusing the normal dedup check.
+    void pauseSizes(boolean paused) {
+        popupDraft = paused;
+        if (!paused) for (int i = 0; i < hosts.length; ++i) reportSize(i);
+    }
+
     private void reportSize(int at) {
+        if (popupDraft) return;
         AppWidgetHostView view = hosts[at];
         if (view == null || !view.isAttachedToWindow()) return;
         int w = view.getWidth(), h = view.getHeight();

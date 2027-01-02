@@ -118,8 +118,24 @@ final class QuickShortcuts {
         try {
             switch (action.kind) {
                 case GOOGLE: google(c); return;
-                case CONTROLS: QuickPanels.controls(source, APPS); return;
+                case CONTROLS: QuickPanels.controls(source, APPS, slot); return;
                 case ADD: edit(source, true, position); return;
+                case SHORTCUT: case APP: launch(source, action); return;
+                case WIDGETS: QuickWidgets.show(c, position); return;
+                case APPS: LawnQsbLayout.activateQuick(c); return;
+                case CAMERA: case CLOCK: case CALENDAR: case SETTINGS: case VOICE:
+                    if (!QuickIntents.open(c, action.kind)) unavailable(c);
+                    return;
+            }
+        } catch (RuntimeException missing) {
+            unavailable(c);
+        }
+    }
+
+    static void launch(View source, QuickAction action) {
+        Context c = source.getContext();
+        try {
+            switch (action.kind) {
                 case SHORTCUT:
                     if (!QuickSystem.launch(c, action)) unavailable(c);
                     return;
@@ -133,11 +149,7 @@ final class QuickShortcuts {
                     }
                     apps.startMainActivity(component, user, null, null);
                     return;
-                case WIDGETS: QuickWidgets.show(c, position); return;
-                case APPS: LawnQsbLayout.activateQuick(c); return;
-                case CAMERA: case CLOCK: case CALENDAR: case SETTINGS: case VOICE:
-                    if (!QuickIntents.open(c, action.kind)) unavailable(c);
-                    return;
+                default: unavailable(c);
             }
         } catch (RuntimeException missing) {
             unavailable(c);

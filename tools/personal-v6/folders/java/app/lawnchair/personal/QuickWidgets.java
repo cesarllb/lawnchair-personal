@@ -59,6 +59,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     private final LinearLayout page;
     private final ScrollView scroll;
     private final LinearLayout sheet;
+    private final DockPopup popup;
     private final WidgetPull pull;
     private final int[] origin = new int[2];
     private VelocityTracker velocity;
@@ -110,8 +111,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         }
         if (closed != null) dialog.setOnDismissListener(d -> closed.run());
         dialog.show();
-        dialog.getWindow().setLayout(Math.min(dialog.dp(560),
-                dialog.dp(context.getResources().getConfiguration().screenWidthDp)), WRAP);
+        dialog.getWindow().setLayout(MATCH, MATCH);
     }
 
     private boolean editable() {
@@ -147,6 +147,10 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         pull = new WidgetPull(ViewConfiguration.get(c).getScaledTouchSlop(), theme.density);
         sheet = new LinearLayout(c) {
             @Override protected void onMeasure(int w, int h) {
+                if (MeasureSpec.getMode(h) == MeasureSpec.EXACTLY) {
+                    super.onMeasure(w, h);
+                    return;
+                }
                 int available = getResources().getConfiguration().screenHeightDp;
                 int max = dp(Math.min(760, Math.max(196, available - (available < 460 ? 16 : 56))));
                 if (MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED) max = Math.min(max, MeasureSpec.getSize(h));
@@ -176,8 +180,12 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         LinearLayout heading = column();
         TextView title = theme.text("Widgets", compact ? 18 : 22, theme.ink, true);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        title.setSingleLine();
+        title.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(title);
         subtitle = theme.text("", 13, theme.quiet, false);
+        subtitle.setSingleLine();
+        subtitle.setEllipsize(TextUtils.TruncateAt.END);
         subtitle.setPadding(0, dp(3), 0, 0);
         heading.addView(subtitle);
         header.addView(heading, weight());
@@ -213,7 +221,23 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         lp.setMargins(dp(12), dp(6), dp(12), dp(compact ? 0 : 4));
         sheet.addView(add, lp);
-        setContentView(sheet);
+        popup = new DockPopup(this, theme, sheet, header, slot, true, this::editable);
+        popup.onPauseSizes(paused -> {
+            if (board != null) board.pauseSizes(paused);
+        });
+        popup.onWidth(width -> {
+            boolean small = width < dp(350 * config.fontScale);
+            if (!editing) {
+                String label = small ? "" : str("Editar", "Edit");
+                if (!label.contentEquals(mode.getText())) mode.setText(label);
+                int pad = dp(small ? 12 : 16);
+                if (mode.getPaddingLeft() != pad) mode.setPadding(pad, dp(4), pad, dp(4));
+            }
+            int titleSize = dp((small || compact ? 18 : 22) * config.fontScale);
+            if (Math.round(title.getTextSize()) != titleSize)
+                title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titleSize);
+            subtitle.setVisibility(!editing && width < dp(298 * config.fontScale) ? View.GONE : View.VISIBLE);
+        });
     }
 
     private LinearLayout column() {
@@ -263,7 +287,7 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     // The dialog's coordinates stay fixed while the sheet follows the finger.
     // Decide scroll ownership on DOWN, before a widget can hit its top edge.
     private boolean canPull(MotionEvent event) {
-        if (editing || picking >= 0 || event.getPointerCount() != 1) return false;
+        if (editing || popup.editing() || picking >= 0 || event.getPointerCount() != 1) return false;
         AccessibilityManager access = getContext().getSystemService(AccessibilityManager.class);
         if (access != null && access.isTouchExplorationEnabled()) return false;
         sheet.getLocationInWindow(origin);
@@ -318,7 +342,8 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
     }
 
     private void settle(boolean close) {
-        float target = close ? sheet.getHeight() : 0;
+        // A floating panel may have a gap below it. Slide beyond the window.
+        float target = close ? Math.max(sheet.getHeight(), popup.getHeight() - sheet.getTop()) : 0;
         if (!ValueAnimator.areAnimatorsEnabled() || sheet.getTranslationY() == target) {
             sheet.setTranslationY(target);
             if (close) dismiss();
@@ -337,6 +362,10 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         velocity = null;
         pull.reset();
         captured = false;
+    }
+
+    @Override public void cancel() {
+        if (!popup.cancelEdit()) super.cancel();
     }
 
     @Override protected void onStart() {
@@ -373,7 +402,9 @@ public final class QuickWidgets extends Dialog implements Application.ActivityLi
         if (items.isEmpty()) editing = true;
         subtitle.setText(str("Acceso ", "Shortcut ") + (position + 1) + "  ·  " + items.size()
                 + str(" de ", " of ") + QuickWidgetGroup.LIMIT);
-        mode.setVisibility(!items.isEmpty() && editable() ? View.VISIBLE : View.GONE);
+        boolean allowed = !items.isEmpty() && editable();
+        popup.contentEditor(editing, allowed);
+        mode.setVisibility(allowed ? View.VISIBLE : View.GONE);
         String modeLabel = editing ? str("Listo", "Done") : str("Editar", "Edit");
         mode.setContentDescription(modeLabel);
         mode.setTooltipText(modeLabel);

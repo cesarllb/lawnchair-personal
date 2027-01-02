@@ -31,8 +31,9 @@ final class QuickPanels extends Dialog implements View.OnAttachStateChangeListen
     private final int width;
     private LinearLayout row;
     private QuickControlPanel system;
+    private final DockPopup popup;
 
-    private QuickPanels(View source, String title) {
+    private QuickPanels(View source, String title, int slot) {
         super(source.getContext(), FolderTheme.isDark(source.getContext())
                 ? android.R.style.Theme_Material_Dialog : android.R.style.Theme_Material_Light_Dialog);
         this.source = source;
@@ -48,8 +49,6 @@ final class QuickPanels extends Dialog implements View.OnAttachStateChangeListen
         getWindow().setDimAmount(.46f);
         ScrollView scroll = new ScrollView(c);
         if (Build.VERSION.SDK_INT >= 29) scroll.setForceDarkAllowed(false);
-        scroll.setBackground(theme.box(theme.surface, 28));
-        scroll.setClipToOutline(true);
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
         int p = theme.dp(16);
@@ -70,15 +69,34 @@ final class QuickPanels extends Dialog implements View.OnAttachStateChangeListen
         box.addView(header);
         grid = new LinearLayout(c);
         grid.setOrientation(LinearLayout.VERTICAL);
-        box.addView(grid, MATCH_PARENT, WRAP_CONTENT);
-        scroll.addView(box, MATCH_PARENT, WRAP_CONTENT);
-        setContentView(scroll);
+        if (slot < 0) {
+            // The icon catalogue is still a conventional, scrolling chooser.
+            popup = null;
+            scroll.setBackground(theme.box(theme.surface, 28));
+            scroll.setClipToOutline(true);
+            box.addView(grid, MATCH_PARENT, WRAP_CONTENT);
+            scroll.addView(box, MATCH_PARENT, WRAP_CONTENT);
+            setContentView(scroll);
+        } else {
+            text.setSingleLine();
+            text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            box.setBackground(theme.box(theme.surface, 28));
+            scroll.addView(grid, MATCH_PARENT, WRAP_CONTENT);
+            box.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1));
+            popup = new DockPopup(this, theme, box, header, slot, false,
+                    () -> QuickShortcuts.editable(source, true));
+        }
     }
 
     @Override protected void onStart() {
         super.onStart();
         source.addOnAttachStateChangeListener(this);
-        getWindow().setLayout(theme.dp(width), WRAP_CONTENT);
+        if (popup == null) getWindow().setLayout(theme.dp(width), WRAP_CONTENT);
+        else getWindow().setLayout(MATCH_PARENT, MATCH_PARENT);
+    }
+
+    @Override public void cancel() {
+        if (popup == null || !popup.cancelEdit()) super.cancel();
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -98,7 +116,7 @@ final class QuickPanels extends Dialog implements View.OnAttachStateChangeListen
     static void icons(View source, Icon active, Consumer<Icon> choose) {
         if (!source.isAttachedToWindow()) return;
         QuickPanels panel = new QuickPanels(source,
-                QuickShortcuts.es(source.getContext()) ? "Icono del acceso" : "Shortcut icon");
+                QuickShortcuts.es(source.getContext()) ? "Icono del acceso" : "Shortcut icon", -1);
         panel.catalog(active, choose);
         panel.show();
     }
@@ -121,12 +139,13 @@ final class QuickPanels extends Dialog implements View.OnAttachStateChangeListen
         }
     }
 
-    static void controls(View source, Executor worker) {
-        if (!source.isAttachedToWindow()) return;
+    static void controls(View source, Executor worker, int slot) {
+        if (!source.isAttachedToWindow() || slot < 0 || slot >= QuickAction.SLOTS) return;
         QuickPanels panel = new QuickPanels(source,
-                QuickAction.Kind.CONTROLS.label(QuickShortcuts.es(source.getContext())));
+                QuickAction.Kind.CONTROLS.label(QuickShortcuts.es(source.getContext())), slot);
         panel.system = new QuickControlPanel(source, panel.grid, panel.theme, worker,
                 panel.es, panel.effectiveWidth());
+        panel.popup.onWidth(panel.system::width);
         panel.show();
     }
 

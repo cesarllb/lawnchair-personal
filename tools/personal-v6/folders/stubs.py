@@ -24,11 +24,38 @@ define(base + '.views', 'BaseDragLayer extends android.view.ViewGroup', '''
         public int x, y;
     }
 ''')
+define(base, 'Insettable', 'void setInsets(android.graphics.Rect rect);', 'interface')
+define(base + '.statemanager', 'BaseState', '', 'interface')
+define(base, 'LauncherState implements com.android.launcher3.statemanager.BaseState', 'public static LauncherState NORMAL;')
+define(base + '.statemanager', 'StateManager', '''
+    public native BaseState getState();
+    public native boolean isInTransition();
+''')
+define(base, 'Hotseat extends android.widget.FrameLayout', 'public Hotseat(android.content.Context c) { super(c); }')
+define(base + '.dragndrop', 'DragLayer extends com.android.launcher3.views.BaseDragLayer', '''
+    public DragLayer(android.content.Context c) { super(c); }
+''')
+define(base + '.dragndrop', 'LauncherDragController', 'public native boolean isDragging();')
+define(base + '.logging', 'StatsLogManager', '''
+    public interface EventEnum {}
+    public enum LauncherEvent implements EventEnum { IGNORE }
+''')
+define(base + '.views', 'OptionsPopupView', '''
+    public static class OptionItem {
+        public OptionItem(CharSequence label, android.graphics.drawable.Drawable icon,
+                com.android.launcher3.logging.StatsLogManager.EventEnum event, android.view.View.OnLongClickListener click) {}
+    }
+''')
 define(base, 'AbstractFloatingView', '''
+    public static native AbstractFloatingView getTopOpenView(com.android.launcher3.views.ActivityContext c);
     public static native void closeAllOpenViews(com.android.launcher3.views.ActivityContext c, boolean animate);
 ''')
 define(base, 'Launcher extends android.app.Activity implements com.android.launcher3.views.ActivityContext', '''
     public static native Launcher getLauncher(android.content.Context c);
+    public native com.android.launcher3.statemanager.StateManager getStateManager();
+    public native com.android.launcher3.dragndrop.DragLayer getDragLayer();
+    public native com.android.launcher3.dragndrop.LauncherDragController getDragController();
+    public native Hotseat getHotseat();
     public native boolean isWorkspaceLocked();
     public native com.android.launcher3.model.ModelWriter getModelWriter();
     public native Workspace getWorkspace();

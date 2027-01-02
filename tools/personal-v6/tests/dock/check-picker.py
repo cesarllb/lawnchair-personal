@@ -121,9 +121,11 @@ def check_shortcuts(code):
     assert ".queryIntentActivities:" in clock and ".setClassName:" in clock
     assert "android.intent.action.QUICK_CLOCK" not in code and "android.settings.DATE_SETTINGS" not in code
     dispatch = method(code, "QuickShortcuts.open")
-    assert dispatch.index(".getUserForSerialNumber:") < dispatch.index(".startMainActivity:")
+    assert "QuickShortcuts;.launch:" in dispatch
+    launch = method(code, "QuickShortcuts.launch")
+    assert launch.index(".getUserForSerialNumber:") < launch.index(".startMainActivity:")
     assert ".activateQuick:" in dispatch and "QuickWidgets;.show:" in dispatch
-    assert "QuickIntents;.open:" in dispatch and "QuickSystem;.launch:" in dispatch
+    assert "QuickIntents;.open:" in dispatch and "QuickSystem;.launch:" in launch
     assert "QuickShortcuts;.edit:" in dispatch
     assert "QuickPanels;.controls:" in dispatch
     assert "QuickPanels;.icons:" in method(code, "QuickEditor.chooseIcon")
