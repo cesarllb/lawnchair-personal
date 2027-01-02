@@ -187,6 +187,7 @@ define(studio, 'Decor', '''
     public native boolean getAnimate();
 ''')
 define(studio, 'Target', '''
+    public native boolean getInDock();
     public native android.graphics.RectF getRect();
     public native Kind getKind();
     public native int getId();

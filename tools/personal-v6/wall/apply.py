@@ -65,6 +65,8 @@ def studio(src):
     invoke-virtual {v1}, Lcom/android/launcher3/PagedView;->isPageInTransition()Z
     move-result v1
     if-nez v1, :moving
+    iget-boolean v1, p0, Lapp/lawnchair/studio/StudioLayer;->hasDecor:Z
+    if-eqz v1, :studio_drag
     invoke-virtual {v0}, Lapp/lawnchair/LawnchairLauncher;->getHotseat()Lcom/android/launcher3/Hotseat;
     move-result-object v1
     invoke-virtual {v1}, Lcom/android/launcher3/Hotseat;->getPagedView()Lapp/lawnchair/hotseat/HotseatPagedView;
@@ -72,6 +74,7 @@ def studio(src):
     invoke-virtual {v1}, Lcom/android/launcher3/PagedView;->isPageInTransition()Z
     move-result v1
     if-nez v1, :moving
+    :studio_drag
     invoke-virtual {v0}, Lapp/lawnchair/LawnchairLauncher;->getDragController()Lcom/android/launcher3/dragndrop/LauncherDragController;
     move-result-object v1
     invoke-virtual {v1}, Lcom/android/launcher3/dragndrop/LauncherDragController;->isDragging()Z
@@ -81,6 +84,12 @@ def studio(src):
 .end method
 
 .method private final layoutKey()J''')
+    # Only individually applied ornaments track a moving hotseat. A wallpaper
+    # without those ornaments doesn't need to remeasure on every dock swipe.
+    dock = '    invoke-virtual {v2}, Lapp/lawnchair/LawnchairLauncher;->getHotseat()Lcom/android/launcher3/Hotseat;'
+    src = replace(src, dock, '''    iget-boolean v3, p0, Lapp/lawnchair/studio/StudioLayer;->hasDecor:Z
+    if-eqz v3, :cond_4
+''' + dock)
     src = replace(src, '    iput-object v1, p0, Lapp/lawnchair/studio/StudioLayer;->signature:Ljava/lang/Long;', '''    iput-object v1, p0, Lapp/lawnchair/studio/StudioLayer;->signature:Ljava/lang/Long;
     iput-object v1, p0, Lapp/lawnchair/studio/StudioLayer;->artScene:Lapp/lawnchair/studio/Scene;
     sget-object v1, Lapp/lawnchair/studio/StudioStore;->INSTANCE:Lapp/lawnchair/studio/StudioStore;
@@ -128,7 +137,45 @@ def studio(src):
     return src
 
 
+def runtime(src):
+    # capture$collect already marks the apps on every dock page. The QSB is
+    # added separately. Keep its preview marker, but pass inDock=true instead
+    # of letting Kotlin's default-argument mask supply false.
+    start = src.index('    invoke-virtual {v12}, Lcom/android/launcher3/Hotseat;->getQsb()Landroid/view/View;')
+    end = src.index('    goto :goto_a', start)
+    qsb = src[start:end]
+    if '->capture$add$default(' not in qsb or '.end method' in qsb:
+        raise ValueError('Unexpected Studio search bar capture')
+    qsb = replace(qsb, 'const/16 v10, 0xc0', 'const/16 v10, 0x40')
+    qsb = replace(qsb, 'const/4 v9, 0x0', 'const/4 v9, 0x1')
+    return src[:start] + qsb + src[end:]
+
+
+def scene(src):
+    # Keep the immutable original available for StudioPreview markers and
+    # StudioLayer.drawDock. Cache the selection on its owner, not globally.
+    anchor = '.field private final width:I'
+    src = replace(src, anchor, anchor + '\n.field private volatile wallpaper:Lapp/lawnchair/studio/Scene;')
+    return src + '''
+.method public final forWallpaper()Lapp/lawnchair/studio/Scene;
+    .locals 1
+    iget-object v0, p0, Lapp/lawnchair/studio/Scene;->wallpaper:Lapp/lawnchair/studio/Scene;
+    if-nez v0, :ready
+    invoke-static {p0}, Lapp/lawnchair/personal/WallpaperTargets;->select(Lapp/lawnchair/studio/Scene;)Lapp/lawnchair/studio/Scene;
+    move-result-object v0
+    iput-object v0, p0, Lapp/lawnchair/studio/Scene;->wallpaper:Lapp/lawnchair/studio/Scene;
+    :ready
+    return-object v0
+.end method
+'''
+
+
 def renderer(src):
+    # Filter before *both* the cache comparison and the layout copy. p2 also
+    # feeds the splat renderer and the identity check on the most recent page.
+    src = replace(src, '    move-object/from16 v2, p2', '''    invoke-virtual/range {p2 .. p2}, Lapp/lawnchair/studio/Scene;->forWallpaper()Lapp/lawnchair/studio/Scene;
+    move-result-object p2
+    move-object/from16 v2, p2''')
     # The pool is thread-local. Repeated snapshots are served from the MRU
     # without walking six layouts, copying targets or reordering the list.
     src = replace(src, '    check-cast v10, Ljava/util/ArrayList;', '''    check-cast v10, Ljava/util/ArrayList;
@@ -192,7 +239,8 @@ def page(src):
 def apply(root):
     folder = Path(root) / STUDIO
     edits = {}
-    for name, fn in [('StudioLayer', studio), ('Page', page), ('ArtRenderer', renderer)]:
+    for name, fn in [('StudioLayer', studio), ('StudioRuntime', runtime),
+                     ('Scene', scene), ('Page', page), ('ArtRenderer', renderer)]:
         path = folder / (name + '.smali')
         edits[path] = fn(path.read_text())
     for path, data in edits.items():

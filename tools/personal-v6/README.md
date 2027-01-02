@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.7
+# Actualización de prueba de Personal 8.8
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -56,32 +56,39 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.7.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.7.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-8.7.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.7.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.7.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.7.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.7.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.7.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.7.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.7.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.7.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.7.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.7.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.7.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.7.apk
-python3 tests/redirect/check.py /ruta/Personal-8.7.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.7.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.7.apk
-python3 tests/dock/check-controls.py /ruta/Personal-8.7.apk
-python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-8.7.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.8.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.8.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-8.8.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.8.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.8.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.8.apk
+python3 tests/wall/check-dock.py /ruta/Personal-8.8.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.8.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.8.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.8.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.8.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.8.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.8.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.8.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.8.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.8.apk
+python3 tests/redirect/check.py /ruta/Personal-8.8.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.8.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.8.apk
+python3 tests/dock/check-controls.py /ruta/Personal-8.8.apk
+python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-8.8.apk
 python3 tests/folders/check-device-backup.py
 python3 tests/folders/check-studio-backup.py
-python3 tests/backup/check-backup-apk.py /ruta/Personal-8.7.apk
+python3 tests/backup/check-backup-apk.py /ruta/Personal-8.8.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Fondos dinámicos en 8.8
+
+El Estudio identifica los elementos de todas las páginas del dock y su barra de búsqueda o accesos con `inDock`. El motor del fondo usa una selección que se guarda en cada escena y excluye esos elementos antes de calcular formas, colores y efectos 3D. La vista previa y los adornos manuales siguen teniendo acceso a todos los iconos.
+
+Para probarlo, aplica un fondo Material, coloca parejas de apps en la última fila del escritorio y en el dock y cambia de página del dock. Las cápsulas del escritorio deben mantenerse sin que aparezcan bordes alrededor del dock. Repite con la barra de accesos activa y el dock transparente. Mueve una app del dock al escritorio y comprueba que el fondo vuelve a tenerla en cuenta. Un adorno asignado manualmente en el dock debe seguir visible.
 
 ## Dock, gestos y controles en 8.7
 
@@ -150,7 +157,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.7.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.8.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
