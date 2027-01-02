@@ -76,6 +76,7 @@ define(base + '.celllayout', 'CellLayoutLayoutParams extends android.view.ViewGr
 ''')
 define(base, 'CellLayout', '''
     public native int getCountX();
+    public native float getFolderCreationRadius(int[] cell);
     public native android.view.View getChildAt(int x, int y);
     public native boolean isRegionVacant(int x, int y, int w, int h);
     public native void markCellsAsOccupiedForView(android.view.View view);

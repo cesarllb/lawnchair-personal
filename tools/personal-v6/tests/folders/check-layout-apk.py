@@ -51,9 +51,10 @@ def check_hooks(code):
             '.rewind:', '.mLarge:', 'if-eqz', 'LargeFolderPanel;.clip:', 'goto ', 'Path;.addRoundRect:')
     draw = ordered(code, preview + 'draw', '.mClip:', '.backdrop:', 'LargeFolderPanel;.color:',
                    '.setColor:', 'if-eqz', 'LargeFolderPanel;.draw:', 'goto ', 'Canvas;.drawRoundRect:',
-                   '.wheel:', '.scroll:', 'FolderScroll;.draw:', 'return-void',
+                   '.wheel:', 'goto/16', '.scroll:', 'FolderScroll;.draw:', 'goto/16',
                    '.clipPath:', '.mCurrent:', 'ExpandedFolderPreview$Page;.draw:', '.mIncoming:',
-                   'ExpandedFolderPreview$Page;.draw:', '.restoreToCount:', '.drawIndicator:')
+                   'ExpandedFolderPreview$Page;.draw:', '.restoreToCount:', '.drawIndicator:',
+                   '.mLargeDropTarget:', '.mClip:', 'LargeFolderDrop;.highlight:', 'return-void')
     assert 'LargeFolderPanel;.rim:' not in draw
     ordered(code, page + 'draw', '.iconSize:', 'move-result v7', '.slotCount:', 'if-ge v3, v0,',
             '.mLargeGrid:', 'if-eqz', 'LargeFolderGrid;.sizeAt:(I)F', 'move-result v7',

@@ -29,7 +29,7 @@ def check(apk, tmp):
             "Folder;.animateOpen:")
     assert "RadialFolder;.tryOpen:" not in code
     code = dump(7)
-    ordered(code, "Workspace.addToExistingFolderIfNecessary", ".getFolderCreationRadius:",
+    ordered(code, "Workspace.addToExistingFolderIfNecessary", "LargeFolderDrop;.outside:",
             ".mAddToExistingFolderOnDrop:", "NestedFolders;.drop:", ".deferDragViewCleanupPostAnimation:", ".acceptDrop:")
     ordered(code, "Workspace.removeItemsByMatcher", "NestedPanel;.prune:", ".getContents:")
     ordered(code, "DeleteDropTarget.supportsDrop", "NestedFolders;.containsFolder:", "return ")
@@ -53,7 +53,7 @@ def check(apk, tmp):
     ordered(code, "ExpandedFolderPreview.owns", "RadialFolder;.owns:", ".owns:")
     ordered(code, "ExpandedFolderPreview.releaseGesture", "RadialFolder;.release:", ".mTracking:")
     ordered(code, "ExpandedFolderPreview.draw", "LargeFolderPanel;.draw:", "LargeFolderPanel;.wheel:",
-            "return-void", "ExpandedFolderPreview$Page;.draw:")
+            "goto/16", "ExpandedFolderPreview$Page;.draw:", "LargeFolderDrop;.highlight:")
     ordered(code, "ExpandedFolderGrid.appAt", ".indexAt:", ".mLargeGrid:", "if-eqz", "return ")
     ordered(code, "FolderIcon.updateDotInfo", "LargeFolderPanel;.reset:", "LargeFolderPanel;.record:")
     code = dump(18)

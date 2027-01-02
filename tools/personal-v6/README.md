@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 9.6
+# Actualización de prueba de Personal 9.7
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -60,44 +60,52 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.6.apk
-python3 tests/home/check-slider.py /ruta/Personal-9.6.apk
-python3 tests/dock/check-popup.py /ruta/Personal-9.6.apk
-python3 tests/home/check-favorites.py /ruta/Personal-9.6.apk
-python3 tests/home/check-swipe-widget.py /ruta/Personal-9.6.apk
-python3 tests/home/check-widget-frame.py /ruta/Personal-9.6.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.7.apk
+python3 tests/home/check-slider.py /ruta/Personal-9.7.apk
+python3 tests/dock/check-popup.py /ruta/Personal-9.7.apk
+python3 tests/home/check-favorites.py /ruta/Personal-9.7.apk
+python3 tests/home/check-swipe-widget.py /ruta/Personal-9.7.apk
+python3 tests/home/check-widget-frame.py /ruta/Personal-9.7.apk
 python3 tests/folders/check-device-backup.py
-python3 tests/home/check-stack.py /ruta/Personal-9.6.apk
-python3 tests/home/check-stack-pager.py /ruta/Personal-9.6.apk
-python3 tests/home/check-stack-deck.py /ruta/Personal-9.6.apk
+python3 tests/home/check-stack.py /ruta/Personal-9.7.apk
+python3 tests/home/check-stack-pager.py /ruta/Personal-9.7.apk
+python3 tests/home/check-stack-deck.py /ruta/Personal-9.7.apk
 python3 tests/home/check-stack-gestures.py
-python3 tests/home/check-widget-updates.py /ruta/Personal-9.6.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-9.6.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-9.6.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-9.6.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-9.6.apk
-python3 tests/wall/check-dock.py /ruta/Personal-9.6.apk
-python3 tests/home/check-glance.py /ruta/Personal-9.6.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.6.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-9.6.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-9.6.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.6.apk
-python3 tests/folders/check-apk.py /ruta/Personal-9.6.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-9.6.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-9.6.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.6.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-9.6.apk
-python3 tests/redirect/check.py /ruta/Personal-9.6.apk
-python3 tests/dock/check-picker.py /ruta/Personal-9.6.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-9.6.apk
-python3 tests/dock/check-controls.py /ruta/Personal-9.6.apk
-python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.6.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-9.7.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-9.7.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-9.7.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-9.7.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-9.7.apk
+python3 tests/wall/check-dock.py /ruta/Personal-9.7.apk
+python3 tests/home/check-glance.py /ruta/Personal-9.7.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.7.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-9.7.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-9.7.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.7.apk
+python3 tests/folders/check-drop-geometry.py
+python3 tests/folders/check-large-drop.py /ruta/Personal-9.7.apk
+python3 tests/folders/check-apk.py /ruta/Personal-9.7.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-9.7.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-9.7.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.7.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-9.7.apk
+python3 tests/redirect/check.py /ruta/Personal-9.7.apk
+python3 tests/dock/check-picker.py /ruta/Personal-9.7.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-9.7.apk
+python3 tests/dock/check-controls.py /ruta/Personal-9.7.apk
+python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.7.apk
 python3 tests/folders/check-device-backup.py
 python3 tests/folders/check-studio-backup.py
-python3 tests/backup/check-backup-apk.py /ruta/Personal-9.6.apk
+python3 tests/backup/check-backup-apk.py /ruta/Personal-9.7.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Arrastrar iconos a carpetas en 9.7
+
+En las carpetas del escritorio que ocupan varias celdas, sitúa el centro del icono dentro del recuadro de la carpeta. Cuando se ilumine el contorno, suelta para añadirlo. El nombre queda fuera de la zona de entrega. La carpeta se mantiene cerrada al pasar de una celda a otra y al mantener el icono encima. En 1×1 se conserva la apertura automática.
+
+El escritorio usa los mismos límites al detectar, validar y entregar el icono. La prueba de geometría ejecuta el código Java con vistas simuladas, incluidas las transformaciones de posición y escala. La prueba de la APK comprueba las llamadas en el código DEX. En Android conviene verificar ambos extremos y las uniones de una carpeta 3×1 y una 1×3, soltar fuera del recuadro y comprobar que tras reiniciar aparece una sola copia de la app. Repetir desde el cajón y desde el escritorio.
 
 ## Pilas de widgets en 9.6
 
@@ -256,7 +264,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.6.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.7.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
