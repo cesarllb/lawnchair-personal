@@ -258,3 +258,6 @@ public native boolean hasSwipeWidget(android.view.View view);
 public static native void configureIcon(com.android.launcher3.Launcher home,
     com.android.launcher3.model.data.WorkspaceItemInfo info);
 ''')
+define(base + '.util', 'ViewCache', '''
+    public native boolean warmFolderIcon(int id, android.content.Context context, int expected);
+''')

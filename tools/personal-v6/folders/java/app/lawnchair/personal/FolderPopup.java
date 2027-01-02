@@ -133,11 +133,13 @@ public final class FolderPopup extends Dialog implements View.OnAttachStateChang
         LinearLayout bar = new LinearLayout(home);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackground(theme.box(theme.surface, 26));
-        previous = action(FolderTheme.NEXT, es ? "Anterior" : "Previous page", () -> change(-1));
-        next = action(FolderTheme.NEXT, es ? "Siguiente" : "Next page", () -> change(1));
-        previous.setRotation(rtl ? 0 : 180);
-        next.setRotation(rtl ? 180 : 0);
-        if (pages > 1) bar.addView(previous, dp(44), dp(48));
+        previous = pages == 1 ? null : action(FolderTheme.NEXT, es ? "Anterior" : "Previous page", () -> change(-1));
+        next = pages == 1 ? null : action(FolderTheme.NEXT, es ? "Siguiente" : "Next page", () -> change(1));
+        if (pages > 1) {
+            previous.setRotation(rtl ? 0 : 180);
+            next.setRotation(rtl ? 180 : 0);
+            bar.addView(previous, dp(44), dp(48));
+        }
         else bar.addView(action(FolderTheme.CLOSE, es ? "Cerrar" : "Close", this::cancel), dp(48), dp(48));
         name = theme.button("", () -> manage(null));
         name.setTextColor(theme.ink);
@@ -225,7 +227,7 @@ public final class FolderPopup extends Dialog implements View.OnAttachStateChang
             stage.setTranslationY(fromY);
             stage.setScaleX(small);
             stage.setScaleY(small);
-            stage.animate().translationX(0).translationY(0).scaleX(1).scaleY(1).alpha(1)
+            stage.animate().withLayer().translationX(0).translationY(0).scaleX(1).scaleY(1).alpha(1)
                     .setInterpolator(new PathInterpolator(.2f, 0, 0, 1)).setDuration(245).start();
         }
     }
@@ -249,10 +251,12 @@ public final class FolderPopup extends Dialog implements View.OnAttachStateChang
         String text = NestedFolders.name(home, info);
         name.setText(pages > 1 ? text + "  ·  " + (page + 1) + "/" + pages : text);
         name.setContentDescription(name.getText() + (es ? ", ver carpeta completa" : ", show full folder"));
-        previous.setEnabled(page > 0);
-        next.setEnabled(page + 1 < pages);
-        previous.setAlpha(previous.isEnabled() ? 1 : .35f);
-        next.setAlpha(next.isEnabled() ? 1 : .35f);
+        if (pages > 1) {
+            previous.setEnabled(page > 0);
+            next.setEnabled(page + 1 < pages);
+            previous.setAlpha(previous.isEnabled() ? 1 : .35f);
+            next.setAlpha(next.isEnabled() ? 1 : .35f);
+        }
         int offset = capacity * page;
         int count = Math.min(capacity, items.size() - offset);
         LargeFolderGrid grid = new LargeFolderGrid(kind, cols, rows, count, 0);
@@ -298,7 +302,7 @@ public final class FolderPopup extends Dialog implements View.OnAttachStateChang
         if (!ValueAnimator.areAnimatorsEnabled() || !stage.isLaidOut()) { dismiss(); return; }
         closing = true;
         stage.animate().cancel();
-        stage.animate().translationX(fromX).translationY(fromY).scaleX(small).scaleY(small).alpha(0)
+        stage.animate().withLayer().translationX(fromX).translationY(fromY).scaleX(small).scaleY(small).alpha(0)
                 .setDuration(175).setInterpolator(new PathInterpolator(.3f, 0, .2f, 1))
                 .withEndAction(this::dismiss).start();
     }

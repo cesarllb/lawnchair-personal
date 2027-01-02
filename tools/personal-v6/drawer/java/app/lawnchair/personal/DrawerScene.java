@@ -153,7 +153,9 @@ public final class DrawerScene implements Runnable, View.OnAttachStateChangeList
 
     private static void schedule(View scrim) {
         pending = true;
-        if (Tilt.isMoving() || progress < 1f) scrim.postOnAnimation(loop);
+        // The apps container invalidates the scrim on each translation.
+        // Keep just a slow fallback while the finger rests on the sheet.
+        if (progress >= 1f && Tilt.isMoving()) scrim.postOnAnimation(loop);
         else scrim.postOnAnimationDelayed(loop, 32);
     }
 

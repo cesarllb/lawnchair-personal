@@ -32,6 +32,8 @@ public final class SplatRenderer {
     private static final SplatRenderer apps = new SplatRenderer();
     private static final SplatRenderer sample = new SplatRenderer();
     private Design preset;
+    private float drawerTime = -1, drawerProgress;
+    private int visibleSplats;
     private static boolean tracking;
 
     private final Paint gradient = new Paint(Paint.DITHER_FLAG);
@@ -176,6 +178,7 @@ public final class SplatRenderer {
 
     static void resetDrawer() {
         apps.preset = sample.preset = null;
+        apps.drawerTime = -1;
         apps.lastPan = 0;
         apps.panX = apps.panY = 0;
     }
@@ -187,6 +190,7 @@ public final class SplatRenderer {
         WallpaperField input = WallpaperInput.get();
         if (r.preset == null || r.cloud == null || r.cloud.width != w || r.cloud.height != h
                 || r.cloud.field != input) {
+            r.drawerTime = -1;
             r.preset = StudioStore.INSTANCE.design(context);
             if (r.preset.getArt() == Art.SPLATS) {
                 r.prepare(new Scene(w, h, 0, Collections.emptyList()), r.preset);
@@ -196,8 +200,17 @@ public final class SplatRenderer {
         }
         if (animate) r.smoothTilt();
         float size = r.preset.getArt() == Art.SPLATS ? r.preset.getShape()*.01f : .50f;
-        int n = r.cloud.projectDrawer(time, depth, progress, size,
-                animate ? r.panX : 0f, animate ? r.panY : 0f);
+        // Reuse the projected vertices between small moves on high refresh
+        // displays. The clip, translation and alpha still follow every event.
+        if (!animate || preview || progress <= 0 || progress >= 1 || r.drawerTime < 0
+                || time < r.drawerTime || time - r.drawerTime >= .024f
+                || Math.abs(progress - r.drawerProgress) >= .055f) {
+            r.visibleSplats = r.cloud.projectDrawer(time, depth, progress, size,
+                    animate ? r.panX : 0f, animate ? r.panY : 0f);
+            r.drawerTime = animate && !preview ? time : -1;
+            r.drawerProgress = progress;
+        }
+        int n = r.visibleSplats;
         canvas.drawRect(0, 0, w, h, r.gradient);
         r.paint(canvas, n, 255);
     }
