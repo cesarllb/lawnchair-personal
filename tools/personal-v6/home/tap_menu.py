@@ -30,6 +30,48 @@ def patch(source):
     return source[:start] + method + source[end:]
 
 
+PEEK = 'smali_classes14/app/lawnchair/peek/PeekWidgets.smali'
+POPUP = 'smali_classes7/com/android/launcher3/popup/PopupContainerWithArrow.smali'
+
+
+def edit_method(source, signature, before, after):
+    start = source.index('.method ' + signature)
+    end = source.index('.end method', start)
+    method = source[start:end]
+    if method.count(before) != 1 or after in method:
+        raise ValueError(f'Unexpected gesture hook in {signature}')
+    return source[:start] + method.replace(before, after) + source[end:]
+
+
+def swipe(source):
+    # Keep the stored item-ID guard. Suggestions have no stable ID for swipe widgets.
+    for signature, container, limit, target in (
+            ('public static final configureIcon(', 'v0', 'v1', ':cond_1'),
+            ('public final hasSwipeWidget(', 'v2', 'v3', ':cond_2')):
+        desktop = f'const/16 {limit}, -0x64'
+        reject = f'if-ne {container}, {limit}, {target}'
+        source = edit_method(source, signature, desktop + '\n\n    ' + reject,
+                             f'''{desktop}
+    if-eq {container}, {limit}, :gesture_icon
+    const/16 {limit}, -0x65
+    {reject}
+    :gesture_icon''')
+    return source
+
+
+def popup(source):
+    # Legacy overflow collapses every non-widget row to an unlabeled icon. Use
+    # Lawnchair's existing height-aware layout that respects isCollapsible.
+    feature = ('invoke-static {}, Lcom/android/launcher3/Flags;->enableLongPressRemoveShortcut()Z'
+               '\n\n    move-result v0')
+    return edit_method(source, 'private addAllShortcuts(ILjava/util/List;)V', feature, f'''{feature}
+    if-nez v0, :gesture_rows_ready
+    invoke-static {{p2}}, Lapp/lawnchair/personal/TapMenu;->hasGestureRow(Ljava/util/List;)Z
+    move-result v0
+    :gesture_rows_ready''')
+
+
 if __name__ == '__main__':
-    path = Path(sys.argv[1]) / LAUNCHER
-    path.write_text(patch(path.read_text()))
+    for name, transform in ((LAUNCHER, patch), (PEEK, swipe), (POPUP, popup)):
+        path = Path(sys.argv[1]) / name
+        path.write_text(transform(path.read_text()))

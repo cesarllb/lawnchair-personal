@@ -25,7 +25,7 @@ public final class AppDoubleTap {
     public static String key(View cell) {
         if (cell == null || !(cell.getTag() instanceof WorkspaceItemInfo)) return null;
         WorkspaceItemInfo item = (WorkspaceItemInfo) cell.getTag();
-        if (item.itemType != 0 || (item.container != -100 && item.container != -101)
+        if (item.itemType != 0 || (item.container != -100 && item.container != -101 && item.container != -103)
                 || item.user == null || item.isDisabled()) return null;
         ComponentName component = item.getTargetComponent();
         if (component == null) return null;

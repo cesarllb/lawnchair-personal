@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.6
+# Actualización de prueba de Personal 8.7
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -9,6 +9,10 @@ Usa Python 3.10 o posterior, JDK 21, Apktool 2.12.1 y el SDK de Android con plat
 ```sh
 python3 tests/test.py
 python3 tests/dock/check-preview.py
+python3 tests/dock/check-layout.py
+python3 tests/dock/check-bar.py
+python3 tests/dock/check-controls.py
+python3 tests/home/check-app-card.py
 python3 tests/dock/check-system.py
 python3 tests/dock/check-deck.py
 python3 tests/dock/check-intents.py
@@ -52,30 +56,41 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.6.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.6.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-8.6.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.6.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.6.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.6.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.6.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.6.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.6.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.6.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.6.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.6.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.6.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.6.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.6.apk
-python3 tests/redirect/check.py /ruta/Personal-8.6.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.6.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.6.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.7.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-8.7.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-8.7.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-8.7.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-8.7.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-8.7.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.7.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-8.7.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-8.7.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.7.apk
+python3 tests/folders/check-apk.py /ruta/Personal-8.7.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-8.7.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-8.7.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.7.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-8.7.apk
+python3 tests/redirect/check.py /ruta/Personal-8.7.apk
+python3 tests/dock/check-picker.py /ruta/Personal-8.7.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-8.7.apk
+python3 tests/dock/check-controls.py /ruta/Personal-8.7.apk
+python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-8.7.apk
 python3 tests/folders/check-device-backup.py
 python3 tests/folders/check-studio-backup.py
-python3 tests/backup/check-backup-apk.py /ruta/Personal-8.6.apk
+python3 tests/backup/check-backup-apk.py /ruta/Personal-8.7.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Dock, gestos y controles en 8.7
+
+- En **Editar dock → Diseño**, toca un diseño para aplicarlo. Prueba **Cápsula** con iconos redondos. **Isla** deja más espacio debajo, **Compacto** lo reduce y **Panel** se extiende hasta el borde inferior. Se conservan los iconos, las columnas y el color. En **Personalizar** puedes definir el estilo flotante o anclado, el radio, los cuatro márgenes, el espacio inferior y el indicador de páginas. Prueba **Cancelar** y comprueba que solo **Guardar** confirma los ajustes manuales. **Fondo** agrupa el color, la opacidad y el desenfoque.
+- En **Barra → Tipo de barra**, elige **Barra de accesos**. Toca un icono de la vista previa para editar esa posición. **Editar accesos** abre el editor completo. Comprueba el recuento tras reordenar, reducir posiciones o añadir widgets.
+- Mantén pulsada una app del escritorio, del dock o de sus sugerencias. En **Gestos de la app** prueba **Doble toque** y **Mantener**. Las preferencias siguen a la app en su perfil. Si configuraste **Mantener**, suelta y vuelve a mantener pulsado antes de 1,5 s para recuperar el menú.
+- **Vista rápida de la app** intenta abrir una actividad en una pantalla privada solo mientras el dedo está sobre el icono. Requiere Android 10 o superior, una actividad compatible y autorización del sistema. Al soltar, cancelar o perder el foco se elimina la vista. Si la ventana no es posible, se intenta mostrar el widget de doble toque de la misma app y perfil, una muestra de widget o una ficha con los accesos disponibles. Nunca se inicia la app a pantalla completa como alternativa. Prueba soltar antes de que termine de cargar.
+- Asigna **Controles del sistema** a una posición de la barra. El icono acciona el control o abre el panel permitido y el texto lleva a los ajustes. Prueba Wi-Fi, Bluetooth, internet, sonido multimedia, pantalla, batería, ubicación y notificaciones según disponibilidad. El cambio directo de Wi-Fi llega hasta Android 9 y el de Bluetooth hasta Android 12L. A partir de Android 10, Wi-Fi abre el panel del sistema. Con permiso de dispositivos cercanos y Bluetooth apagado en Android 13 o posterior, el icono ofrece la confirmación de Android para encenderlo. Para apagarlo, abre los ajustes de Bluetooth. Vuelve al panel para comprobar el estado actualizado.
+- Para mostrar la red, Android puede exigir permiso de ubicación precisa y que la ubicación esté activada. Para los detalles de Bluetooth puede pedir permiso de dispositivos cercanos. También puedes rechazarlos y seguir usando los controles. El panel consulta el estado mientras está visible y con foco. No busca redes, solicita coordenadas ni guarda los nombres de las conexiones.
 
 ## Copias de seguridad en 8.6
 
@@ -135,7 +150,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.6.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.7.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1
@@ -179,7 +194,7 @@ El host de **widgets del escritorio** vuelve a comprobar si necesita escuchar al
 
 ## Barra de accesos y widgets en 7.8
 
-Mantén pulsado cualquier icono de la barra, incluido Google, o entra en **Dock → Buscar → Barra de accesos → Editar accesos**. Toca un icono para cambiar su acción. Arrástralo hasta su nueva posición para insertarlo allí. También puedes usar las acciones de accesibilidad de TalkBack o Ctrl y las flechas de dirección. Cuando falta espacio, el editor reparte los iconos en dos filas y la barra del escritorio se desplaza horizontalmente.
+Mantén pulsado cualquier icono de la barra, incluido Google, o entra en **Dock → Barra → Editar accesos**. Toca un icono para cambiar su acción. Arrástralo hasta su nueva posición para insertarlo allí. También puedes usar las acciones de accesibilidad de TalkBack o Ctrl y las flechas de dirección. Cuando falta espacio, el editor reparte los iconos en dos filas y la barra del escritorio se desplaza horizontalmente.
 
 Usa **−** y **+** para mostrar entre uno y ocho iconos en total. Al actualizar desde 7.7 aparecen Google y tus cuatro accesos en el orden que tenías. Google puede moverse o sustituirse igual que cualquier otro acceso. Para recuperarlo, elige una posición y toca **Asignar → Google**. Al reducir la cantidad, las últimas posiciones quedan ocultas y reaparecen al ampliarla. **Guardar** aplica el orden, la cantidad y las asignaciones. Cerrar descarta ese borrador.
 

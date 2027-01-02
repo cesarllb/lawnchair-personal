@@ -184,6 +184,20 @@ public class TextureView extends View {
 public class FrameLayout extends View {
     public TextureView texture;
     public TextView message;
+    public Runnable timeout,posted;
+    public int cards,closed;
+    public boolean postDelayed(Runnable r,long ms){timeout=r;return true;}
+    public boolean post(Runnable r){assert posted==null;posted=r;return true;}
+    public boolean removeCallbacks(Runnable r){
+        if(timeout==r)timeout=null;
+        if(posted==r)posted=null;
+        return true;
+    }
+    public void flush(){
+        Runnable r=posted;
+        posted=null;
+        if(r!=null)r.run();
+    }
     public FrameLayout(Launcher l){}
     public void addView(View v,int w,int h){
         if(v instanceof TextureView)texture=(TextureView)v;
@@ -251,6 +265,16 @@ class FolderTheme {
 
 
 def cases():
+    stub('app.lawnchair.personal.AppCard', '''
+class AppCard {
+    final FrameLayout panel;
+    AppCard(Launcher l,WorkspaceItemInfo w,FrameLayout p){panel=p;}
+    void show(int widgetId){
+        assert widgetId==83 && panel.texture.listener==null;
+        assert panel.cards++==0;
+    }
+    void close(){assert panel.closed++==0;}
+}''')
     stub('app.lawnchair.personal.Check', '''
 public class Check {
     final Launcher home=new Launcher();
@@ -259,13 +283,14 @@ public class Check {
     final DisplayManager dm=home.dm;
     final ActivityManager am=home.am;
     final SurfaceTexture buffer=new SurfaceTexture();
-    final AppWindow app=new AppWindow(home,item,720,980);
+    final AppWindow app=new AppWindow(home,item,720,980,83);
     final FrameLayout panel=(FrameLayout)app.view();
-    void available(){app.onSurfaceTextureAvailable(buffer,712,976);}
+    void available(){app.onSurfaceTextureAvailable(buffer,712,976);panel.flush();}
     void close(){
         assert app.onSurfaceTextureDestroyed(buffer);
         app.release();
-        assert panel.texture.listener==null;
+        assert panel.texture.listener==null && panel.timeout==null && panel.posted==null;
+        assert panel.cards==panel.closed;
         if(dm.last!=null)assert dm.last.releases==1;
         assert buffer.created==buffer.releases;
         int created=buffer.created, attempts=home.attempts;
@@ -275,30 +300,28 @@ public class Check {
     static void blocked(java.util.function.Consumer<Check> change,int checks){
         Check c=new Check();
         change.accept(c);
-        assert !AppWindow.supported(c.home,c.item);
-        assert c.am.checks==checks && c.home.attempts==0;
-        if(c.dm.last!=null)assert c.dm.last.releases==1 && c.dm.last.surface==null;
         c.available();
-        assert c.am.checks==2*checks && c.home.attempts==0;
+        c.available();
+        assert c.am.checks==checks && c.home.attempts==0;
+        assert c.panel.cards==1 && c.panel.timeout==null;
         assert c.buffer.releases==c.buffer.created;
         c.close();
     }
     void allowed(){
-        assert AppWindow.supported(home,item);
-        assert am.checks==1 && am.checked.component==item.component && home.attempts==0;
-        VirtualDisplay probe=dm.last;
-        assert probe.surface==null && probe.releases==1;
+        assert am.checks==0 && dm.creations==0 && home.attempts==0;
         dm.next=new Display();
         dm.next.id=46;
         assert panel.texture.listener==app;
         available();
         assert buffer.width==720 && buffer.height==980 && buffer.created==1;
-        assert dm.creations==2 && dm.last!=probe && dm.last.releases==0 && dm.last.surface.source==buffer;
-        assert am.checks==2 && am.id==46 && am.checked.component==item.component;
+        assert dm.creations==1 && dm.last.releases==0 && dm.last.surface.source==buffer;
+        assert am.checks==1 && am.id==46 && am.checked.component==item.component;
         assert home.starts==1 && home.attempts==1;
         assert panel.message.visibility!=View.GONE;
         app.onSurfaceTextureUpdated(buffer);
-        assert panel.message.visibility==View.GONE;
+        assert panel.message.visibility==View.GONE && panel.timeout==null && panel.cards==0;
+        available();
+        assert am.checks==1 && home.starts==1;
         dm.last.failClose=true;
         app.release();
         assert dm.last.releases==1 && buffer.releases==1;
@@ -324,7 +347,10 @@ public class Check {
         blocked(c->c.home.pm.missing=true,0);
         blocked(c->c.info.enabled=false,0);
         blocked(c->c.info.exported=false,0);
-        for(int mode:new int[]{1,2,3,4})blocked(c->c.info.launchMode=mode,0);
+        Check singleTop=new Check();
+        singleTop.info.launchMode=ActivityInfo.LAUNCH_SINGLE_TOP;
+        singleTop.allowed();
+        for(int mode:new int[]{2,3,4})blocked(c->c.info.launchMode=mode,0);
         blocked(c->c.info.documentLaunchMode=ActivityInfo.DOCUMENT_LAUNCH_INTO_EXISTING,0);
         blocked(c->c.info.documentLaunchMode=ActivityInfo.DOCUMENT_LAUNCH_NEVER,0);
         blocked(c->c.info.flags=ActivityInfo.FLAG_RELINQUISH_TASK_IDENTITY,0);
@@ -340,33 +366,37 @@ public class Check {
         blocked(c->c.am.allowed=false,1);
         blocked(c->c.am.duringCheck=()->{throw new SecurityException();},1);
 
-        // A display disappearing during a successful policy query must also fail the probe.
-        Check removed=new Check();
-        removed.am.duringCheck=()->removed.dm.next.valid=false;
-        assert !AppWindow.supported(removed.home,removed.item);
-        assert removed.am.checks==1 && removed.home.attempts==0 && removed.dm.last.releases==1;
-        removed.close();
+        blocked(c->c.panel.accelerated=false,0);
+        Check noFrame=new Check();
+        noFrame.available();
+        noFrame.panel.timeout.run();
+        assert noFrame.panel.cards==0;
+        noFrame.panel.flush();
+        assert noFrame.dm.last.releases==1 && noFrame.buffer.releases==1;
+        assert noFrame.panel.cards==1;
+        noFrame.close();
+        Check noSurface=new Check();
+        noSurface.panel.timeout.run();
+        noSurface.available();
+        assert noSurface.dm.creations==0 && noSurface.panel.cards==1;
+        noSurface.close();
 
-        Check software=new Check();
-        software.home.decor.accelerated=false;
-        assert !AppWindow.supported(software.home,software.item) && software.dm.creations==0;
-        software.close();
-
-        // A successful selection probe never authorizes a later hold.
-        Check revoked=new Check();
-        assert AppWindow.supported(revoked.home,revoked.item);
-        revoked.am.allowed=false;
-        revoked.available();
-        assert revoked.am.checks==2 && revoked.home.attempts==0;
-        assert revoked.buffer.releases==1 && revoked.dm.last.releases==1;
-        revoked.close();
+        Check late=new Check();
+        late.am.allowed=false;
+        late.app.onSurfaceTextureAvailable(late.buffer,712,976);
+        Runnable fallback=late.panel.posted;
+        assert fallback!=null && late.panel.cards==0 && late.buffer.releases==1;
+        late.app.release();
+        fallback.run();
+        assert late.panel.cards==0;
+        late.close();
 
         Check refused=new Check();
         refused.home.denyStart=true;
         refused.available();
         assert refused.home.attempts==1 && refused.home.starts==0 && refused.buffer.releases==1;
         refused.app.onSurfaceTextureUpdated(refused.buffer);
-        assert refused.panel.message.visibility!=View.GONE;
+        assert refused.panel.cards==1;
         refused.close();
 
         Check cancel=new Check();
@@ -396,6 +426,7 @@ public class Check {
             };
             race.available();
             assert race.am.checks==1 && race.home.attempts==0 && race.buffer.releases==1 : mode;
+            assert race.panel.cards==((mode==3 || mode==4)?1:0);
             race.close();
         }
         System.out.println("AppWindow: exact private display, isolated task, policies, cancellation and teardown OK");

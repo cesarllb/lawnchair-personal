@@ -7,11 +7,8 @@ import androidx.compose.runtime.Composer;
 import androidx.compose.ui.platform.AndroidCompositionLocals_androidKt;
 import app.lawnchair.preferences.PreferenceAdapter;
 import app.lawnchair.preferences.PreferenceAdapterImpl;
-import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry;
-import app.lawnchair.ui.preferences.components.controls.ListPreferenceKt;
 import app.lawnchair.ui.preferences.components.controls.SliderPreferenceKt;
 import app.lawnchair.ui.preferences.components.controls.SwitchPreferenceKt;
-import java.util.Arrays;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function0;
 import kotlin.jvm.functions.Function1;
@@ -66,11 +63,6 @@ public final class DockControls {
         if ("es".equals(language)) {
             switch (name) {
                 case "hotseat_background": return "Mostrar fondo";
-                case "hotseat_bg_corner_radius": return "Radio de las esquinas del dock";
-                case "hotseat_bg_horizontal_inset_left": return "Margen izquierdo";
-                case "hotseat_bg_horizontal_inset_right": return "Margen derecho";
-                case "hotseat_bg_vertical_inset_top": return "Margen superior";
-                case "hotseat_bg_vertical_inset_bottom": return "Margen inferior";
                 case "corner_radius_label": return "Radio de las esquinas del buscador";
                 case "qsb_hotseat_background_transparency": return "Opacidad del buscador";
             }
@@ -81,14 +73,9 @@ public final class DockControls {
         return ctx.getString(id);
     }
 
-    public static void shape(Composer composer) {
-        boolean es = spanish(composer);
+    public static PreferenceAdapter<Boolean> floating(Composer composer) {
         DockStyle style = new DockStyle(context(composer));
-        PreferenceAdapter<Boolean> floating = adapter(composer, 0x6498d02, style::floating, style::floating);
-        ListPreferenceKt.ListPreference(floating, Arrays.asList(
-                new ListPreferenceEntry<>(true, true, null, (c, i) -> es ? "Flotante" : "Floating"),
-                new ListPreferenceEntry<>(false, true, null, (c, i) -> es ? "Desde abajo" : "Bottom panel")),
-                es ? "Forma del dock" : "Dock shape", null, true, null, null, composer, 0, 0x78);
+        return adapter(composer, 0x6498d02, style::floating, style::floating);
     }
 
     public static void effects(Composer composer) {
@@ -121,6 +108,6 @@ public final class DockControls {
     }
 
     public static Function1<Context, View> preview(View launcher, Drawable wallpaper, int hotseatId) {
-        return context -> new DockSample(context, launcher, wallpaper, hotseatId);
+        return context -> QuickBar.attachEditor(new DockSample(context, launcher, wallpaper, hotseatId));
     }
 }

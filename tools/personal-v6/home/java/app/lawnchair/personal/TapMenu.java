@@ -23,12 +23,18 @@ public final class TapMenu extends SystemShortcut {
     public static SystemShortcut.Factory factory(int icon, int label) {
         return (context, item, source) -> {
             if (!(context instanceof Launcher) || !(item instanceof WorkspaceItemInfo)
-                    || (item.container != -100 && item.container != -101)
+                    || (item.container != -100 && item.container != -101 && item.container != -103)
                     || source == null || source.getTag() != item || !source.isAttachedToWindow()
                     || !DockEditor.INSTANCE.canEdit$lawnchair((Launcher) context)) return null;
             String key = AppDoubleTap.key(source);
             return key == null ? null : new TapMenu(icon, label, context, item, source, key);
         };
+    }
+
+    // Only change popup layout for menus that actually contain this labeled row.
+    public static boolean hasGestureRow(java.util.List<?> rows) {
+        for (Object row : rows) if (row instanceof TapMenu) return true;
+        return false;
     }
 
     private TapMenu(int icon, int label, ActivityContext context, ItemInfo item,

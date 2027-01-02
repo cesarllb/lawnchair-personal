@@ -18,8 +18,8 @@ import kotlin.Unit;
  * index is UI state. The existing controls own all preference values. */
 public final class PreferenceTabs {
     private static final String FROM_EFFECTS = "app.lawnchair.personal.dock.BACKGROUND";
-    private static final String[] DOCK_ES = {"Diseño", "Fondo", "Buscar"};
-    private static final String[] DOCK_EN = {"Layout", "Style", "Search"};
+    private static final String[] DOCK_ES = {"Diseño", "Fondo", "Barra"};
+    private static final String[] DOCK_EN = {"Layout", "Style", "Bar"};
     private static final String[] FOLDERS_ES = {"Estilo", "Diseño"};
     private static final String[] FOLDERS_EN = {"Style", "Layout"};
 

@@ -10,6 +10,10 @@ FN = "Lkotlin/jvm/functions/Function"
 MODIFIER = "Landroidx/compose/ui/Modifier;"
 PREFS = "Lapp/lawnchair/preferences/PreferenceAdapterKt;"
 GRID = "Lapp/lawnchair/preferences2/IdpPreference;"
+SETTINGS = "Lapp/lawnchair/preferences/PreferenceManager;"
+SETTINGS2 = "Lapp/lawnchair/preferences2/PreferenceManager2;"
+ADAPTER = "Lapp/lawnchair/preferences/PreferenceAdapter;"
+LAYOUT = f"dockLayout({SETTINGS}{SETTINGS2}{ADAPTER}{COMPOSER})V"
 
 
 def once(text, old, new):
@@ -55,10 +59,59 @@ def dock(text):
     :dock_layout
 {begin('v8', 'v2', 0x64b7010)}    const/high16 v9, 0x30000
     const/16 v10, 0x1d
+    move-object/from16 v2, p3
+    invoke-static {{v0, v1, v2, v8}}, Lapp/lawnchair/ui/preferences/destinations/DockPreferencesKt;->{LAYOUT}
 {body[layout:stop]}
     :dock_end
 {end('v8')}"""
-    return once(text, body, body[:style] + content + body[stop:]) + bridges()
+    return once(text, body, body[:style] + content + body[stop:]) + bridges() + gallery()
+
+
+def gallery():
+    # v0 is the actual background switch's adapter, shared across tabs.
+    # Every other slot uses the same type and lifetime as its original control.
+    view = "Lapp/lawnchair/personal/DockGallery;"
+    opto = "Lcom/patrykmichalik/opto/domain/Preference;"
+    pref = "Lapp/lawnchair/preferences/PrefEntry;"
+    names = ("HotseatBackgroundCornerRadius", "HotseatBGHorizontalInsetLeft",
+             "HotseatBGVerticalInsetTop", "HotseatBGHorizontalInsetRight",
+             "HotseatBGVerticalInsetBottom", "HotseatBottomFactor", "PageIndicatorHeightFactor")
+    setup = ""
+    for slot, name in enumerate(names, 2):
+        if slot in (2, 7, 8):
+            register, cls, actual = "p1", SETTINGS2, "Lcom/patrykmichalik/opto/core/PreferenceImpl;"
+            base, getter = opto, "getDockAdapter"
+        else:
+            register, cls, actual = "p0", SETTINGS, "Lapp/lawnchair/preferences/BasePreferenceManager$IntPref;"
+            base, getter = pref, "getAdapter"
+        setup += f"""    invoke-virtual {{{register}}}, {cls}->get{name}(){actual}
+    move-result-object v{slot}
+    check-cast v{slot}, {base}
+    invoke-static {{v{slot}, p3, v9}}, {PREFS}->{getter}({base}{COMPOSER}I){ADAPTER}
+    move-result-object v{slot}
+"""
+    return f"""
+.method private static {LAYOUT}
+    .locals 10
+    move-object v0, p2
+    invoke-static {{p3}}, Lapp/lawnchair/personal/DockControls;->floating({COMPOSER}){ADAPTER}
+    move-result-object v1
+    const/4 v9, 0x0
+{setup}    invoke-static/range {{v0 .. v8}}, {view}->bind({ADAPTER * 9}){FN}1;
+    move-result-object v2
+    invoke-static {{}}, {view}->factory(){FN}1;
+    move-result-object v0
+    sget-object v1, {MODIFIER}->Companion:Landroidx/compose/ui/Modifier$Companion;
+    const/4 v3, 0x1
+    invoke-static {{v1, v9, v3, v9}}, Landroidx/compose/foundation/layout/SizeKt;->fillMaxWidth$default({MODIFIER}FILjava/lang/Object;){MODIFIER}
+    move-result-object v1
+    move-object v3, p3
+    const/4 v4, 0x0
+    const/4 v5, 0x0
+    invoke-static/range {{v0 .. v5}}, Landroidx/compose/ui/viewinterop/AndroidView_androidKt;->AndroidView({FN}1;{MODIFIER}{FN}1;{COMPOSER}II)V
+    return-void
+.end method
+"""
 
 
 def folders(text):

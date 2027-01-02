@@ -14,11 +14,8 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import app.lawnchair.personal.QuickAction.Icon;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -33,6 +30,7 @@ final class QuickPanels extends Dialog implements View.OnAttachStateChangeListen
     private final LinearLayout grid;
     private final int width;
     private LinearLayout row;
+    private QuickControlPanel system;
 
     private QuickPanels(View source, String title) {
         super(source.getContext(), FolderTheme.isDark(source.getContext())
@@ -83,7 +81,13 @@ final class QuickPanels extends Dialog implements View.OnAttachStateChangeListen
         getWindow().setLayout(theme.dp(width), WRAP_CONTENT);
     }
 
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (system != null) system.focus(focused);
+    }
+
     @Override protected void onStop() {
+        if (system != null) system.close();
         source.removeOnAttachStateChangeListener(this);
         super.onStop();
     }
@@ -121,37 +125,9 @@ final class QuickPanels extends Dialog implements View.OnAttachStateChangeListen
         if (!source.isAttachedToWindow()) return;
         QuickPanels panel = new QuickPanels(source,
                 QuickAction.Kind.CONTROLS.label(QuickShortcuts.es(source.getContext())));
-        panel.grid.addView(panel.theme.text(panel.es ? "Buscando controles…" : "Finding controls…",
-                14, panel.theme.quiet, false));
+        panel.system = new QuickControlPanel(source, panel.grid, panel.theme, worker,
+                panel.es, panel.effectiveWidth());
         panel.show();
-        Context app = source.getContext().getApplicationContext();
-        worker.execute(() -> {
-            List<QuickControl> choices = new ArrayList<>();
-            for (QuickControl control : QuickControl.values()) {
-                if (control.available(app)) choices.add(control);
-            }
-            source.post(() -> {
-                if (panel.isShowing() && source.isAttachedToWindow()) panel.fill(choices);
-            });
-        });
-    }
-
-    private void fill(List<QuickControl> choices) {
-        grid.removeAllViews();
-        if (choices.isEmpty()) {
-            grid.addView(theme.text(es ? "No hay controles disponibles en este dispositivo."
-                    : "No controls are available on this device.", 15, theme.quiet, false));
-            return;
-        }
-        int columns = effectiveWidth() < 268 ? 1 : 2;
-        int index = 0;
-        for (QuickControl control : choices) {
-            tile(index++, columns, control.name(), es ? control.es : control.en, false, () -> {
-                if (control.open(getContext())) dismiss();
-                else Toast.makeText(getContext(), es ? "Control no disponible" : "Control unavailable",
-                        Toast.LENGTH_SHORT).show();
-            });
-        }
     }
 
     private float effectiveWidth() {

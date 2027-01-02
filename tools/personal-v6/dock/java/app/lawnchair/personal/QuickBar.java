@@ -15,7 +15,8 @@ import android.view.View;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.TextView;
+import androidx.compose.runtime.Composer;
+import androidx.compose.ui.platform.AndroidCompositionLocals_androidKt;
 
 import app.lawnchair.personal.QuickAction.Kind;
 import app.lawnchair.personal.QuickAction.Icon;
@@ -27,23 +28,17 @@ import kotlin.jvm.functions.Function1;
 public final class QuickBar extends LinearLayout {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path capsule = new Path();
-    private final boolean settings;
 
     private static int dp(Context c, float value) {
         return Math.round(c.getResources().getDisplayMetrics().density * value);
     }
 
     public QuickBar(Context c, boolean interactive) {
-        this(c, interactive, false);
-    }
-
-    private QuickBar(Context c, boolean interactive, boolean settings) {
         super(c);
-        this.settings = settings;
         setGravity(Gravity.CENTER_VERTICAL);
         setWillNotDraw(false);
         setPaddingRelative(dp(c, 3), 0, dp(c, 3), 0);
-        if (!interactive && !settings) {
+        if (!interactive) {
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
         HorizontalScrollView viewport = new HorizontalScrollView(c);
@@ -51,10 +46,10 @@ public final class QuickBar extends LinearLayout {
         viewport.setHorizontalScrollBarEnabled(false);
         viewport.setOverScrollMode(OVER_SCROLL_NEVER);
         viewport.setFocusable(false);
-        if (!interactive && !settings) viewport.setEnabled(false);
+        if (!interactive) viewport.setEnabled(false);
         LinearLayout strip = new LinearLayout(c);
         for (int slot = 0; slot < QuickAction.SLOTS; slot++) {
-            strip.addView(new Shortcut(c, slot, settings, interactive),
+            strip.addView(new Shortcut(c, slot, interactive),
                     new LayoutParams(dp(c, 48), LayoutParams.MATCH_PARENT, 1f));
         }
         viewport.addView(strip, LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT);
@@ -70,9 +65,7 @@ public final class QuickBar extends LinearLayout {
 
     @Override protected void onDraw(Canvas canvas) {
         Context c = getContext();
-        // A transparent dock can sit over white settings. Keep the configuration
-        // preview legible without requesting a copy of a different window.
-        int tint = settings ? 255 : SurfaceEffects.alpha(c, "search", 165);
+        int tint = SurfaceEffects.alpha(c, "search", 165);
         if (tint < 255) SurfaceEffects.backdrop(this, canvas, "search", capsule);
         paint.setColor(0xff161824);
         paint.setAlpha(tint);
@@ -94,59 +87,43 @@ public final class QuickBar extends LinearLayout {
         view.setFocusable(true);
     }
 
-    /** Compose's AndroidView factory. No second activity or duplicated mode preference. */
+    public static String modeLabel(Composer composer) {
+        android.content.res.Configuration cfg = (android.content.res.Configuration) composer.consume(
+                AndroidCompositionLocals_androidKt.getLocalConfiguration());
+        return "es".equals(cfg.getLocales().get(0).getLanguage()) ? "Tipo de barra" : "Bar type";
+    }
+
     public static Function1<Context, View> settings() {
-        return c -> {
-            LinearLayout box = new LinearLayout(c);
-            box.setOrientation(VERTICAL);
-            FolderTheme theme = new FolderTheme(c);
-            box.setBackgroundColor(theme.surface);
-            int side = dp(c, 16);
-            box.setPadding(side, dp(c, 6), side, dp(c, 4));
-            boolean spanish = QuickShortcuts.es(c);
-            TextView help = theme.text(spanish
-                    ? "Toca un icono para editar la barra. También puedes cambiar Google."
-                    : "Tap any icon to edit the bar, including Google.", 14, theme.quiet, false);
-            help.setPadding(0, dp(c, 6), 0, dp(c, 10));
-            box.addView(help);
-            box.addView(new QuickBar(c, false, true), LayoutParams.MATCH_PARENT, dp(c, 48));
-            TextView edit = theme.button(spanish ? "Editar accesos" : "Edit shortcuts",
-                    () -> QuickShortcuts.edit(box, false, 0));
-            edit.setTextColor(theme.accent);
-            edit.setBackground(theme.touch(theme.selected, 20));
-            LayoutParams lp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            lp.topMargin = dp(c, 10);
-            box.addView(edit, lp);
-            return box;
-        };
+        return QuickBarSettings::new;
+    }
+
+    static View attachEditor(DockSample sample) {
+        sample.setOnTouchListener(new QuickBarSettings.PreviewTap(sample));
+        return sample;
     }
 
     /** Each slot owns its current binding, including work-profile icon and accessibility text. */
-    private static final class Shortcut extends LinearLayout
+    static final class Shortcut extends LinearLayout
             implements SharedPreferences.OnSharedPreferenceChangeListener {
         final int slot;
         final Glyph glyph;
         final SharedPreferences preferences;
         QuickAction bound;
 
-        Shortcut(Context c, int slot, boolean settings, boolean interactive) {
+        Shortcut(Context c, int slot, boolean interactive) {
             super(c);
             this.slot = slot;
             preferences = QuickShortcuts.prefs(c);
             setGravity(Gravity.CENTER);
             glyph = new Glyph(c);
             addView(glyph, dp(c, 32), dp(c, 32));
-            if (settings || interactive) {
+            if (interactive) {
                 touch(this);
-                if (settings) {
-                    setOnClickListener(v -> QuickShortcuts.edit(v, false, slot));
-                } else {
-                    setOnClickListener(v -> QuickShortcuts.open(v, slot));
-                    setOnLongClickListener(v -> {
-                        QuickShortcuts.edit(v, true, slot);
-                        return true;
-                    });
-                }
+                setOnClickListener(v -> QuickShortcuts.open(v, slot));
+                setOnLongClickListener(v -> {
+                    QuickShortcuts.edit(v, true, slot);
+                    return true;
+                });
             }
         }
 

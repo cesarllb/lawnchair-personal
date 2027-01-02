@@ -21,6 +21,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import app.lawnchair.hotseat.DockWidgetPickerActivity;
 import app.lawnchair.hotseat.DockWidgets;
+import app.lawnchair.peek.PeekWidgets;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
@@ -103,14 +104,13 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         add(tabs, 16);
         String slot = slot();
         int action = AppDoubleTap.action(source, slot);
-        boolean available = !hold || AppWindow.supported(home, item);
         String hint = hold
                 ? (es ? "Mantén pulsado el icono para mirar. Suelta para ocultar."
                       : "Hold the icon to peek. Release to hide.")
                 : (es ? "Un toque abre la app. Dos toques ejecutan la acción elegida."
                       : "Tap to open the app. Double tap to use the selected action.");
         add(theme.text(hint, 14, theme.quiet, false), 14);
-        String label = "Widget";
+        String label = hold ? (es ? "Widget en vivo" : "Live widget") : "Widget";
         if (action > 0) {
             AppWidgetProviderInfo info = DockWidgets.INSTANCE.info(home, slot);
             label += "\n" + (info == null ? (es ? "No disponible" : "Unavailable")
@@ -121,11 +121,9 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         option(normal, WidgetSymbol.OFF, action == AppDoubleTap.OFF,
                 () -> choose(AppDoubleTap.OFF));
         if (hold) {
-            Button app = option(es ? "Vista rápida de la app" : "Live app preview",
+            option(es ? "Vista rápida de la app" : "App preview",
                     WidgetSymbol.WINDOW, action == AppDoubleTap.FLOATING,
                     () -> choose(AppDoubleTap.FLOATING));
-            app.setEnabled(available);
-            if (!available) app.setTextColor(theme.quiet);
         }
         option(label, WidgetSymbol.EMPTY, action > 0, this::pick);
         if (!hold) option(es ? "Ventana flotante" : "Floating window", WidgetSymbol.WINDOW,
@@ -137,9 +135,9 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
             add(change, 4);
         }
         if (hold) {
-            if (!available) add(theme.text(es
-                    ? "Android o esta app no permiten la vista en vivo. Puedes elegir un widget."
-                    : "Android or this app blocks live preview. You can choose a widget instead.",
+            add(theme.text(es
+                    ? "La vista rápida abre la app en una ventana si Android lo permite. Si no, muestra su widget o una ficha de la app."
+                    : "App preview opens a window when Android allows it. Otherwise it shows a widget or an app card.",
                     13, theme.quiet, false), 12);
             add(theme.text(es
                     ? "Para abrir el menú, suelta y vuelve a mantener pulsado antes de 1,5 s."
@@ -148,6 +146,13 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         } else {
             add(theme.text(es ? "La ventana flotante solo se abre si Android y tu dispositivo lo permiten."
                     : "Floating windows require support from Android and your device.", 13, theme.quiet, false), 12);
+        }
+        if (item.id >= 0 && (item.container == -100 || item.container == -101)) {
+            add(theme.text(es ? "Deslizar hacia arriba" : "Swipe up", 14, theme.quiet, true), 16);
+            boolean configured = PeekWidgets.INSTANCE.hasSwipeWidget(source);
+            option(configured ? (es ? "Cambiar widget" : "Change widget")
+                            : (es ? "Elegir widget" : "Choose widget"),
+                    WidgetSymbol.EMPTY, configured, () -> swipe(item));
         }
         Button done = theme.button(es ? "Listo" : "Done", this::dismiss);
         done.setBackground(theme.touch(theme.accent, 24));
@@ -202,17 +207,33 @@ final class DoubleTapPanel extends Dialog implements Application.ActivityLifecyc
         render();
     }
 
+    private void swipe(WorkspaceItemInfo item) {
+        if (!valid() || source.getTag() != item) { dismiss(); return; }
+        if (picking) return;
+        picking = true;
+        try {
+            PeekWidgets.configureIcon(home, item);
+        } catch (RuntimeException unavailable) {
+            failedPicker();
+        }
+    }
+
     private void pick() {
         if (!valid()) { dismiss(); return; }
         if (picking) return;
         picking = true;
         try {
-            DockWidgetPickerActivity.Companion.open$lawnchair(home, slot(), null);
+            WorkspaceItemInfo item = (WorkspaceItemInfo) source.getTag();
+            DockWidgetPickerActivity.Companion.open$lawnchair(home, slot(), item.getTargetComponent().getPackageName());
         } catch (RuntimeException unavailable) {
-            picking = false;
-            Toast.makeText(home, es ? "No se pudo abrir el selector." : "Could not open the widget picker.",
-                    Toast.LENGTH_SHORT).show();
+            failedPicker();
         }
+    }
+
+    private void failedPicker() {
+        picking = false;
+        Toast.makeText(home, es ? "No se pudo abrir el selector." : "Could not open the widget picker.",
+                Toast.LENGTH_SHORT).show();
     }
 
     boolean widget(int id) {

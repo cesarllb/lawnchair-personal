@@ -228,6 +228,8 @@ public class Check {
 
     static void keys(){
         assert personal.equals("double_widget:0:example.app/example.app.Main");
+        assert key(new View(home,new WorkspaceItemInfo(-103,0))).equals(personal);
+        assert key(new View(home,new WorkspaceItemInfo(-102,0)))==null;
         assert key(duplicate).equals(personal) && !managed.equals(personal);
         assert QuickWidgetGroup.hostId(managed)==QuickWidgetGroup.TAP_HOST;
         assert key(null)==null && key(new View(home,new Object()))==null;
@@ -367,7 +369,9 @@ def check_dex(path):
     method('AppDoubleTap.edit', 'QuickShortcuts;.editable:', 'DoubleTapPanel;.edit:')
     method('DoubleTapPanel.edit', 'DoubleTapPanel;.render:')
     method('DoubleTapPanel.render', 'DoubleTapPanel;.tab:', 'DoubleTapPanel;.tab:',
-           'DoubleTapPanel;.slot:', 'AppDoubleTap;.action:', 'AppWindow;.supported:')
+           'DoubleTapPanel;.slot:', 'AppDoubleTap;.action:', 'PeekWidgets;.hasSwipeWidget:')
+    method('DoubleTapPanel.swipe', 'DoubleTapPanel;.valid:', 'PeekWidgets;.configureIcon:')
+    assert 'AppWindow;.supported:' not in dump
     method('DoubleTapPanel.slot', 'DoubleTapPanel;.hold:Z', 'HoldPreview;.slot:')
     method('DoubleTapPanel.choose', 'DoubleTapPanel;.valid:', 'DoubleTapPanel;.slot:',
            'AppDoubleTap;.select:', 'DoubleTapPanel;.render:')
@@ -394,7 +398,10 @@ def check_dex(path):
            'HoldPreview;.hide:')
     method('HoldPreview.hide', 'AppWindow;.release:', 'AppWidgetHost;.stopListening:',
            'ViewGroup;.removeView:')
-    method('AppWindow.release', 'AppWindow;.close:', 'Surface;.release:')
+    method('AppWindow.release', 'AppCard;.close:', 'AppWindow;.dropDisplay:')
+    method('AppWindow.dropDisplay', 'AppWindow;.close:', 'Surface;.release:')
+    method('AppWindow.fallback', 'AppWindow;.dropDisplay:', 'FrameLayout;.post:')
+    method('AppWindow.showCard', 'AppCard;.<init>:', 'AppCard;.show:')
     method('AppWindow.close', 'VirtualDisplay;.release:')
     print('App gesture editor, hold preview, drag handoff and cleanup verified in DEX 25')
 

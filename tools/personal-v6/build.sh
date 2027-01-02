@@ -24,7 +24,7 @@ for area in dock wall ui splat search drawer home folders personalize; do python
 for patch in wall/studio dock/render dock/redirect home/conflicts dock/picker dock/pill dock/pill_layout folders/options folders/large folders/radial dock/tabs folders/art folders/dynamic folders/closing folders/backup folders/editor folders/quick wall/gallery wall/adjust wall/library wall/navigation wall/performance home/widget_updates folders/nested_model folders/nested home/double_tap home/tap_menu; do python3 -B "$kit/$patch.py" smali; done
 bash "$kit/compile.sh" "$work"
 java -Xmx2g -jar "$apktool" b --api-level 26 -j 4 -o selected-rebuilt.apk smali
-python3 "$kit/package.py" "$source_apk"
+python3 -B "$kit/package.py" "$source_apk"
 zipalign -P 16 4 unsigned.apk aligned.apk
 if [[ ! -f "$keystore" ]]; then
     mkdir -p "$(dirname "$keystore")"

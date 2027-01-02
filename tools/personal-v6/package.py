@@ -6,6 +6,7 @@ import struct
 import sys
 import zlib
 from zipfile import ZipFile
+from dock.permissions import with_controls
 
 def strings(dex):
     count, start = struct.unpack_from('<II', dex, 56)
@@ -17,7 +18,7 @@ def strings(dex):
 def rename(data):
     for old, new in [('app.lawnchair.debug', 'app.lawnchair.debu6'),
                      ('Lawnchair Personal v6', 'Lawnchair Dock Test 6'),
-                     ('16.Dev.(a3b81d8)-Personal-v6', '16.Dev.a3b81d8-Personal-v8.6')]:
+                     ('16.Dev.(a3b81d8)-Personal-v6', '16.Dev.a3b81d8-Personal-v8.7')]:
         for enc in ['utf8', 'utf-16le']:
             assert len(old.encode(enc)) == len(new.encode(enc))
             data = data.replace(old.encode(enc), new.encode(enc))
@@ -64,9 +65,10 @@ with ZipFile(sys.argv[1]) as src, ZipFile('unsigned.apk', 'w', compresslevel=3) 
         if name in ('AndroidManifest.xml', 'resources.arsc'):
             data = rename(data)
         if name == 'AndroidManifest.xml':
+            data = with_controls(data)
             old = struct.pack('<I', 1600020100)
             assert data.count(old) == 1
-            data = data.replace(old, struct.pack('<I', 1600020126))
+            data = data.replace(old, struct.pack('<I', 1600020127))
         out.writestr(name, data, compress_type=info.compress_type)
     helper = Path('code/classes.dex').read_bytes()
     assert all(c.startswith(b'Lapp/lawnchair/personal/') for c in classes(helper))

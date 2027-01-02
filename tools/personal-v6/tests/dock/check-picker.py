@@ -50,6 +50,8 @@ def check_picker(code):
     assert ".endReplaceGroup:" in row.split("|" + end + ":")[1].splitlines()[0]
     factory = method(code, owner + "quickSettings")
     assert factory.index("QuickBar;.settings:") < factory.index(".AndroidView:")
+    assert ".fillMaxWidth:" in factory
+    assert "QuickBar;.modeLabel:" in method(code, owner + "HotseatModePreference")
     preview = re.search(r"if-nez v38, ([0-9a-f]+)", row)[1]
     assert "|" + preview + ": const/16 v30, #int 0" in row
     pill = row.split("if-eqz v38, ")[1]
@@ -80,6 +82,12 @@ def check_search(code):
 
 
 def check_shortcuts(code):
+    assert "Tap any icon to edit the bar" not in code
+    assert "QuickBarSummary;.describe:" in method(code, "QuickBarSettings.update")
+    assert "QuickBarSettings$PreviewTap;.<init>:" in method(code, "QuickBar.attachEditor")
+    touch = method(code, "QuickBarSettings$PreviewTap.onTouch")
+    assert "QuickShortcuts;.edit:" in touch and "QuickShortcuts;.open:" not in touch
+    assert ".getGlobalVisibleRect:" in method(code, "QuickBarSettings$PreviewTap.hit")
     google = method(code, "QuickShortcuts.google")
     assert google.index("Google;.createSearchIntent:") < google.index("Google;.createWebsiteIntent:")
     assert google.count(".startActivity:") == 2 and ".activateQuick:" not in google

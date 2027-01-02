@@ -190,6 +190,9 @@ QUICK_SETTINGS = """
     invoke-static {}, Lapp/lawnchair/personal/QuickBar;->settings()Lkotlin/jvm/functions/Function1;
     move-result-object v0
     sget-object v1, Landroidx/compose/ui/Modifier;->Companion:Landroidx/compose/ui/Modifier$Companion;
+    const/high16 v2, 0x3f800000
+    invoke-static {v1, v2}, Landroidx/compose/foundation/layout/SizeKt;->fillMaxWidth(Landroidx/compose/ui/Modifier;F)Landroidx/compose/ui/Modifier;
+    move-result-object v1
     const/4 v2, 0x0
     move-object v3, p0
     const/4 v4, 0x0

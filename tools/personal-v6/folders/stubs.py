@@ -208,3 +208,10 @@ define(base + '.popup', 'SystemShortcut implements android.view.View.OnClickList
         SystemShortcut getShortcut(com.android.launcher3.views.ActivityContext context, com.android.launcher3.model.data.ItemInfo item, android.view.View original);
     }
 ''')
+
+define('app.lawnchair.peek', 'PeekWidgets', '''
+public static PeekWidgets INSTANCE;
+public native boolean hasSwipeWidget(android.view.View view);
+public static native void configureIcon(com.android.launcher3.Launcher home,
+    com.android.launcher3.model.data.WorkspaceItemInfo info);
+''')

@@ -60,8 +60,20 @@ def verify(apk, work):
     ordered(dock, ".DockPreferencesPreview:", ".dock:", "if-eqz v2,", "if-ne v2, v13,",
             ".startReplaceGroup:", "DockControls;.title:", ".PreferenceGroup-", "goto ")
     dock = dock.split(".dock:", 1)[1]
-    ordered(destination(dock, "if-eqz v2,"), ".startReplaceGroup:", ".GridSettings:",
+    ordered(destination(dock, "if-eqz v2,"), ".startReplaceGroup:", ".dockLayout:", ".GridSettings:",
             ".icons:I", ".PreferenceGroup-", ".endReplaceGroup:")
+    gallery = method(screens, "DockPreferencesKt.dockLayout")
+    ordered(gallery, "DockControls;.floating:", ".getHotseatBackgroundCornerRadius:", ".getDockAdapter:",
+            ".getHotseatBGHorizontalInsetLeft:", ".getHotseatBGVerticalInsetTop:",
+            ".getHotseatBGHorizontalInsetRight:", ".getHotseatBGVerticalInsetBottom:",
+            ".getHotseatBottomFactor:", ".getDockAdapter:", ".getPageIndicatorHeightFactor:",
+            ".getDockAdapter:", "DockGallery;.bind:", "DockGallery;.factory:", ".AndroidView:")
+    assert gallery.count(".getAdapter:") == 4
+    background = method(screens, "DockPreferencesKt.HotseatBackgroundSettings$lambda$0")
+    ordered(background, ".getHotseatBackgroundColor:", ".ColorPreference:", "DockControls;.effects:")
+    assert ".SliderPreference:" not in background
+    grid = method(screens, "DockPreferencesKt.GridSettings$lambda$0")
+    assert ".getHotseatBottomFactor:" not in grid and ".getPageIndicatorHeightFactor:" not in grid
     ordered(destination(dock, "if-ne v2, v13,"), ".startReplaceGroup:", ".DockSearchPreference:", "goto ")
     assert dock.count(".DockSearchPreference:") == 1
     folders = method(screens, "ComposableSingletons$FolderPreferencesKt.lambda_912492455$lambda$0")
@@ -87,7 +99,7 @@ def verify(apk, work):
             ".getMeasuredHeight:", ".setMeasuredDimension:")
     ordered(method(helper, "PreferenceTabs.row"), ".rememberSaveable:", ".getIntValue:", ".preferenceTabRow:")
     ordered(method(helper, "PreferenceTabs.dock"), ".getBooleanExtra:", ".SideEffect:", ".row:")
-    for label in ["Diseño", "Fondo", "Buscar", "Estilo", "Layout", "Search", "Style"]:
+    for label in ["Diseño", "Fondo", "Barra", "Estilo", "Layout", "Bar", "Style"]:
         assert f'"{label}"' in method(helper, "PreferenceTabs.<clinit>")
     assert ".getAdapter:(Lcom/patrykmichalik/opto/" not in method(
         read(12), "DockSearchPreferencesKt.DockSearchPreference")

@@ -108,7 +108,7 @@ public class Check {
         WorkspaceItemInfo item=new WorkspaceItemInfo();
         View source=new View(), row=new View();
         source.key="person:one"; source.tag=item;
-        for(int container:new int[]{-102,-103,0,35}){
+        for(int container:new int[]{-102,0,35}){
             item.container=container;
             assert factory.getShortcut(launcher,item,source)==null;
         }
@@ -121,10 +121,12 @@ public class Check {
         assert factory.getShortcut(launcher,item,source)==null;
         source.tag=item; source.key=null;
         assert factory.getShortcut(launcher,item,source)==null;
-        for(int container:new int[]{-100,-101}) {
+        for(int container:new int[]{-100,-101,-103}) {
             item.container=container; source.key="work:two"; source.tag=item; source.attached=true;
             var shortcut=factory.getShortcut(launcher,item,source);
             assert shortcut!=null;
+            assert TapMenu.hasGestureRow(java.util.List.of(shortcut));
+            assert !TapMenu.hasGestureRow(java.util.List.of(item));
             for(String lang:new String[]{"es-MX","es-ES","en-US"}){
                 Locale.setDefault(Locale.forLanguageTag(lang));
                 var text=new TextView(); var image=new ImageView();
@@ -166,14 +168,24 @@ def test_dex(tmp, apk):
     for token in ('R$drawable;.ic_touch:I', 'R$string;.gesture_double_tap:I',
                   'DesktopIconActions;.getFactory:', 'DecorEditor;.getFactory:', 'DockEditor;.getFactory:'):
         assert token in method, token
+    popup = dump(7)
+    start = popup.index('com.android.launcher3.popup.PopupContainerWithArrow.addAllShortcuts:(I')
+    method = popup[start:popup.index('      catches ', start)]
+    assert method.index('TapMenu;.hasGestureRow:') < method.index(';.collapseEligibleSystemShortcutsIfOverThreshold:')
+    peek = dump(14)
+    for name in ('configureIcon', 'hasSwipeWidget'):
+        start = peek.index('app.lawnchair.peek.PeekWidgets.' + name + ':(')
+        method = peek[start:peek.index('      catches ', start)]
+        assert 'if-ltz' in method and '-100 ' in method and '-101 ' in method
     helpers = dump(25)
+    assert 'app.lawnchair.personal.TapMenu.hasGestureRow:(Ljava/util/List;)Z' in helpers
     assert 'app.lawnchair.personal.TapMenu.' + factory in helpers
     start = helpers.index('app.lawnchair.personal.TapMenu.onClick:(Landroid/view/View;)V')
     click = helpers[start:helpers.index('      catches ', start)]
     for signature in ('key:(Landroid/view/View;)Ljava/lang/String;', 'edit:(Landroid/view/View;)V'):
         assert 'Lapp/lawnchair/personal/AppDoubleTap;.' + signature in click
         assert 'app.lawnchair.personal.AppDoubleTap.' + signature in helpers
-    print('Double tap popup linkage verified in DEX 17 and 25')
+    print('Double tap popup linkage verified in DEX 7, 14, 17 and 25')
 
 
 if __name__ == '__main__':

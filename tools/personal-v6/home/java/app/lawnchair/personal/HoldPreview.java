@@ -43,7 +43,7 @@ final class HoldPreview {
         if (action == AppDoubleTap.OFF) return null;
         HoldPreview peek = new HoldPreview(home);
         try {
-            if (peek.attach(home, cell, slot(key), action)) return peek;
+            if (peek.attach(home, cell, key, action)) return peek;
         } catch (RuntimeException unavailable) {
             // A work profile, widget provider or secondary display may have gone away.
         }
@@ -119,10 +119,11 @@ final class HoldPreview {
         int height;
         if (live) {
             height = Math.min(cap, Math.round(width * 1.42f));
-            app = new AppWindow(home, item, width, height);
+            int widget = AppDoubleTap.action(cell, key);
+            app = new AppWindow(home, item, width, height, widget);
             card.addView(app.view(), MATCH_PARENT, height);
         } else {
-            AppWidgetProviderInfo provider = DockWidgets.INSTANCE.info(home, key);
+            AppWidgetProviderInfo provider = DockWidgets.INSTANCE.info(home, slot(key));
             if (provider == null) return false;
             AppWidgetHost owner = new AppWidgetHost(home, QuickWidgetGroup.TAP_HOST);
             boolean ours = false;

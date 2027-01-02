@@ -29,10 +29,13 @@ final class AppWindow implements TextureView.SurfaceTextureListener {
     private final FrameLayout panel;
     private final TextureView texture;
     private final TextView message;
-    private final boolean es;
+    private final int widgetId;
+    private AppCard card;
+    private final Runnable timeout = this::fallback;
+    private final Runnable showCard = this::showCard;
     private VirtualDisplay display;
     private Surface surface;
-    private boolean released;
+    private boolean released, fallingBack;
 
     // No fallback to a normal startActivity: the launcher couldn't retract it on finger-up.
     private static Intent target(Launcher home, WorkspaceItemInfo item) {
@@ -45,7 +48,8 @@ final class AppWindow implements TextureView.SurfaceTextureListener {
         try {
             ActivityInfo info = pm.getActivityInfo(component, 0);
             // Singletons and document reuse could move an existing task into a disposable display.
-            if (!info.enabled || !info.exported || info.launchMode != ActivityInfo.LAUNCH_MULTIPLE
+            if (!info.enabled || !info.exported || (info.launchMode != ActivityInfo.LAUNCH_MULTIPLE
+                    && info.launchMode != ActivityInfo.LAUNCH_SINGLE_TOP)
                     || (info.documentLaunchMode != ActivityInfo.DOCUMENT_LAUNCH_NONE
                     && info.documentLaunchMode != ActivityInfo.DOCUMENT_LAUNCH_ALWAYS)
                     || (info.flags & ActivityInfo.FLAG_RELINQUISH_TASK_IDENTITY) != 0) return null;
@@ -77,27 +81,13 @@ final class AppWindow implements TextureView.SurfaceTextureListener {
         return screen.isValid() && screen.getDisplayId() == id ? id : -1;
     }
 
-    static boolean supported(Launcher home, WorkspaceItemInfo item) {
-        VirtualDisplay probe = null;
-        try {
-            Intent intent = target(home, item);
-            if (intent == null || !home.getWindow().getDecorView().isHardwareAccelerated()) return false;
-            // Ask Android about this exact activity, without launching it or capturing screen content.
-            probe = create(home, 360, 520, null);
-            return allowed(home, probe, intent) > 0;
-        } catch (RuntimeException denied) {
-            return false;
-        } finally {
-            close(probe);
-        }
-    }
-
-    AppWindow(Launcher home, WorkspaceItemInfo item, int w, int h) {
+    AppWindow(Launcher home, WorkspaceItemInfo item, int w, int h, int widgetId) {
         this.home = home;
         this.item = item;
         width = w;
         height = h;
-        es = NestedFolders.es(home);
+        this.widgetId = widgetId;
+        boolean es = NestedFolders.es(home);
         panel = new FrameLayout(home);
         FolderTheme theme = new FolderTheme(home);
         panel.setBackgroundColor(theme.card);
@@ -109,15 +99,18 @@ final class AppWindow implements TextureView.SurfaceTextureListener {
         message.setGravity(Gravity.CENTER);
         message.setPadding(theme.dp(22), 0, theme.dp(22), 0);
         panel.addView(message, -1, -1);
+        // Also handle a software-rendered window or TextureView that never gets a surface.
+        panel.postDelayed(timeout, home.getWindow().getDecorView().isHardwareAccelerated() ? 2200 : 0);
     }
 
     View view() { return panel; }
 
     @Override public void onSurfaceTextureAvailable(SurfaceTexture buffer, int w, int h) {
-        if (released || !panel.isAttachedToWindow() || !panel.hasWindowFocus()) return;
+        if (released || fallingBack || surface != null || !panel.isAttachedToWindow()
+                || !panel.hasWindowFocus()) return;
         try {
             Intent intent = target(home, item);
-            if (intent != null) {
+            if (intent != null && panel.isHardwareAccelerated()) {
                 buffer.setDefaultBufferSize(width, height);
                 surface = new Surface(buffer);
                 display = create(home, width, height, surface);
@@ -131,13 +124,32 @@ final class AppWindow implements TextureView.SurfaceTextureListener {
         } catch (RuntimeException unavailable) {
             // OEM policies or provider visibility may change between selection and the hold.
         }
-        release();
-        message.setText(es ? "No se pudo abrir la vista. Elige un widget en Gestos de la app."
-                : "Preview unavailable. Choose a widget in App gestures.");
+        fallback();
+    }
+
+    private void fallback() {
+        if (released || fallingBack) return;
+        fallingBack = true;
+        dropDisplay();
+        // TextureView can deliver its first surface during draw. Don't change
+        // the view hierarchy while Android is traversing it.
+        if (panel.isAttachedToWindow()) panel.post(showCard);
+    }
+
+    private void showCard() {
+        if (released || !panel.isAttachedToWindow() || !panel.hasWindowFocus()
+                || home.isFinishing() || home.isDestroyed()) return;
+        texture.setVisibility(View.GONE);
+        message.setVisibility(View.GONE);
+        card = new AppCard(home, item, panel);
+        card.show(widgetId);
     }
 
     @Override public void onSurfaceTextureUpdated(SurfaceTexture buffer) {
-        if (!released && display != null) message.setVisibility(View.GONE);
+        if (!released && display != null) {
+            panel.removeCallbacks(timeout);
+            message.setVisibility(View.GONE);
+        }
     }
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture buffer, int w, int h) {}
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture buffer) {
@@ -154,6 +166,13 @@ final class AppWindow implements TextureView.SurfaceTextureListener {
     void release() {
         if (released) return;
         released = true;
+        panel.removeCallbacks(showCard);
+        if (card != null) card.close();
+        if (!fallingBack) dropDisplay();
+    }
+
+    private void dropDisplay() {
+        panel.removeCallbacks(timeout);
         texture.setSurfaceTextureListener(null);
         close(display);
         display = null;
