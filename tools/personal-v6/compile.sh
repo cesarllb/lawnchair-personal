@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 work="$1"
 jar="$ANDROID_HOME/platforms/android-37.2/android.jar"
 mkdir -p "$work"/{stub,java,code}
+python3 -B home/stack.py --stubs "$work/stub"
 python3 ui/stubs.py "$work/stub"
 python3 dock/stubs.py "$work/stub"
 python3 -B folders/stubs.py "$work/stub"

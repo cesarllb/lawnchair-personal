@@ -1,4 +1,4 @@
-# Actualización de prueba de Personal 8.9
+# Actualización de prueba de Personal 9.0
 
 Este directorio permite aplicar los cambios a una copia local de **Lawnchair Personal v6**. Conserva el Estudio y las personalizaciones que todavía faltan en el proyecto Gradle. La APK original, las claves y las aplicaciones generadas quedan fuera del repositorio.
 
@@ -56,34 +56,47 @@ java -ea -cp "$out" app.lawnchair.personal.QuickActionTest
 javac -d "$out" dock/java/app/lawnchair/personal/{QuickAction,QuickDraft,QuickGrid}.java tests/dock/{QuickDraftTest,QuickGridTest}.java
 java -ea -cp "$out" app.lawnchair.personal.QuickDraftTest
 java -ea -cp "$out" app.lawnchair.personal.QuickGridTest
-bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-8.9.apk
-python3 tests/home/check-widget-updates.py /ruta/Personal-8.9.apk
-python3 tests/home/check-app-double-tap.py /ruta/Personal-8.9.apk
-python3 tests/home/check-tap-menu.py /ruta/Personal-8.9.apk
-python3 tests/home/check-double-tap.py /ruta/Personal-8.9.apk
-python3 tests/appearance/check-popup.py /ruta/Personal-8.9.apk
-python3 tests/wall/check-dock.py /ruta/Personal-8.9.apk
-python3 tests/home/check-glance.py /ruta/Personal-8.9.apk
-python3 tests/wall/check-gallery-apk.py /ruta/Personal-8.9.apk
-python3 tests/wall/check-navigation.py /ruta/Personal-8.9.apk
-python3 tests/wall/check-adjust.py /ruta/Personal-8.9.apk
-python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-8.9.apk
-python3 tests/folders/check-apk.py /ruta/Personal-8.9.apk
-python3 tests/folders/check-closing-apk.py /ruta/Personal-8.9.apk
-python3 tests/folders/check-art-apk.py /ruta/Personal-8.9.apk
-python3 tests/folders/check-dynamic-apk.py /ruta/Personal-8.9.apk
-python3 tests/folders/check-layout-apk.py /ruta/Personal-8.9.apk
-python3 tests/redirect/check.py /ruta/Personal-8.9.apk
-python3 tests/dock/check-picker.py /ruta/Personal-8.9.apk
-python3 tests/dock/check-tabs.py /ruta/Personal-8.9.apk
-python3 tests/dock/check-controls.py /ruta/Personal-8.9.apk
-python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-8.9.apk
+bash build.sh /ruta/Lawnchair-Personal-v6.apk /ruta/apktool.jar /ruta/Personal-9.0.apk
+python3 tests/home/check-stack.py /ruta/Personal-9.0.apk
+python3 tests/home/check-stack-pager.py /ruta/Personal-9.0.apk
+python3 tests/home/check-widget-updates.py /ruta/Personal-9.0.apk
+python3 tests/home/check-app-double-tap.py /ruta/Personal-9.0.apk
+python3 tests/home/check-tap-menu.py /ruta/Personal-9.0.apk
+python3 tests/home/check-double-tap.py /ruta/Personal-9.0.apk
+python3 tests/appearance/check-popup.py /ruta/Personal-9.0.apk
+python3 tests/wall/check-dock.py /ruta/Personal-9.0.apk
+python3 tests/home/check-glance.py /ruta/Personal-9.0.apk
+python3 tests/wall/check-gallery-apk.py /ruta/Personal-9.0.apk
+python3 tests/wall/check-navigation.py /ruta/Personal-9.0.apk
+python3 tests/wall/check-adjust.py /ruta/Personal-9.0.apk
+python3 tests/folders/check-quick-widgets-apk.py /ruta/Personal-9.0.apk
+python3 tests/folders/check-apk.py /ruta/Personal-9.0.apk
+python3 tests/folders/check-closing-apk.py /ruta/Personal-9.0.apk
+python3 tests/folders/check-art-apk.py /ruta/Personal-9.0.apk
+python3 tests/folders/check-dynamic-apk.py /ruta/Personal-9.0.apk
+python3 tests/folders/check-layout-apk.py /ruta/Personal-9.0.apk
+python3 tests/redirect/check.py /ruta/Personal-9.0.apk
+python3 tests/dock/check-picker.py /ruta/Personal-9.0.apk
+python3 tests/dock/check-tabs.py /ruta/Personal-9.0.apk
+python3 tests/dock/check-controls.py /ruta/Personal-9.0.apk
+python3 tests/dock/check-permissions.py /ruta/Lawnchair-Personal-v6.apk /ruta/Personal-9.0.apk
 python3 tests/folders/check-device-backup.py
 python3 tests/folders/check-studio-backup.py
-python3 tests/backup/check-backup-apk.py /ruta/Personal-8.9.apk
+python3 tests/backup/check-backup-apk.py /ruta/Personal-9.0.apk
 ```
 
 El script comprueba los hashes de la APK y de Apktool en `base.py`. Necesita un nombre de salida libre y muestra el directorio temporal al arrancar. La firma de prueba se conserva en `~/.android/personal-test.jks`. Para reutilizar una clave de pruebas propia con la contraseña de depuración de Android, define `PERSONAL_KEYSTORE` antes de compilar. Una clave distinta impide actualizar una instalación existente. El paquete `app.lawnchair.debu6` puede convivir con el original.
+
+## Pila de widgets en 9.0
+
+Mantén pulsado un widget del escritorio y toca el icono de capas. El botón **Añadir widget** abre el selector de Android. Si el fabricante lo deshabilitó, se usa el selector de Launcher3 incluido en Personal. Toca el widget deseado y completa las pantallas de permiso o configuración que te pida Android.
+
+- Al terminar, el editor permanece abierto con el nuevo widget seleccionado. La vista previa usa la imagen proporcionada por la app o su icono. Los datos en vivo se muestran en Inicio.
+- Toca una fila para elegir qué mostrar. Desliza a los lados sobre la vista previa o en el escritorio para cambiar de página. Si el proveedor admite reconfiguración, el engranaje de una página añadida abre sus opciones.
+- El widget original conserva su posición y define el tamaño. Admite siete páginas adicionales. A partir de dos páginas adicionales, arrastra el asa para ordenarlas. La cruz quita esa página y ofrece **Deshacer** durante unos segundos.
+- El editor reutiliza el host 3404 y las claves de la pila de v6. Comprueba la fase de selección y el ID pendiente tras cada respuesta. Al cancelar, solo libera la reserva pendiente. Si el proveedor tarda en responder, lo vuelve a consultar antes de guardar. En Inicio, el recorte sigue la página visible y las páginas ausentes se vuelven a consultar al regresar.
+
+Para probar en un móvil, añade un reloj al escritorio y apila un calendario. Comprueba que queda seleccionado y que sigue ahí al volver a abrir el editor. Cancela un tercer widget durante la configuración. Añádelo de nuevo, gíralo a horizontal durante la configuración y completa el proceso. Ordena los dos extras, quita uno y deshaz el cambio. Confirma que la pila conserva el orden y la selección al reiniciar Inicio.
 
 ## At a Glance en 8.9
 
@@ -168,7 +181,7 @@ El menú **Personalizar** y la galería abren la misma actividad. El cambio de p
 Para detectar errores de verificación de Android, inicia un emulador de pruebas con API 27 o superior y añade `adb` y `d8` al `PATH`. Sustituye `emulator-5554` por el identificador de `adb devices`. La prueba carga los archivos DEX de la APK en ART sin instalarla y comprueba la inicialización de la actividad, la vista previa y los controles. La interacción en pantalla se comprueba por separado en el paso 63.
 
 ```sh
-bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-8.9.apk
+bash tests/wall/check-studio-art.sh emulator-5554 /ruta/Personal-9.0.apk
 ```
 
 ## Cerrar la lista de widgets en 8.1

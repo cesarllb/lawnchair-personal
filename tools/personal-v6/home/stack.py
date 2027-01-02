@@ -1,0 +1,55 @@
+"""Keep v6's private manifest entry, shared host, stored IDs and desktop pager."""
+from pathlib import Path
+import sys
+
+def editor_class(name):
+    return (name.startswith("Lapp/lawnchair/stack/WidgetStackActivity$") or
+            name.startswith("Lapp/lawnchair/stack/ComposableSingletons$WidgetStackActivityKt"))
+
+def install(root):
+    directory = root / "smali_classes12/app/lawnchair/stack"
+    activity = directory / "WidgetStackActivity.smali"
+    original = activity.read_text()
+    assert '.super Landroidx/activity/ComponentActivity;' in original
+    assert '.method private final complete()V' in original
+    assert 'Lapp/lawnchair/stack/WidgetStackActivity;' in (directory / "WidgetStacks.smali").read_text()
+    # The old composables and their synthetic lambdas call the retired activity's
+    # methods. Remove that entire private implementation from the build copy.
+    for file in directory.glob("*.smali"):
+        if editor_class('Lapp/lawnchair/stack/' + file.stem):
+            file.unlink()
+    activity.write_text(""".class public final Lapp/lawnchair/stack/WidgetStackActivity;
+.super Lapp/lawnchair/personal/StackEditor;
+
+.method public constructor <init>()V
+    .locals 0
+    invoke-direct {p0}, Lapp/lawnchair/personal/StackEditor;-><init>()V
+    return-void
+.end method
+""")
+
+def stubs(root):
+    directory = root / "app/lawnchair/stack"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "WidgetStacks.java").write_text("""package app.lawnchair.stack;
+import android.content.Context;
+import java.util.List;
+public final class WidgetStacks {
+    public static final WidgetStacks INSTANCE = new WidgetStacks();
+    public static final class StackHost extends android.appwidget.AppWidgetHost {
+        public StackHost(Context c) { super(c,3404); }
+        public native void release(int id);
+    }
+    public native StackHost host$lawnchair(Context c);
+    public native List<Integer> members$lawnchair(Context c, int base);
+    public native int selected$lawnchair(Context c, int base);
+    public native void select$lawnchair(Context c, int base, int id);
+    public native void save$lawnchair(Context c, int base, List<Integer> ids, int id);
+}
+""")
+
+if __name__ == "__main__":
+    if sys.argv[1] == '--stubs':
+        stubs(Path(sys.argv[2]))
+    else:
+        install(Path(sys.argv[1]))
